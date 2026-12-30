@@ -105,3 +105,8 @@ All 22 offline tests passed. Windows UI Automation changed Q to Backspace in a t
 ## Read-only switch snapshot
 
 The Vial 6 reader uses [VIA get-buffer](https://github.com/vial-kb/vial-qmk/blob/vial/quantum/via.c) with at most 28 data bytes per reply. It checks the echoed offset and length before accepting each range. This targets the observed eight-layer, 12 by 6 rev2 matrix. Five rows per half are read, skipping module rows. [Keycode names](https://github.com/vial-kb/vial-qmk/blob/vial/quantum/keycodes.h) are a subset with a numeric fallback. Comparison is by label. The release CLI found zero differences in 464 main bindings against the supplied Vial backup. This does not compare the encoder, macros, module actions, lighting or settings. All 23 offline tests passed.
+
+## Snapshot comparison view
+
+Read keyboard runs a single Windows worker, then displays a separate read-only view. No reads run during lighting preview. The editor keeps its own layer, selection and undo state. UI Automation verified a standalone read, layer navigation, a matching backup, one temporary Q to Backspace difference, a refresh, return to draft and undo back to zero differences. The original file hash was unchanged. No binding writes were issued.
+Release build, source check and all 25 uncached tests with hardware opt-in passed. The release executable reported zero label differences.

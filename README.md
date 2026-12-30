@@ -6,6 +6,14 @@ A Windows configurator for the splitkb Halcyon Lily58 rev2. The goal is to retir
 
 Run the local build with `.\studio\studio.exe`. Select keys, choose a swatch, then click **Base layer** to switch to **Layer 1**. Try a different colour, **Use base colour** and **Undo**. Build first on a fresh checkout.
 
+## Read keyboard
+
+Close other configurators and stop live lighting preview. Select **Read keyboard** to fetch a read-only snapshot of all 58 main switches across eight layers. Click **Keyboard layer** to cycle layers and select a key to inspect it. **Read again** refreshes the snapshot. **Back to draft** returns to the editor without replacing the draft.
+
+Open an eight-layer Vial layout or a Studio project containing one before reading to compare bindings. Rose highlights differences. **Next difference** moves across layers. Comparison uses labels, so aliases and unsupported codes shown as raw numbers may differ even when behaviour is equivalent. This is not a full backup. Module keys, encoder actions, macros, lighting and settings are excluded.
+
+From the repository root, run `.\studio\studio.exe --compare-layout "path\to\backup.vil"`. Exit codes are 0 for matching labels, 2 for differences and 1 for an error.
+
 ## Layout files
 
 - **Open...** accepts a Lily58 rev2 Vial v1 backup, a Studio project or a legacy lighting JSON file. The old default is `%LOCALAPPDATA%\Halcyon Studio\lighting.json`.

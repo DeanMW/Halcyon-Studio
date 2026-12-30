@@ -1,0 +1,85 @@
+namespace studio
+
+struct Snapshot {
+    reading: bool = false
+    visible: bool = false
+    labels: Vec<str> = Vec.new()
+    page: u64 = 0
+    target: u64 = 58
+    changes: u64 = 0
+}
+
+fn show_snapshot(mut s: State, move labels: Vec<str>) {
+    s.snapshot = Snapshot {}
+    if labels.len() != 464 { s.notice = "Read failed. Close Vial and retry."; return }
+    let changes = if s.layout.layers == 8 { differences(labels, s.layout) } else { 0u64 }
+    s.snapshot = Snapshot { visible: true, labels: move labels, changes }
+}
+
+fn read_snapshot(mut s: State, start: bool, mut cmds: ui.Cmds<Msg>) needs { Discovery } {
+    if s.preview.phase != .Local || s.snapshot.reading == start { return }
+    let bytes: [u8; 960] = [0; 960]
+    let status = Discovery.snapshot(if start { 1i32 } else { 0i32 }, mut bytes)
+    if status == 1 {
+        s.snapshot.reading = true
+        cmds.after(std.time.millis(20), .ReadPoll)
+    } else if status == 0 { show_snapshot(mut s, decode_keys(bytes)) }
+    else { show_snapshot(mut s, Vec.new()) }
+}
+
+fn next_difference(mut s: State) {
+    if !s.snapshot.visible || s.snapshot.changes == 0 || s.layout.layers != 8 { return }
+    let start = if s.snapshot.target == 58 { s.snapshot.page * 58 }
+                else { s.snapshot.page * 58 + s.snapshot.target + 1 }
+    for step in 0..464 {
+        let i = (start + step) % 464
+        if s.snapshot.labels[i] != s.layout.labels[i] {
+            s.snapshot.page = i / 58
+            s.snapshot.target = i % 58
+            return
+        }
+    }
+}
+
+fn snapshot_controls(s: State, mut v: ui.View<Msg>, plain: ui.StyleId) {
+    let diff = if s.snapshot.changes == 1 { "1 label difference" } else { "${s.snapshot.changes} label differences" }
+    let summary = if s.layout.layers == 8 { "464 bindings across 8 layers   /   $diff" }
+                  else { "Open an eight-layer Vial layout first to compare bindings." }
+    v.text("summary", summary, plain)
+    v.row("snapshot", ui.Box { gap: 12.0 }) { mut v =>
+        v.button("back", "Back to draft", .CloseSnapshot)
+        v.button("page", "Keyboard layer ${s.snapshot.page}", .Page)
+        if s.snapshot.changes > 0 { v.button("diff", "Next difference", .Difference) }
+        v.text("readonly", "Read-only snapshot", plain)
+    }
+}
+
+fn snapshot_details(s: State, mut v: ui.View<Msg>, plain: ui.StyleId) {
+    if s.snapshot.target == 58 { v.text("pick", "Select a key to inspect its binding.", plain); return }
+    let i = s.snapshot.page * 58 + s.snapshot.target
+    v.text("device-code", "Keyboard    ${s.snapshot.labels[i]}", plain)
+    if s.layout.layers == 8 { v.text("draft-code", "Draft    ${s.layout.labels[i]}", plain) }
+}
+
+test "snapshot navigates changes on different layers and leaves draft state intact" {
+    let s = State {}
+    s.layout.layers = 8
+    for i in 0..464 { s.layout.labels.push("KC_NO") }
+    s.layout.labels[0] = "KC_A"
+    s.layout.labels[463] = "KC_B"
+    s.page = 3
+    s.selected[9] = true
+    let bytes: [u8; 960] = [0; 960]
+    show_snapshot(mut s, decode_keys(bytes))
+    assert s.snapshot.changes == 2
+    edit(mut s, .Difference)
+    assert s.snapshot.page == 0 && s.snapshot.target == 0
+    edit(mut s, .Difference)
+    assert s.snapshot.page == 7 && s.snapshot.target == 57
+    edit(mut s, .Difference)
+    assert s.snapshot.page == 0 && s.snapshot.target == 0
+    edit(mut s, .CloseSnapshot)
+    assert !s.snapshot.visible && s.page == 3 && s.selected[9]
+    show_snapshot(mut s, Vec.new())
+    assert !s.snapshot.visible && s.layout.labels[463] == "KC_B"
+}
