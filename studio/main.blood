@@ -8,6 +8,37 @@ const KEYS: [str; 58] = [
     "Ctrl", "Z", "X", "C", "V", "B", "N", "M", ",", ".", "/", "Shift",
     "[", "]", "Alt", "Win", "L1", "Space", "Enter", "L2", "Bksp", "Win"
 ]
+// Columns run from outer left to outer right. 58 marks an empty slot.
+const COLUMNS: [[u64; 5]; 14] = [
+    [0,12,24,36,58], [1,13,25,37,58], [2,14,26,38,58],
+    [3,15,27,39,50], [4,16,28,40,51], [5,17,29,41,52],
+    [48,53,58,58,58], [49,54,58,58,58],
+    [6,18,30,42,55], [7,19,31,43,56], [8,20,32,44,57],
+    [9,21,33,45,58], [10,22,34,46,58], [11,23,35,47,58]
+]
+const STAGGER: [f32; 7] = [24.0, 18.0, 6.0, 0.0, 6.0, 12.0, 138.0]
+
+test "layout uses each profile ID once and keeps the inner and thumb keys in order" {
+    let seen: [bool; 58] = [false; 58]
+    let left = 0u64
+    for col in 0..14 {
+        for id in COLUMNS[col] {
+            if id == 58 { continue }
+            assert id < 58 && !seen[id]
+            seen[id] = true
+            if col < 7 { left += 1 }
+        }
+    }
+    for found in seen { assert found }
+    assert left == 29
+    assert KEYS[COLUMNS[6][0]] == "[" && KEYS[COLUMNS[7][0]] == "]"
+    let thumbs = ["Alt", "Win", "L1", "Space", "Enter", "L2", "Bksp", "Win"]
+    for i in 0..8 {
+        let row = if i == 3 || i == 4 { 1u64 } else { 4u64 }
+        assert KEYS[COLUMNS[i + 3][row]] == thumbs[i]
+    }
+}
+
 const TONES: [str; 4] = ["Slate", "Ocean", "Iris", "Rose"]
 
 @derive(Copy, Eq) pub enum Msg { Key(u64), Paint(u8), Layer, Clear, Undo, Inherit }
@@ -72,7 +103,8 @@ fn tile(tone: u8, selected: bool) -> ui.Style {
 
 fn key(s: State, mut v: ui.View<Msg>, i: u64) {
     let style = v.style(tile(effective(s, i), s.selected[i]))
-    v.button_box("k$i", KEYS[i], .Fixed(52.0), .Fixed(46.0), style, .Key(i))
+    let height = if i == 53 || i == 54 { 70.0f32 } else { 46.0f32 }
+    v.button_box("k$i", KEYS[i], .Fixed(52.0), .Fixed(height), style, .Key(i))
 }
 
 fn draw(s: State, mut v: ui.View<Msg>) {
@@ -90,17 +122,14 @@ fn draw(s: State, mut v: ui.View<Msg>) {
         }
         v.row("keyboard", ui.Box { gap: 6.0 }) { mut v =>
             for col in 0..14 {
+                if col == 7 { v.rect("split", ui.Box { w: .Fixed(64.0) }) }
                 v.col("col$col", ui.Box { w: .Fixed(52.0), gap: 6.0 }) { mut v =>
-                    if col == 6 || col == 7 {
-                        v.rect("gap", ui.Box { h: .Fixed(132.0) })
-                        key(s, mut v, 42 + col)
-                        key(s, mut v, 47 + col)
-                    } else {
-                        let x = if col < 6 { col } else { col - 2 }
-                        let offsets: [f32; 12] = [24.0, 18.0, 6.0, 0.0, 6.0, 12.0, 12.0, 6.0, 0.0, 6.0, 18.0, 24.0]
-                        v.rect("gap", ui.Box { h: .Fixed(offsets[x]) })
-                        for row in 0..4 { key(s, mut v, row * 12 + x) }
-                        if x >= 3 && x <= 8 { key(s, mut v, if x < 6 { 47 + x } else { 49 + x }) }
+                    let side = if col < 7 { col } else { 13 - col }
+                    v.rect("top", ui.Box { h: .Fixed(STAGGER[side]) })
+                    for id in COLUMNS[col] {
+                        if id == 58 { continue }
+                        if id == 53 || id == 54 { v.rect("spacer", ui.Box { h: .Fixed(16.0) }) }
+                        key(s, mut v, id)
                     }
                 }
             }
@@ -118,7 +147,7 @@ fn draw(s: State, mut v: ui.View<Msg>) {
 }
 
 fn on(mut s: State, move msg: Msg, mut _cmds: ui.Cmds<Msg>) { edit(mut s, move msg) }
-pub fn main() -> u8 { provide { ui.WindowHost } { ui.app.run("Halcyon Studio", 890.0, 570.0, State {}, draw, on) } }
+pub fn main() -> u8 { provide { ui.WindowHost } { ui.app.run("Halcyon Studio", 960.0, 620.0, State {}, draw, on) } }
 
 test "one gesture spans both halves and undo restores both" {
     let s = State {}

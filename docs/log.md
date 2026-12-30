@@ -37,3 +37,7 @@ After each tested change, add an entry below. Update the context when assumption
 - Evidence or artifact location
 - Recovery result for firmware changes
 - Remaining questions and next action
+
+## Phase 0 · Layout verification
+
+The offline view uses an explicit column map, mirrored stagger, separate halves and taller Space and Enter keys. Four native tests passed without cached verdicts. Windows UI Automation found 58 named key controls at 58 distinct rectangles. Physical alignment, scaling and keyboard navigation remain to be checked.
