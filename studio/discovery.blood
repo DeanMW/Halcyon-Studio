@@ -1,6 +1,7 @@
 namespace studio
 
 extern service Discovery {
+    fn inspect(mut info: [u8]) -> i32 = "studio_inspect"
     fn scan() -> i32 = "studio_scan_hid"
 }
 
@@ -33,4 +34,40 @@ test "connected Lily58 has one supported raw HID collection" {
             }
         }
     }
+}
+
+// The inspector runs before the GUI starts, so HID waits never block rendering.
+fn describe(status: i32, info: [u8; 8]) -> str {
+    if status == -1 { return "Expected one accessible Lily58 rev2." }
+    if status == -3 { return "Unsupported Vial protocol. Inspection stopped." }
+    if status != 0 { return "Missing or unexpected HID response. Close other configurators and retry." }
+    let summary = "Vial ${info[0]} | ${info[2]} layers"
+    if info[1] == 0 { return "$summary | VialRGB not advertised" }
+    let version = info[3].to_u64() + info[4].to_u64() * 256
+    if version != 1 { return "$summary | Unknown VialRGB version $version" }
+    let rgb = "$summary | VialRGB 1 | Brightness limit ${info[5]}"
+    let leds = info[6].to_u64() + info[7].to_u64() * 256
+    if leds == 0 { return "$rgb | Direct LED count unavailable" }
+    "$rgb | $leds LEDs reported"
+}
+
+fn inspect() -> u8 needs { Discovery, std.sys.Stdio } {
+    let info: [u8; 8] = [0; 8]
+    let status = Discovery.inspect(mut info)
+    let line = describe(status, info)
+    std.sys.Stdio.write_out("$line\n") catch { _ => return 1u8 }
+    if status == 0 { 0u8 } else { 1u8 }
+}
+
+test "capability summaries distinguish missing support and incomplete replies" {
+    let data: [u8; 8] = [6, 1, 8, 1, 0, 128, 68, 0]
+    assert describe(0, data) == "Vial 6 | 8 layers | VialRGB 1 | Brightness limit 128 | 68 LEDs reported"
+    data[6] = 0
+    assert describe(0, data) == "Vial 6 | 8 layers | VialRGB 1 | Brightness limit 128 | Direct LED count unavailable"
+    data[3] = 2
+    assert describe(0, data) == "Vial 6 | 8 layers | Unknown VialRGB version 2"
+    data[1] = 0
+    assert describe(0, data) == "Vial 6 | 8 layers | VialRGB not advertised"
+    assert describe(-3, data) == "Unsupported Vial protocol. Inspection stopped."
+    assert describe(-2, data) != describe(0, data)
 }

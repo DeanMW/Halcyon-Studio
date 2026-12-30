@@ -21,3 +21,7 @@ Choose **Display preview** for a built-in lily with a layer indicator. Switch la
 A user can connect, customize every feature they rely on, back up, restore and troubleshoot the board from Studio with Vial closed and uninstalled. Typing and saved onboard features work after quitting Studio. PC-driven features clearly indicate when they need the app.
 
 Replacing the Vial application is the goal. Whether to remove Vial firmware support is a separate decision after migration and recovery have been tested.
+
+## Inspect installed firmware
+
+Close other configurators and run `.\studio\studio.exe --inspect` from the project root. With one matching Lily58 attached, this sends fixed getter requests over the configuration interface. It reads Vial 6 capabilities without saving settings, changing lighting or printing the keyboard UID. Normal GUI launch still uses only Windows metadata.

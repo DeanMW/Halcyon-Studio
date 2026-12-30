@@ -172,6 +172,9 @@ fn draw(s: State, mut v: ui.View<Msg>) {
 
 pub fn main() -> u8 {
     provide { ui.WindowHost, std.sys.Host, Discovery } {
+        if std.sys.Env.arg(0) is .Some(arg) {
+            if arg == "--inspect" { return inspect() }
+        }
         ui.app.run("Halcyon Studio", 960.0, 620.0, State { matches: Discovery.scan() }, draw,
             |mut s, move msg, mut _cmds| {
                 if msg == .Refresh { s.matches = Discovery.scan() }

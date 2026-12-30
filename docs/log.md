@@ -69,3 +69,7 @@ Discarded two Runner.next experiments. WindowHost.wait(8) did not reduce CPU. Sl
 ## Phase 0 · Read-only Windows discovery
 
 Windows identified the attached Halcyon Lily58 rev2. The native bridge requests zero access, filters paths case-insensitively and confirms VID/PID, HID usage and both report lengths. Startup and manual refresh take a snapshot. No input capture, persistent handle, background polling or HID commands. Windows reported one matching interface across 100 scans in 46 ms with 70 process handles before and after the loop. The standalone probe compiled with Clang warnings treated as errors. Blood check, 12 uncached tests with hardware opt-in and the release build passed. The visible refresh control and a physical reconnect have yet to be tested. The PC game can stay in focus during the descriptor tests.
+
+## Phase 0 · Firmware inspection
+
+The connected board returned Vial 6, eight layers, VialRGB 1, brightness limit 128 and 68 LEDs. The getter for LED count is guarded by direct mode in [VialRGB](https://github.com/vial-kb/vial-qmk/blob/vial/quantum/vialrgb.c). This indicates direct support. It does not verify physical LED order, split synchronization or persistence. The CLI uses the fixed getters from [Vial](https://github.com/vial-kb/vial-qmk/blob/vial/quantum/vial.c) and [VIA](https://github.com/vial-kb/vial-qmk/blob/vial/quantum/via.h). Each transfer has a 500 ms wait before cancellation. The native probe and release CLI agreed. Thirteen uncached tests passed.
