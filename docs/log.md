@@ -59,3 +59,9 @@ Open issue on both builds — after UI Automation, Studio consumed about 1.9–2
 ## Phase 0 · Offline display
 
 Rendered a 9 by 16 indexed sample at 15x scale with a dynamic layer digit and RGB565 quantization. Portrait and landscape reflect the published display dimensions. The installed module, physical orientation and actual firmware pixel format remain unknown. Ten uncached native tests passed. Windows UI Automation verified both preview sizes, layer switching and selection retention on return to Lighting.
+
+## Phase 0 · Post-input CPU investigation
+
+Release fa55f6b reproduced the spike without an accessibility client. Two seconds after launch, send a mouse move, left button down and up to Studio at client position (45, 208) at 100% scaling. This selected Esc. Before any accessibility query, observed 1.91 CPU seconds over two seconds. A separate 15-second run sampled 1.97, 1.97, 1.94, 1.73 and 1.92 CPU seconds in five two-second windows separated by one second. A thread created around the click accumulated 14.47 CPU seconds. Cause remains unconfirmed.
+
+Discarded two Runner.next experiments. WindowHost.wait(8) did not reduce CPU. Sleeping 4 ms after sub-millisecond turns raised selection p95 to 19.26 ms without reducing CPU. Restored ui.app.run and reran check, ten uncached tests and release build successfully. Treat sustained CPU after interaction as an open feasibility issue. Next isolate rendering and host behaviour in a minimal window using a sampling profiler.
