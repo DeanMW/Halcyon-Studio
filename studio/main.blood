@@ -229,6 +229,10 @@ fn draw(s: State, mut v: ui.View<Msg>) {
 pub fn main() -> u8 {
     provide { ui.WindowHost, std.sys.Host, Discovery, Files } {
         if std.sys.Env.arg(0) is .Some(arg) {
+            if arg == "--compare-layout" {
+                if std.sys.Env.arg(1) is .Some(path) { return compare_layout(path) }
+                return 1u8
+            }
             if arg == "--check-layout" {
                 if std.sys.Env.arg(1) is .Some(path) { return check_layout(path) }
                 return 1u8

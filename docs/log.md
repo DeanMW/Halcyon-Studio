@@ -101,3 +101,7 @@ Windows GUI testing used the supplied backup, a Unicode filename, layer navigati
 The Keys view edits one switch on the selected Vial layer. Common assignments and copying a binding across layers are supported. One-step binding undo is independent from palette undo. Edits replace an individual JSON token and revalidate the resulting layout. Module actions remain untouched. Replacing an MO binding requires confirmation. Full layer reachability analysis remains pending.
 
 All 22 offline tests passed. Windows UI Automation changed Q to Backspace in a temporary draft, undid and repeated the edit, saved a Studio project, reopened it and exported a Vial copy. The output differed only at the expected token. The original hash and edited lighting palette were verified. No binding writes were sent to hardware.
+
+## Read-only switch snapshot
+
+The Vial 6 reader uses [VIA get-buffer](https://github.com/vial-kb/vial-qmk/blob/vial/quantum/via.c) with at most 28 data bytes per reply. It checks the echoed offset and length before accepting each range. This targets the observed eight-layer, 12 by 6 rev2 matrix. Five rows per half are read, skipping module rows. [Keycode names](https://github.com/vial-kb/vial-qmk/blob/vial/quantum/keycodes.h) are a subset with a numeric fallback. Comparison is by label. The release CLI found zero differences in 464 main bindings against the supplied Vial backup. This does not compare the encoder, macros, module actions, lighting or settings. All 23 offline tests passed.

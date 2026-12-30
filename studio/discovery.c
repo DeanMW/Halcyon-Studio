@@ -239,3 +239,54 @@ int studio_preview(int job, BYTE *buf, size_t length) {
     if (!live.thread) return finish_preview() ? -1 : -2;
     return 1;
 }
+
+// Read five switch rows per half, skipping the module rows in the 12x6 Vial
+// matrix. A snapshot is published only after every echoed range is verified.
+static struct {
+    HANDLE thread;
+    BYTE bytes[8 * 2 * 60];
+} snapshot;
+
+static DWORD WINAPI read_keys(void *unused) {
+    (void)unused;
+    HANDLE dev = NULL;
+    BYTE info[8];
+    if (inspect(info, sizeof info, &dev)) return 1;
+    DWORD result = 1;
+    if (info[2] != 8) goto done;
+    for (unsigned half = 0; half < 16; ++half) {
+        for (unsigned off = 0; off < 60; off += 28) {
+            unsigned offset = half * 72 + off;
+            BYTE n = off == 56 ? 4 : 28;
+            BYTE request[33] = {0, 0x12, (BYTE)(offset >> 8), (BYTE)offset, n};
+            BYTE reply[33];
+            if (!transfer(dev, TRUE, request) || !transfer(dev, FALSE, reply) ||
+                memcmp(request, reply, 5)) goto done;
+            memcpy(snapshot.bytes + half * 60 + off, reply + 5, n);
+        }
+    }
+    result = 0;
+done:
+    CloseHandle(dev);
+    return result;
+}
+
+// Start, poll or join. Only the UI thread owns the thread handle.
+int studio_snapshot(int action, BYTE *out, size_t length) {
+    if (length != sizeof snapshot.bytes) return -1;
+    if (action == 1) {
+        if (snapshot.thread || live.thread || live.dev) return -1;
+        snapshot.thread = CreateThread(NULL, 0, read_keys, NULL, 0, NULL);
+        return snapshot.thread ? 1 : -1;
+    }
+    if (!snapshot.thread) return -1;
+    DWORD wait = WaitForSingleObject(snapshot.thread, action == 2 ? INFINITE : 0);
+    if (wait == WAIT_TIMEOUT) return 1;
+    DWORD status = 1;
+    BOOL ok = wait == WAIT_OBJECT_0 && GetExitCodeThread(snapshot.thread, &status) && !status;
+    CloseHandle(snapshot.thread);
+    snapshot.thread = NULL;
+    if (!ok) return -1;
+    memcpy(out, snapshot.bytes, length);
+    return 0;
+}

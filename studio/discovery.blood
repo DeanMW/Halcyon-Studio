@@ -1,6 +1,7 @@
 namespace studio
 
 extern service Discovery {
+    fn snapshot(action: i32, mut bytes: [u8]) -> i32 = "studio_snapshot"
     fn preview(job: i32, mut buffer: [u8]) -> i32 = "studio_preview"
     fn inspect(mut info: [u8]) -> i32 = "studio_inspect"
     fn scan() -> i32 = "studio_scan_hid"

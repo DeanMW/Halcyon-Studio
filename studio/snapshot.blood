@@ -1,0 +1,90 @@
+namespace studio
+
+// Vial 6 keycodes. Keep unrecognized values visible instead of mapping them to KC_NO.
+const BASIC: [str; 58] = [
+    "NO", "TRNS", "POST_FAIL", "UNDEFINED",
+    "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M",
+    "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z",
+    "1", "2", "3", "4", "5", "6", "7", "8", "9", "0",
+    "ENTER", "ESCAPE", "BSPACE", "TAB", "SPACE", "MINUS", "EQUAL", "LBRACKET",
+    "RBRACKET", "BSLASH", "NONUS_HASH", "SCOLON", "QUOTE", "GRAVE", "COMMA", "DOT", "SLASH", "CAPSLOCK"
+]
+const NAV: [str; 10] = ["INSERT", "HOME", "PGUP", "DELETE", "END", "PGDOWN", "RIGHT", "LEFT", "DOWN", "UP"]
+const MODS: [str; 8] = ["LCTRL", "LSHIFT", "LALT", "LGUI", "RCTRL", "RSHIFT", "RALT", "RGUI"]
+const RGB_KEYS: [str; 13] = ["ON", "OFF", "TOGG", "NEXT", "PREV", "HUEU", "HUED", "SATU", "SATD", "VALU", "VALD", "SPDU", "SPDD"]
+
+fn key_name(code: u64) -> str {
+    if code < 58 { return "KC_${BASIC[code]}" }
+    if code <= 69 { return "KC_F${code - 57}" }
+    if code >= 73 && code <= 82 { return "KC_${NAV[code - 73]}" }
+    if code >= 224 && code < 232 { return "KC_${MODS[code - 224]}" }
+    if code >= 0x0204 && code < 0x023a { return "LSFT(KC_${BASIC[code - 512]})" }
+    if code >= 0x5220 && code < 0x5240 { return "MO(${code - 0x5220})" }
+    if code >= 0x7840 && code <= 0x784c { return "RM_${RGB_KEYS[code - 0x7840]}" }
+    "Raw $code"
+}
+
+fn decode_keys(data: [u8]) -> Vec<str> {
+    let labels: Vec<str> = Vec.new()
+    if data.len() != 960 { return move labels }
+    for page in 0..8 {
+        for i in 0..58 { labels.push("") }
+        for r in 0..10 {
+            for c in 0..6 {
+                if profile_id(r.to_u8(), c.to_u8()) is .Some(id) {
+                    let offset = page * 120 + r * 12 + c * 2
+                    labels[page * 58 + id] = key_name(data[offset].to_u64() * 256 + data[offset + 1].to_u64())
+                }
+            }
+        }
+    }
+    move labels
+}
+
+fn differences(labels: Vec<str>, layout: Layout) -> u64 {
+    let count = 0u64
+    for i in 0..labels.len() {
+        if i >= layout.labels.len() || labels[i] != layout.labels[i] { count += 1 }
+    }
+    count
+}
+
+fn compare_layout(path: str) -> u8 needs { Discovery, std.sys.Fs, std.sys.Stdio } {
+    let size = std.sys.Fs.stat(path) catch { _ => return 1u8 }
+    if size.len > 1048576 { return 1u8 }
+    let text = std.sys.Fs.read_text(path) catch { _ => return 1u8 }
+    if read_layout(text) is .Some(layout) {
+        if layout.layers == 8 {
+            let buf: [u8; 960] = [0; 960]
+            if Discovery.snapshot(1, mut buf) != 1 || Discovery.snapshot(2, mut buf) != 0 {
+                std.sys.Stdio.write_out("Cannot read keyboard. Close other configurators.\n") catch { _ => return 1u8 }
+                return 1u8
+            }
+            let labels = decode_keys(buf)
+            let n = differences(labels, layout)
+            std.sys.Stdio.write_out("464 main bindings | $n label differences\n") catch { _ => return 1u8 }
+            return if n == 0 { 0u8 } else { 2u8 }
+        }
+    }
+    std.sys.Stdio.write_out("Expected an eight-layer Lily58 Vial file.\n") catch { _ => return 1u8 }
+    1u8
+}
+
+test "snapshot decoding respects byte order, mirrored columns and layer boundaries" {
+    let buf: [u8; 960] = [0; 960]
+    buf[1] = 41
+    buf[61] = 53
+    buf[118] = 0x52
+    buf[119] = 0x22
+    buf[120] = 2
+    buf[121] = 30
+    buf[958] = 0x78
+    buf[959] = 0x42
+    let labels = decode_keys(buf)
+    assert labels.len() == 464
+    assert labels[0] == "KC_ESCAPE" && labels[11] == "KC_GRAVE"
+    assert labels[54] == "MO(2)" && labels[58] == "LSFT(KC_1)"
+    assert labels[460] == "RM_TOGG"
+    assert decode_keys(buf[..959]).len() == 0
+    assert key_name(65535) == "Raw 65535"
+}
