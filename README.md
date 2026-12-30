@@ -2,7 +2,7 @@
 
 A Windows configurator for the splitkb Halcyon Lily58 rev2. The goal is to retire the Vial desktop app while keeping the keyboard usable throughout development.
 
-**Phase 0 · Blood feasibility**. [Lighting and display prototype](studio/main.blood) for Windows x64. Portable [Studio profiles](studio/profile.blood) and Windows HID detection. Studio checks for a Lily58 rev2 at launch. Choose **Refresh devices** after connecting or disconnecting. Detection reflects the last scan. Per-key edits stay local. **Preview solid colour** temporarily changes the whole keyboard. [Build and test instructions](docs/engineering.md).
+**Phase 0 · Blood feasibility**. [Lighting and display prototype](studio/main.blood) for Windows x64. Portable [Studio profiles](studio/profile.blood) and Windows HID detection. Studio checks for a Lily58 rev2 at launch. Choose **Refresh devices** after connecting or disconnecting. Detection reflects the last scan. Per-key edits stay local until you explicitly preview them on compatible firmware. **Preview solid colour** temporarily changes the whole keyboard. [Build and test instructions](docs/engineering.md).
 
 Run the local build with `.\studio\studio.exe`. Select keys, choose a swatch, then click **Base layer** to switch to **Layer 1**. Try a different colour, **Use base colour** and **Undo**. Build first on a fresh checkout.
 
@@ -35,12 +35,12 @@ Choose **Display preview** for a built-in lily with a layer indicator. Switch la
 
 Close Vial and other configurators. Choose **Preview solid colour** in Lighting. Select a swatch to temporarily apply one colour across the keyboard. No key selection is needed. Studio checks the mode and HSV reported by the USB controller. **Stop preview** or normal window close restores the previous effect. Reconnect USB if the application was interrupted.
 
-Per-key colours are editable in local profiles only. Direct mode caused a dark right half on the tested Lily58, so this build uses the stock solid effect. Independent key colours on both halves require verified firmware support for sharing per-LED data. No firmware or EEPROM changes are made.
+**Preview per key** is experimental and requires Studio sync v1 on both halves. Studio checks the pair and LED map before changing lighting. Stock firmware keeps its current lighting. On a compatible pair, the active layer appears on the 58 keys and the ten underglow LEDs use the neutral swatch. Select keys and choose swatches to edit live. Stopping restores the previous keyboard effect and keeps your edits in the draft. Save the profile separately. Studio never flashes firmware or saves lighting to EEPROM.
 
 ## Inspect installed firmware
 
 Close other configurators and run `.\studio\studio.exe --inspect` from the project root. With one matching Lily58 attached, this sends fixed getter requests over the configuration interface. It reads Vial 6 capabilities without saving settings, changing lighting or printing the keyboard UID. Normal GUI launch still uses only Windows metadata.
 
-The inspector reports **Studio sync v1 on both halves** only when experimental firmware receives a matching peer reply. **Studio sync not advertised** includes stock firmware and earlier experiments. **Studio sync peer unverified** means the USB controller supports the probe but could not confirm the opposite half. All results leave live preview in whole-board mode.
+The inspector reports **Studio sync v1 on both halves** only when experimental firmware receives a matching peer reply. **Studio sync not advertised** includes stock firmware and earlier experiments. **Studio sync peer unverified** means the USB controller supports the probe but could not confirm the opposite half. Inspection alone never enables preview.
 
 Run `.\studio\studio.exe --led-map` to enumerate the firmware LED metadata and show the editor position ID, sample label and zero-based LED index. Labels come from the sample layout, not the current keymap. Studio rejects partial or ambiguous mappings. Neither inspection command sets colours or writes profiles.

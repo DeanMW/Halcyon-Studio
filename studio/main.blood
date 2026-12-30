@@ -41,7 +41,7 @@ test "layout uses each profile ID once and keeps the inner and thumb keys in ord
 
 const TONES: [str; 4] = ["Slate", "Ocean", "Iris", "Rose"]
 
-@derive(Copy, Eq) pub enum Msg { Key(u64), Paint(u8), Layer, Clear, Undo, Inherit, Save, Load, Display, Rotate, Refresh, Preview, Poll, Export, Page, Keys, CopyKey, PasteKey, UndoKey, Assign(u64), ReadKeys, ReadPoll, CloseSnapshot, Difference }
+@derive(Copy, Eq) pub enum Msg { Key(u64), Paint(u8), Layer, Clear, Undo, Inherit, Save, Load, Display, Rotate, Refresh, Preview, PerKey, Poll, Export, Page, Keys, CopyKey, PasteKey, UndoKey, Assign(u64), ReadKeys, ReadPoll, CloseSnapshot, Difference }
 @derive(Copy, Eq) struct Palette {
     base: [u8; 58] = [0; 58]
     layer: [u8; 58] = [0; 58]
@@ -109,7 +109,7 @@ fn edit(mut s: State, move msg: Msg) {
         .Page => {
             if s.snapshot.visible { s.snapshot.page = (s.snapshot.page + 1) % 8 }
             else if s.layout.layers > 0 { s.page = (s.page + 1) % s.layout.layers } }
-        .Save | .Load | .Export | .Refresh | .Preview | .Poll => {}
+        .Save | .Load | .Export | .Refresh | .Preview | .PerKey | .Poll => {}
         .Key(i) => {
             if s.snapshot.visible { s.snapshot.target = i }
             else if s.editor.active { s.editor.target = i }
@@ -140,9 +140,9 @@ fn tile(tone: u8, selected: bool) -> ui.Style {
 }
 
 fn key(s: State, mut v: ui.View<Msg>, i: u64, styles: [ui.StyleId; 8]) {
-    let selected = if s.preview.phase != .Local { false } else if s.snapshot.visible { s.snapshot.target == i } else if s.editor.active { s.editor.target == i } else { s.selected[i] }
+    let selected = if s.preview.phase != .Local && !s.preview.direct { false } else if s.snapshot.visible { s.snapshot.target == i } else if s.editor.active { s.editor.target == i } else { s.selected[i] }
     let index = s.snapshot.page * 58 + i
-    let tone = if s.preview.phase != .Local { s.preview.tone.to_u64() } else if s.snapshot.visible {
+    let tone = if s.preview.phase != .Local && !s.preview.direct { s.preview.tone.to_u64() } else if s.snapshot.visible {
         if s.layout.layers == 8 && s.snapshot.labels[index] != s.layout.labels[index] { 3u64 } else { 0u64 }
     } else { effective(s, i).to_u64() }
     let style = styles[tone + if selected { 4u64 } else { 0u64 }]
@@ -174,10 +174,16 @@ fn draw(s: State, mut v: ui.View<Msg>) {
             }
         }
         if s.preview.phase != .Local {
-            let colour = TONES[s.preview.tone.to_u64()]
-            let status = if s.preview.phase == .Live { "Whole keyboard" } else { "Updating" }
-            v.text("live", "$status    /    $colour", plain)
-            v.text("scope", "Choose a swatch for both halves. Stop preview to edit individual keys locally.", plain)
+            if s.preview.direct {
+                let label = if s.preview.phase == .Live { "Per-key preview" } else { "Updating per-key preview..." }
+                v.text("live", label, plain)
+                v.button("clear", "Clear selection", .Clear)
+            } else {
+                let colour = TONES[s.preview.tone.to_u64()]
+                let status = if s.preview.phase == .Live { "Whole keyboard" } else { "Updating" }
+                v.text("live", "$status    /    $colour", plain)
+                v.text("scope", "Choose a swatch for both halves. Stop preview to edit individual keys locally.", plain)
+            }
         } else if s.snapshot.visible { snapshot_controls(s, mut v, plain) } else {
             let section = if s.display { "Display" } else if s.editor.active { "Keys" } else { "Lighting" }
             let target = "Local preview"
@@ -190,6 +196,7 @@ fn draw(s: State, mut v: ui.View<Msg>) {
                     v.button("layer", layer, .Layer)
                     v.button("section", if s.display { "Back to lighting" } else { "Display preview" }, .Display)
                     if !s.display {
+                        if s.matches == 1 { v.button("perkey", "Preview per key", .PerKey) }
                         v.button("clear", "Clear selection", .Clear)
                         v.button("undo", "Undo", .Undo)
                         if s.overlay { v.button("inherit", "Use base colour", .Inherit) }
@@ -242,14 +249,14 @@ fn draw(s: State, mut v: ui.View<Msg>) {
         if s.editor.active { key_actions(s, mut v, plain); return }
         let count = 0u64
         for picked in s.selected { if picked { count += 1 } }
-        if s.preview.phase == .Local {
+        if s.preview.phase == .Local || s.preview.direct {
             v.text("hint", "$count selected    /    Click keys to toggle, then choose a colour.", plain)
         } else {
             v.text("hint", "Temporary solid colour. Your per-key profile stays unchanged.", plain)
         }
         v.row("palette", ui.Box { gap: 10.0 }) { mut v =>
             for i in 0..4 {
-                let style = styles[if s.preview.phase != .Local && s.preview.tone.to_u64() == i { i + 4 } else { i }]
+                let style = styles[if !s.preview.direct && s.preview.phase != .Local && s.preview.tone.to_u64() == i { i + 4 } else { i }]
                 v.button_box("tone$i", TONES[i], .Fixed(114.0), .Fixed(40.0), style, .Paint(i.to_u8()))
             }
         }
@@ -274,7 +281,7 @@ pub fn main() -> u8 {
             |mut s, move msg, mut cmds| {
                 if msg == .ReadKeys || msg == .ReadPoll { read_snapshot(mut s, msg == .ReadKeys, mut cmds) }
                 else if msg == .Refresh { s.matches = Discovery.scan() }
-                else if msg == .Poll || msg == .Preview || s.preview.phase != .Local {
+                else if msg == .Poll || msg == .PerKey || msg == .Preview || s.preview.phase != .Local {
                     preview_step(mut s, msg, mut cmds)
                 } else { handle(mut s, move msg) }
             })

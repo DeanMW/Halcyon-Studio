@@ -132,3 +132,9 @@ Owner confirmed left USB and display plus right encoder Rev 2. Saved the [vendor
 ## Studio sync detection
 
 Added the opt-in [paired firmware probe](../firmware/README.md#read-only-compatibility-probe). Blood check, 25 tests and build passed. The attached keyboard reported Vial 6, eight layers, VialRGB 1, limit 128, 68 LEDs and no Studio advertisement. The simulated peer passed both orientations and rejected stale, invalid and unavailable replies. Three variants compiled. The display and Rev 2 encoder images with checksums are under `.tools/experimental/sync-v1/`. Positive detection still needs a physical test. No flash or preview changes.
+
+## Gated per-key preview
+
+Added an explicit per-key action on the lighting page. The worker holds one exclusive handle through discovery, LED mapping, frame delivery and restoration. Every frame requires a fresh paired reply. Underlighting uses the neutral swatch. Studio retains the edited draft after stopping.
+
+Blood check, 26 tests and build passed. Run `bash tests/preview.sh` in WSL for the offline worker simulation covering stock rejection, missing peer, brightness, repeated frames, stop and corrupted echo rollback. The physical board continued to report no Studio sync in read-only inspection. No physical direct preview or firmware installation was performed. Verify both halves, underglow and restoration with the experimental pair before treating it as hardware tested.
