@@ -1,0 +1,36 @@
+namespace studio
+
+extern service Discovery {
+    fn scan() -> i32 = "studio_scan_hid"
+}
+
+fn device_label(matches: i32) -> str {
+    match matches {
+        -2 => "Unsupported HID reports"
+        -1 => "Scan failed"
+        0 => "No Lily58 detected"
+        1 => "Lily58 rev2 detected"
+        _ => "Multiple Lily58 interfaces"
+    }
+}
+
+test "discovery distinguishes missing, ambiguous and incompatible interfaces" {
+    assert device_label(0) == "No Lily58 detected"
+    assert device_label(1) == "Lily58 rev2 detected"
+    assert device_label(2) == "Multiple Lily58 interfaces"
+    assert device_label(-1) == "Scan failed"
+    assert device_label(-2) == "Unsupported HID reports"
+}
+
+// Explicit opt-in keeps ordinary unit tests hardware independent.
+@tag("hardware")
+test "connected Lily58 has one supported raw HID collection" {
+    provide { Discovery, std.sys.Host } {
+        if std.sys.Env.var("STUDIO_TEST_LILY58") is .Some(value) {
+            if value == "1" {
+                assert Discovery.scan() == 1
+                assert Discovery.scan() == 1
+            }
+        }
+    }
+}

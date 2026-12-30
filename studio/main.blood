@@ -41,7 +41,7 @@ test "layout uses each profile ID once and keeps the inner and thumb keys in ord
 
 const TONES: [str; 4] = ["Slate", "Ocean", "Iris", "Rose"]
 
-@derive(Copy, Eq) pub enum Msg { Key(u64), Paint(u8), Layer, Clear, Undo, Inherit, Save, Load, Display, Rotate }
+@derive(Copy, Eq) pub enum Msg { Key(u64), Paint(u8), Layer, Clear, Undo, Inherit, Save, Load, Display, Rotate, Refresh }
 @derive(Copy, Eq) struct Palette {
     base: [u8; 58] = [0; 58]
     layer: [u8; 58] = [0; 58]
@@ -50,6 +50,7 @@ struct State {
     colors: Palette = Palette {}
     previous: Option<Palette> = .None
     selected: [bool; 58] = [false; 58]
+    matches: i32 = 0
     notice: str = "Local profile"
     display: bool = false
     landscape: bool = false
@@ -81,7 +82,7 @@ fn paint(mut s: State, tone: u8, inherit: bool) {
 
 fn edit(mut s: State, move msg: Msg) {
     match move msg {
-        .Save | .Load => {}
+        .Save | .Load | .Refresh => {}
         .Key(i) => s.selected[i] = !s.selected[i]
         .Paint(tone) => paint(mut s, tone, false)
         .Display => s.display = !s.display
@@ -117,9 +118,13 @@ fn draw(s: State, mut v: ui.View<Msg>) {
     v.col("studio", ui.Box { gap: 20.0 }.with_pad_all(28.0)) { mut v =>
         let title = v.style(ui.Style { font: ui.Font { size_pt: 24.0 } })
         let plain = v.style(ui.Style {})
-        v.text("title", "Halcyon Studio", title)
+        v.row("header", ui.Box { gap: 24.0 }) { mut v =>
+            v.text("title", "Halcyon Studio", title)
+            v.text("device", device_label(s.matches), plain)
+            v.button("refresh", "Refresh devices", .Refresh)
+        }
         let section = if s.display { "Display" } else { "Lighting" }
-        v.text("status", "Lily58    /    $section    /    Offline sample                     ${s.notice}", plain)
+        v.text("status", "Lily58    /    $section    /    Local preview                     ${s.notice}", plain)
         v.row("bar", ui.Box { gap: 12.0 }) { mut v =>
             let layer = if s.overlay { "Layer 1" } else { "Base layer" }
             v.button("layer", layer, .Layer)
@@ -166,9 +171,12 @@ fn draw(s: State, mut v: ui.View<Msg>) {
 }
 
 pub fn main() -> u8 {
-    provide { ui.WindowHost, std.sys.Host } {
-        ui.app.run("Halcyon Studio", 960.0, 620.0, State {}, draw,
-            |mut s, move msg, mut _cmds| { handle(mut s, move msg) })
+    provide { ui.WindowHost, std.sys.Host, Discovery } {
+        ui.app.run("Halcyon Studio", 960.0, 620.0, State { matches: Discovery.scan() }, draw,
+            |mut s, move msg, mut _cmds| {
+                if msg == .Refresh { s.matches = Discovery.scan() }
+                else { handle(mut s, move msg) }
+            })
     }
 }
 test "one gesture spans both halves and undo restores both" {

@@ -22,6 +22,8 @@ blood build
 .\studio.exe
 ~~~
 
+For a live integration test, attach exactly one matching Lily58 rev2. In a separate PowerShell session with the same PATH inside studio, set `$env:STUDIO_TEST_LILY58="1"` and `$env:BLOOD_NO_VERDICT_CACHE="1"`, then run `blood test --tag hardware`. Without the opt-in the hardware test does no work. Use `blood test --skip-tag hardware` for offline CI.
+
 Stop on a failed command. Use the same check, native test and build steps for future Windows CI. Keep device access out of unattended runs. The compiler-generated package instructions apply inside studio. The executable and local tools are ignored by Git.
 
 ## First working slice

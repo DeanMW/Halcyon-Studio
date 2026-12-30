@@ -11,7 +11,8 @@ Use the [engineering and test plan](engineering.md) at each step. Prototype with
 - [x] Verify 58 distinct sample positions and a local lighting profile round trip.
 - [ ] Check keyboard navigation, scaling, contrast and a small image conversion.
 - [ ] Measure cold startup, edit latency and idle memory over repeated runs. Test packaging on a clean Windows machine.
-- [ ] After identifying the device in step 01, prove read-only HID discovery, a supported query and safe reconnect. Measure how much binding code is needed.
+- [x] Identify the attached Lily58 rev2 configuration collection through read-only Windows HID metadata and repeat the scan.
+- [ ] Verify a non-mutating protocol query and physical unplug/reconnect. Keep configuration writes disabled.
 
 **Decision** · Continue with Blood if the native UI, device access, distribution and performance checks pass with maintainable code. Record issues and try a focused fix before considering C# and WPF. Work on steps 01 and 02 can proceed during evaluation.
 
