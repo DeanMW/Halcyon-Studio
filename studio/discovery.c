@@ -71,8 +71,8 @@ static BOOL transfer(HANDLE dev, BOOL send, BYTE report[33]) {
     return ok && size == 33;
 }
 
-static BOOL query(HANDLE dev, BYTE cmd, BYTE sub, BYTE *reply) {
-    BYTE report[33] = {0, cmd, sub};
+static BOOL query(HANDLE dev, BYTE cmd, BYTE sub, BYTE index, BYTE *reply) {
+    BYTE report[33] = {0, cmd, sub, index};
     if (!transfer(dev, TRUE, report) || !transfer(dev, FALSE, report) || report[0]) return FALSE;
     memcpy(reply, report + 1, 32);
     return TRUE;
@@ -81,7 +81,7 @@ static BOOL query(HANDLE dev, BYTE cmd, BYTE sub, BYTE *reply) {
 // No caller-supplied commands. Only Vial ID, layer count and VialRGB getters.
 // Copy protocol fields only, excluding the keyboard UID.
 int studio_inspect(BYTE *out, size_t len) {
-    if (len != 8) return -1;
+    if (len != 8 && len != 8 + 5 * 128) return -1;
     WCHAR *path = NULL;
     int count = scan(&path);
     if (count != 1 || !path) { free(path); return -1; }
@@ -92,21 +92,30 @@ int studio_inspect(BYTE *out, size_t len) {
     int result = -2;
     BYTE r[32];
     memset(out, 0, len);
-    if (!query(dev, 0xfe, 0, r)) goto done;
+    if (!query(dev, 0xfe, 0, 0, r)) goto done;
     if (r[0] != 6 || r[1] || r[2] || r[3]) { result = -3; goto done; }
     out[0] = r[0];
     out[1] = r[12] & 1;
-    if (!query(dev, 0x11, 0, r) || r[0] != 0x11 || !r[1] || r[1] > 32) goto done;
+    if (!query(dev, 0x11, 0, 0, r) || r[0] != 0x11 || !r[1] || r[1] > 32) goto done;
     out[2] = r[1];
     if (out[1]) {
-        if (!query(dev, 8, 0x40, r) || r[0] != 8 || r[1] != 0x40) goto done;
+        if (!query(dev, 8, 0x40, 0, r) || r[0] != 8 || r[1] != 0x40) goto done;
         out[3] = r[2];
         out[4] = r[3];
         out[5] = r[4];
         if (r[2] == 1 && !r[3]) {
-            if (!query(dev, 8, 0x43, r) || r[0] != 8 || r[1] != 0x43) goto done;
+            if (!query(dev, 8, 0x43, 0, r) || r[0] != 8 || r[1] != 0x43) goto done;
             out[6] = r[2];
             out[7] = r[3];
+        }
+    }
+    // The optional map contains x, y, flags, matrix row and column per LED.
+    if (len > 8) {
+        unsigned leds = out[6] + 256u * out[7];
+        if (!leds || leds > 128) { result = -4; goto done; }
+        for (unsigned i = 0; i < leds; ++i) {
+            if (!query(dev, 8, 0x44, (BYTE)i, r) || r[0] != 8 || r[1] != 0x44) goto done;
+            memcpy(out + 8 + 5 * i, r + 2, 5);
         }
     }
     result = 0;

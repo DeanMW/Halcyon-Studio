@@ -73,3 +73,7 @@ Windows identified the attached Halcyon Lily58 rev2. The native bridge requests 
 ## Phase 0 · Firmware inspection
 
 The connected board returned Vial 6, eight layers, VialRGB 1, brightness limit 128 and 68 LEDs. The getter for LED count is guarded by direct mode in [VialRGB](https://github.com/vial-kb/vial-qmk/blob/vial/quantum/vialrgb.c). This indicates direct support. It does not verify physical LED order, split synchronization or persistence. The CLI uses the fixed getters from [Vial](https://github.com/vial-kb/vial-qmk/blob/vial/quantum/vial.c) and [VIA](https://github.com/vial-kb/vial-qmk/blob/vial/quantum/via.h). Each transfer has a 500 ms wait before cancellation. The native probe and release CLI agreed. Thirteen uncached tests passed.
+
+## Phase 0 · Read-only LED map
+
+The release CLI verified 58 distinct profile assignments and key indices 5–33 and 39–67. Indices 0–4 and 34–38 are underglow according to [QMK flags](https://docs.qmk.fm/features/rgb_matrix). Index 0 also reports row 10, column 0. Classify flags before decoding coordinates. The rev2 decoder rejects unknown flags, duplicated, missing or invalid key positions and truncated metadata. It expects mirrored right columns. Current keycodes and physical illumination remain unverified. Fifteen uncached tests, source check and release build passed.

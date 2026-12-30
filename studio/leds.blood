@@ -1,0 +1,102 @@
+namespace studio
+
+// Convert this rev2 matrix to the stable profile IDs used by the editor.
+// Right-hand columns count from the outer edge, including the thumb row.
+fn profile_id(row: u8, col: u8) -> Option<u64> {
+    if row >= 10 || col >= 6 { return .None }
+    let right = row >= 5
+    let r = row.to_u64() % 5
+    let c = col.to_u64()
+    if r < 4 { return .Some(r * 12 + if right { 11 - c } else { c }) }
+    if c == 0 { return .None }
+    if c == 1 { return .Some(if right { 49u64 } else { 48u64 }) }
+    .Some(if right { 59 - c } else { 48 + c })
+}
+
+struct LedMap {
+    keys: [u8; 58] = [255; 58]
+    underglow: u64 = 0
+}
+
+fn led_map(data: [u8]) -> Option<LedMap> {
+    if data.len() < 8 { return .None }
+    let n = data[6].to_u64() + data[7].to_u64() * 256
+    if n < 58 || n > 128 || data.len() < 8 + n * 5 { return .None }
+    let result = LedMap {}
+    for i in 0..n {
+        let start = 8 + 5 * i
+        let flags = data[start + 2]
+        // On this board underglow LED 0 has a matrix entry too.
+        if flags == 2 { result.underglow += 1; continue }
+        if flags != 4 { return .None }
+        if profile_id(data[start + 3], data[start + 4]) is .Some(id) {
+            if result.keys[id] != 255 { return .None }
+            result.keys[id] = i.to_u8()
+        } else { return .None }
+    }
+    for led in result.keys { if led == 255 { return .None } }
+    .Some(move result)
+}
+
+fn inspect_leds() -> u8 needs { Discovery, std.sys.Stdio } {
+    let data: [u8; 648] = [0; 648]
+    let status = Discovery.inspect(mut data)
+    if status != 0 {
+        std.sys.Stdio.write_out("LED metadata unavailable. Run --inspect first.\n") catch { _ => return 1u8 }
+        return 1u8
+    }
+    if led_map(data) is .Some(map) {
+        let text = "58 key LEDs | ${map.underglow} underglow LEDs\nProfile ID,Key,LED index\n"
+        for id in 0..58 {
+            text.push("$id,\"${KEYS[id]}\",${map.keys[id]}\n")
+        }
+        std.sys.Stdio.write_out(text) catch { _ => return 1u8 }
+        return 0u8
+    }
+    std.sys.Stdio.write_out("Unexpected LED map. No mapping accepted.\n") catch { _ => return 1u8 }
+    1u8
+}
+
+test "matrix position handles mirrored columns, brackets and thumbs" {
+    assert profile_id(0, 0) == .Some(0)
+    assert profile_id(5, 0) == .Some(11)
+    assert profile_id(5, 5) == .Some(6)
+    assert profile_id(4, 1) == .Some(48)
+    assert profile_id(9, 1) == .Some(49)
+    assert profile_id(4, 5) == .Some(53)
+    assert profile_id(9, 5) == .Some(54)
+    assert profile_id(9, 2) == .Some(57)
+    assert profile_id(9, 0) == .None
+    assert profile_id(10, 0) == .None
+    assert profile_id(1, 6) == .None
+}
+
+test "reject short, incomplete, duplicate and unrecognized LED maps" {
+    let data: [u8; 303] = [0; 303]
+    data[6] = 59
+    data[10] = 2
+    data[11] = 10
+    let offset = 13u64
+    for r in 0..10 {
+        for c in 0..6 {
+            if r % 5 == 4 && c == 0 { continue }
+            data[offset + 2] = 4
+            data[offset + 3] = r.to_u8()
+            data[offset + 4] = c.to_u8()
+            offset += 5
+        }
+    }
+    if led_map(data) is .Some(map) {
+        assert map.underglow == 1 && map.keys[0] == 1 && map.keys[54] == 58
+    } else { assert false }
+    data[6] = 60
+    assert led_map(data) is .None
+    data[6] = 58
+    assert led_map(data) is .None
+    data[6] = 59
+    data[15] = 1
+    assert led_map(data) is .None
+    data[15] = 4
+    data[17] = 1
+    assert led_map(data) is .None
+}
