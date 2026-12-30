@@ -2,11 +2,17 @@
 
 A Windows configurator for the splitkb Halcyon Lily58 rev2. The goal is to retire the Vial desktop app while keeping the keyboard usable throughout development.
 
-**Phase 0 · Blood feasibility**. [Lighting and display prototype](studio/main.blood) for Windows x64. One [local lighting profile](studio/profile.blood) and read-only Windows HID detection. Studio checks for a Lily58 rev2 at launch. Choose **Refresh devices** after connecting or disconnecting. Detection reflects the last scan. All edits stay local. [Build and test instructions](docs/engineering.md).
+**Phase 0 · Blood feasibility**. [Lighting and display prototype](studio/main.blood) for Windows x64. One [local lighting profile](studio/profile.blood) and read-only Windows HID detection. Studio checks for a Lily58 rev2 at launch. Choose **Refresh devices** after connecting or disconnecting. Detection reflects the last scan. Edits stay local until you enable **Preview on keyboard**. [Build and test instructions](docs/engineering.md).
 
 Run the local build with `.\studio\studio.exe`. Select keys, choose a swatch, then click **Base layer** to switch to **Layer 1**. Try a different colour, **Use base colour** and **Undo**. Choose **Save profile** to replace the local palette at `%LOCALAPPDATA%\Halcyon Studio\lighting.json`. Use **Load profile** after restarting. Both layers are saved. Selection and undo history stay in memory. Loading can be undone once. Build first on a fresh checkout.
 
 Choose **Display preview** for a built-in lily with a layer indicator. Switch layers or rotate the sample. This simulates the [135 by 240 TFT](https://splitkb.com/products/halcyon-tft-lcd-display-module) using RGB565 colours. Artwork import, hardware upload and saving orientation are outside this prototype.
+
+## Live keyboard lighting
+
+Close Vial and other configurators. Click **Preview on keyboard**, select keys and choose a colour. The full current palette replaces the effect temporarily. Layer selection in Studio chooses the simulated layer. **Save profile** still saves only to this PC. Switch back to **Stop preview** or close normally to restore the previous effect. Underlighting may change while direct mode is active. If restoration fails after a crash or unplug, reconnect the keyboard to reload stored settings.
+
+The configuration interface is exclusive during preview. Studio requires a compatible 68-LED map, skips underglow writes and refuses a pre-existing direct session because its colours cannot be read back. No firmware flashing or onboard save is performed.
 
 ## Start here
 

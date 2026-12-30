@@ -77,3 +77,9 @@ The connected board returned Vial 6, eight layers, VialRGB 1, brightness limit 1
 ## Phase 0 · Read-only LED map
 
 The release CLI verified 58 distinct profile assignments and key indices 5–33 and 39–67. Indices 0–4 and 34–38 are underglow according to [QMK flags](https://docs.qmk.fm/features/rgb_matrix). Index 0 also reports row 10, column 0. Classify flags before decoding coordinates. The rev2 decoder rejects unknown flags, duplicated, missing or invalid key positions and truncated metadata. It expects mirrored right columns. Current keycodes and physical illumination remain unverified. Fifteen uncached tests, source check and release build passed.
+
+## Phase 0 · Live keyboard preview
+
+The opt-in preview uses a background Windows worker and one pinned HID handle. It validates the map, snapshots the existing VialRGB mode, sends volatile key HSV batches and verifies direct mode. The editor combines queued edits and skips unchanged LEDs. No 0x09 save is sent. Stop and normal close attempt restoration. Per-LED colour readback is unavailable.
+
+Sixteen uncached tests passed. A native test confirmed direct mode and a one-key update. Windows UI Automation exercised selection, Rose, Layer 1, Ocean, undo, Stop and close. A competing inspector initially disrupted replies. The final build blocked the competing session and restored mode 28, speed 101, HSV 211/198/128 after both Stop and close. Actual LED appearance and split synchronization still need visual confirmation.

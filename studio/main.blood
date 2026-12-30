@@ -41,12 +41,13 @@ test "layout uses each profile ID once and keeps the inner and thumb keys in ord
 
 const TONES: [str; 4] = ["Slate", "Ocean", "Iris", "Rose"]
 
-@derive(Copy, Eq) pub enum Msg { Key(u64), Paint(u8), Layer, Clear, Undo, Inherit, Save, Load, Display, Rotate, Refresh }
+@derive(Copy, Eq) pub enum Msg { Key(u64), Paint(u8), Layer, Clear, Undo, Inherit, Save, Load, Display, Rotate, Refresh, Preview, Poll }
 @derive(Copy, Eq) struct Palette {
     base: [u8; 58] = [0; 58]
     layer: [u8; 58] = [0; 58]
 }
 struct State {
+    preview: Preview = Preview {}
     colors: Palette = Palette {}
     previous: Option<Palette> = .None
     selected: [bool; 58] = [false; 58]
@@ -58,16 +59,22 @@ struct State {
 }
 
 fn effective(s: State, i: u64) -> u8 {
-    let code = s.colors.layer[i]
-    if s.overlay && code > 0 { code - 1 } else { s.colors.base[i] }
+    tone_at(s.colors, s.overlay, i)
+}
+
+fn tone_at(colors: Palette, overlay: bool, i: u64) -> u8 {
+    let code = colors.layer[i]
+    if overlay && code > 0 { code - 1 } else { colors.base[i] }
 }
 
 fn paint(mut s: State, tone: u8, inherit: bool) {
     if inherit && !s.overlay { return }
     let before = s.colors
     let changed = false
+    let picked = false
     for i in 0..58 {
         if !s.selected[i] { continue }
+        picked = true
         if s.overlay {
             let code = if inherit { 0u8 } else { tone + 1 }
             if code != s.colors.layer[i] { changed = true }
@@ -77,12 +84,13 @@ fn paint(mut s: State, tone: u8, inherit: bool) {
             s.colors.base[i] = tone
         }
     }
+    if !picked { s.notice = "Select a key first" }
     if changed { s.notice = "Unsaved changes"; s.previous = .Some(before) }
 }
 
 fn edit(mut s: State, move msg: Msg) {
     match move msg {
-        .Save | .Load | .Refresh => {}
+        .Save | .Load | .Refresh | .Preview | .Poll => {}
         .Key(i) => s.selected[i] = !s.selected[i]
         .Paint(tone) => paint(mut s, tone, false)
         .Display => s.display = !s.display
@@ -121,10 +129,12 @@ fn draw(s: State, mut v: ui.View<Msg>) {
         v.row("header", ui.Box { gap: 24.0 }) { mut v =>
             v.text("title", "Halcyon Studio", title)
             v.text("device", device_label(s.matches), plain)
-            v.button("refresh", "Refresh devices", .Refresh)
+            if s.preview.phase == .Local { v.button("refresh", "Refresh devices", .Refresh) }
+            if s.matches == 1 { v.button("preview", preview_label(s.preview), .Preview) }
         }
         let section = if s.display { "Display" } else { "Lighting" }
-        v.text("status", "Lily58    /    $section    /    Local preview                     ${s.notice}", plain)
+        let target = if s.preview.phase == .Local { "Local preview" } else { "Keyboard RGB preview" }
+        v.text("status", "Lily58    /    $section    /    $target                     ${s.notice}", plain)
         v.row("bar", ui.Box { gap: 12.0 }) { mut v =>
             let layer = if s.overlay { "Layer 1" } else { "Base layer" }
             v.button("layer", layer, .Layer)
@@ -176,11 +186,20 @@ pub fn main() -> u8 {
             if arg == "--led-map" { return inspect_leds() }
             if arg == "--inspect" { return inspect() }
         }
-        ui.app.run("Halcyon Studio", 960.0, 620.0, State { matches: Discovery.scan() }, draw,
-            |mut s, move msg, mut _cmds| {
+        let exit_code = ui.app.run("Halcyon Studio", 960.0, 620.0, State { matches: Discovery.scan() }, draw,
+            |mut s, move msg, mut cmds| {
                 if msg == .Refresh { s.matches = Discovery.scan() }
-                else { handle(mut s, move msg) }
+                else if msg == .Poll || msg == .Preview { preview_step(mut s, msg, mut cmds) }
+                else {
+                    let before = s.colors
+                    let layer = s.overlay
+                    handle(mut s, move msg)
+                    if before != s.colors || layer != s.overlay { preview_step(mut s, Msg.Layer, mut cmds) }
+                }
             })
+        let scratch: [u8; 648] = [0; 648]
+        if Discovery.preview(4, mut scratch) < 0 { return 1u8 }
+        exit_code
     }
 }
 test "one gesture spans both halves and undo restores both" {
