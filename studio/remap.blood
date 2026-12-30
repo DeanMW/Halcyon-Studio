@@ -1,0 +1,67 @@
+namespace studio
+
+// Patch exactly one JSON token. Re-encoding the full document could alter UID,
+// macro contents, unknown settings or whitespace in a Vial export.
+fn replace_binding(layout: Layout, page: u64, id: u64, code: str) -> Option<Layout>
+    fails { std.json.Bad, std.Malformed } {
+    if page >= layout.layers || id >= 58 || code.len == 0 || code.len > 256 { return .None }
+    let old = layout.labels[page * 58 + id]
+    if old == code { return .None }
+    let bytes = std.bytes.of_str(layout.source)
+    let matrix = std.json.Cursor.new(bytes).field("layout")?.index(page)?
+    for row in 0..10 {
+        for col in 0..6 {
+            if profile_id(row.to_u8(), col.to_u8()) != .Some(id) { continue }
+            let vial_row = if row < 5 { row } else { row + 1 }
+            let cell = matrix.index(vial_row)?.index(col)?
+            if cell.as_str()? != old { return .None }
+            let start = cell.offset()
+            let end = start + cell.raw()?.len()
+            let updated = std.text.from_utf8_slice(bytes[..start])?
+            updated.push(std.json.encode(code))
+            updated.push(std.text.from_utf8_slice(bytes[end..])?)
+            return read_layout(updated)
+        }
+    }
+    .None
+}
+
+test "all 58 edits address the correct physical key and preserve other JSON bytes" {
+    let source = sample_layout()
+    if read_layout(source) is .Some(layout) {
+        for id in 0..58 {
+            let code = layout.labels[id]
+            if replace_binding(layout, 0, id, "KC_TRNS")? is .Some(changed) {
+                for other in 0..58 {
+                    if other == id { assert changed.labels[other] == "KC_TRNS" }
+                    else { assert changed.labels[other] == layout.labels[other] }
+                }
+                if replace_binding(changed, 0, id, code)? is .Some(restored) {
+                    assert restored.source == source
+                } else { assert false }
+            } else { assert false }
+        }
+        assert replace_binding(layout, 1, 0, "KC_A")? is .None
+        assert replace_binding(layout, 0, 58, "KC_A")? is .None
+        assert replace_binding(layout, 0, 0, layout.labels[0])? is .None
+    } else { assert false }
+}
+
+test "a remap survives Studio save and Vial export without touching the imported file" {
+    provide { std.sys.MemFs } {
+        let s = State {}
+        let source = sample_layout()
+        let _ = open_document(mut s, source)
+        if replace_binding(s.layout, 0, 54, "KC_BSPACE")? is .Some(changed) {
+            s.layout = move changed
+        } else { assert false }
+        let reopened = State {}
+        let _ = open_document(mut reopened, save_project(s))
+        assert reopened.layout.labels[54] == "KC_BSPACE"
+        std.sys.write_text("original.vil", source)?
+        let _ = transfer(mut reopened, "original.vil", 2)?
+        assert std.sys.Fs.read_text("original.vil")? == source
+        let _ = transfer(mut reopened, "edited.vil", 2)?
+        assert std.sys.Fs.read_text("edited.vil")? == s.layout.source
+    }
+}
