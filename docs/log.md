@@ -89,3 +89,9 @@ Sixteen uncached tests passed. A native test confirmed direct mode and a one-key
 The supplied 17,433-byte Vial v1 JSON export has eight layers of 12 rows by six columns. Module rows 5 and 11 are separate from the 58 main switches. Per layer, four positions are holes and ten are module slots. Vial 6 and VIA 9 are recorded alongside encoder bindings, layout options, 16 macro slots, 32 slots each for tap dance, combos, key overrides and alternate repeat, and 26 settings. The file has no Studio lighting palette.
 
 The layout validator accepts this board shape, extracts 464 main switch labels across eight layers and retains the original UTF-8 document for lossless copying. It does not interpret macro actions or validate every Vial setting. The source remains private. Seventeen offline tests passed.
+
+## Portable Studio profiles
+
+Replaced the single fixed file with Windows Open and Save As. Studio v2 embeds the unmodified Vial text alongside the versioned lighting profile. Legacy JSON remains readable. Display labels are read-only. Files up to 6 MiB and embedded Vial documents up to 1 MiB are supported. Vial export requires a new filename.
+
+Windows GUI testing used the supplied backup, a Unicode filename, layer navigation, Save As, reopening and Export Vial copy. The original and copy matched by SHA-256. The Studio file with the sample lighting edit was 20,603 bytes. All 19 offline tests and the release build passed.

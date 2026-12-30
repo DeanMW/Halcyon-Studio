@@ -2,9 +2,18 @@
 
 A Windows configurator for the splitkb Halcyon Lily58 rev2. The goal is to retire the Vial desktop app while keeping the keyboard usable throughout development.
 
-**Phase 0 · Blood feasibility**. [Lighting and display prototype](studio/main.blood) for Windows x64. One [local lighting profile](studio/profile.blood) and read-only Windows HID detection. Studio checks for a Lily58 rev2 at launch. Choose **Refresh devices** after connecting or disconnecting. Detection reflects the last scan. Edits stay local until you enable **Preview on keyboard**. [Build and test instructions](docs/engineering.md).
+**Phase 0 · Blood feasibility**. [Lighting and display prototype](studio/main.blood) for Windows x64. Portable [Studio profiles](studio/profile.blood) and Windows HID detection. Studio checks for a Lily58 rev2 at launch. Choose **Refresh devices** after connecting or disconnecting. Detection reflects the last scan. Edits stay local until you enable **Preview on keyboard**. [Build and test instructions](docs/engineering.md).
 
-Run the local build with `.\studio\studio.exe`. Select keys, choose a swatch, then click **Base layer** to switch to **Layer 1**. Try a different colour, **Use base colour** and **Undo**. Choose **Save profile** to replace the local palette at `%LOCALAPPDATA%\Halcyon Studio\lighting.json`. Use **Load profile** after restarting. Both layers are saved. Selection and undo history stay in memory. Loading can be undone once. Build first on a fresh checkout.
+Run the local build with `.\studio\studio.exe`. Select keys, choose a swatch, then click **Base layer** to switch to **Layer 1**. Try a different colour, **Use base colour** and **Undo**. Build first on a fresh checkout.
+
+## Layout files
+
+- **Open...** accepts a Lily58 rev2 Vial v1 backup, a Studio project or a legacy lighting JSON file. The old default is `%LOCALAPPDATA%\Halcyon Studio\lighting.json`.
+- Importing a **.vil** keeps your palette. Click **Vial layer** to cycle through imported layers. Select one key to inspect its full binding. The Vial layer selector changes labels independently of the two lighting layers. Bindings are read-only and opening a file never programs keys or runs macros.
+- **Save as...** writes a named **.halcyon** JSON project to your chosen folder. It includes both palettes and the exact imported Vial text when present. Save separate projects for different layouts. Opening a project replaces the current layout and colours. Undo covers the palette only.
+- **Export Vial copy...** writes the imported document unchanged to a new **.vil** path. Studio colours are only in the Studio project. Keep both file types private because backups can contain macros and identifiers.
+
+Validate a file without opening the GUI with `.\studio\studio.exe --check-layout "path\to\backup.vil"`. The validator checks main-key layout structure, not every Vial setting or firmware compatibility.
 
 Choose **Display preview** for a built-in lily with a layer indicator. Switch layers or rotate the sample. This simulates the [135 by 240 TFT](https://splitkb.com/products/halcyon-tft-lcd-display-module) using RGB565 colours. Artwork import, hardware upload and saving orientation are outside this prototype.
 

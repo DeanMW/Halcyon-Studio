@@ -65,7 +65,7 @@ test "reject incomplete layouts and unsupported versions" {
     assert read_layout("{\"version\":1,\"uid\":0,\"layout\":[[]]}") is .None
 }
 
-test "module rows stay separate from the 58 mirrored keys and opaque metadata survives" {
+fn sample_layout() -> str {
     let source = "{\"version\":1,\"uid\":18446744073709551614,\"extra\":true,\"layout\":[["
     for r in 0..12 {
         if r != 0 { source.push(",") }
@@ -78,6 +78,11 @@ test "module rows stay separate from the 58 mirrored keys and opaque metadata su
         source.push("]")
     }
     source.push("]]}")
+    move source
+}
+
+test "module rows stay separate from the 58 mirrored keys and opaque metadata survives" {
+    let source = sample_layout()
     if read_layout(source) is .Some(layout) {
         assert layout.labels.len() == 58 && layout.source == source
         assert layout.labels[0] == "0-0" && layout.labels[6] == "6-5"

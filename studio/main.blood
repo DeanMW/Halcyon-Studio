@@ -41,12 +41,14 @@ test "layout uses each profile ID once and keeps the inner and thumb keys in ord
 
 const TONES: [str; 4] = ["Slate", "Ocean", "Iris", "Rose"]
 
-@derive(Copy, Eq) pub enum Msg { Key(u64), Paint(u8), Layer, Clear, Undo, Inherit, Save, Load, Display, Rotate, Refresh, Preview, Poll }
+@derive(Copy, Eq) pub enum Msg { Key(u64), Paint(u8), Layer, Clear, Undo, Inherit, Save, Load, Display, Rotate, Refresh, Preview, Poll, Export, Page }
 @derive(Copy, Eq) struct Palette {
     base: [u8; 58] = [0; 58]
     layer: [u8; 58] = [0; 58]
 }
 struct State {
+    layout: Layout = Layout {}
+    page: u64 = 0
     preview: Preview = Preview {}
     colors: Palette = Palette {}
     previous: Option<Palette> = .None
@@ -90,7 +92,8 @@ fn paint(mut s: State, tone: u8, inherit: bool) {
 
 fn edit(mut s: State, move msg: Msg) {
     match move msg {
-        .Save | .Load | .Refresh | .Preview | .Poll => {}
+        .Page => { if s.layout.layers > 0 { s.page = (s.page + 1) % s.layout.layers } }
+        .Save | .Load | .Export | .Refresh | .Preview | .Poll => {}
         .Key(i) => s.selected[i] = !s.selected[i]
         .Paint(tone) => paint(mut s, tone, false)
         .Display => s.display = !s.display
@@ -119,7 +122,13 @@ fn tile(tone: u8, selected: bool) -> ui.Style {
 fn key(s: State, mut v: ui.View<Msg>, i: u64, styles: [ui.StyleId; 8]) {
     let style = styles[effective(s, i).to_u64() + if s.selected[i] { 4u64 } else { 0u64 }]
     let height = if i == 53 || i == 54 { 70.0f32 } else { 46.0f32 }
-    v.button_box("k$i", KEYS[i], .Fixed(52.0), .Fixed(height), style, .Key(i))
+    let label = KEYS[i].clone()
+    if s.layout.layers > 0 {
+        let code = s.layout.labels[s.page * 58 + i]
+        label = std.text.strip_prefix(code, "KC_") catch { _ => code.clone() }
+        if label.len > 6 { label = "..." }
+    }
+    v.button_box("k$i", label, .Fixed(52.0), .Fixed(height), style, .Key(i))
 }
 
 fn draw(s: State, mut v: ui.View<Msg>) {
@@ -142,12 +151,26 @@ fn draw(s: State, mut v: ui.View<Msg>) {
             if !s.display {
                 v.button("clear", "Clear selection", .Clear)
                 v.button("undo", "Undo", .Undo)
-                v.button("load", "Load profile", .Load)
-                v.button("save", "Save profile", .Save)
+                v.button("load", "Open...", .Load)
+                v.button("save", "Save as...", .Save)
                 if s.overlay { v.button("inherit", "Use base colour", .Inherit) }
             }
         }
         if s.display { display_view(s, mut v); return }
+        if s.layout.layers > 0 {
+            v.row("layout", ui.Box { gap: 12.0 }) { mut v =>
+                v.button("next", "Vial layer ${s.page} / ${s.layout.layers} layers", .Page)
+                v.button("export", "Export Vial copy...", .Export)
+                let detail = "Select a key to inspect its binding."
+                for i in 0..58 {
+                    if s.selected[i] {
+                        detail = s.layout.labels[s.page * 58 + i].clone()
+                        break
+                    }
+                }
+                v.text("binding", detail, plain)
+            }
+        }
         // Style IDs are frame-local. Share four swatches and their selected variants.
         let styles = [plain; 8]
         for i in 0..4 {
@@ -181,7 +204,7 @@ fn draw(s: State, mut v: ui.View<Msg>) {
 }
 
 pub fn main() -> u8 {
-    provide { ui.WindowHost, std.sys.Host, Discovery } {
+    provide { ui.WindowHost, std.sys.Host, Discovery, Files } {
         if std.sys.Env.arg(0) is .Some(arg) {
             if arg == "--check-layout" {
                 if std.sys.Env.arg(1) is .Some(path) { return check_layout(path) }
@@ -190,7 +213,7 @@ pub fn main() -> u8 {
             if arg == "--led-map" { return inspect_leds() }
             if arg == "--inspect" { return inspect() }
         }
-        let exit_code = ui.app.run("Halcyon Studio", 960.0, 620.0, State { matches: Discovery.scan() }, draw,
+        let exit_code = ui.app.run("Halcyon Studio", 960.0, 680.0, State { matches: Discovery.scan() }, draw,
             |mut s, move msg, mut cmds| {
                 if msg == .Refresh { s.matches = Discovery.scan() }
                 else if msg == .Poll || msg == .Preview { preview_step(mut s, msg, mut cmds) }
