@@ -120,3 +120,7 @@ Retired live direct mode after the right-side blackout report. The temporary who
 The owner confirmed solid colour preview worked on both halves. This is the supported stock preview. Per-key colour output remains experimental.
 
 Built the three upstream Vial variants in WSL using the [pinned baseline](../firmware/README.md). Plain make ignored the external keymap rules in this setup and emitted identical, invalid candidates. Only the QMK CLI outputs with verified VialRGB and module symbols are counted. TFT text size was 106960 bytes. Both encoder builds used 82516 bytes of text. No device was flashed. Physical modules, recovery images and board behaviour remain unverified.
+
+## Split lighting experiment
+
+The pinned Vial sources explain two likely causes of the failed direct preview. The left render range could never finish and the peer lacked per-LED colours. Added an [isolated firmware experiment](../firmware/README.md#experimental-per-key-lighting) and host regression test. Both simulated USB orientations passed. All three builds passed ELF checks and contained the receiver. TFT text grew by 444 bytes to 107404 and each encoder by 452 bytes to 82968. No changes to the installed firmware or desktop preview. Before hardware trials, identify both modules and obtain matching recovery images.
