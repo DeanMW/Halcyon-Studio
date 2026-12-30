@@ -16,7 +16,7 @@
 typedef struct { uint8_t h, s, v; } HSV;
 HSV g_direct_mode_colors[68];
 static HSV peer[68];
-static bool left, connected, enabled, fail, lost_ack;
+static bool left, connected, enabled, fail, lost_ack, stale;
 static uint32_t now;
 static unsigned sends;
 static uint8_t mode;
@@ -35,9 +35,11 @@ static void transaction_register_rpc(int id, callback_t fn) {
     receive = fn;
 }
 static bool transaction_rpc_exec(int id, uint8_t len, const void *input, uint8_t n, void *reply) {
-    assert(id == STUDIO_RGB_SYNC && len <= 32 && n == 1);
+    assert(id == STUDIO_RGB_SYNC && len <= 32 && (n == 1 || n == 6));
     ++sends;
     if (fail) return false;
+    static uint8_t previous[6];
+    if (stale) { memcpy(reply, previous, n); return true; }
     HSV local[68];
     memcpy(local, g_direct_mode_colors, sizeof local);
     memcpy(g_direct_mode_colors, peer, sizeof peer);
@@ -46,6 +48,7 @@ static bool transaction_rpc_exec(int id, uint8_t len, const void *input, uint8_t
     left = !left;
     memcpy(peer, g_direct_mode_colors, sizeof peer);
     memcpy(g_direct_mode_colors, local, sizeof local);
+    if (n == 6) memcpy(previous, reply, n);
     if (lost_ack) *(uint8_t *)reply = 0;
     return true;
 }
@@ -73,6 +76,25 @@ static void exercise(bool usb_left) {
     left = usb_left;
     unsigned remote = left ? HALF : 0;
     connected = enabled = true;
+    uint8_t caps[6];
+    studio_capabilities(caps);
+    assert(!memcmp(caps, "HSRG\1\1", 6));
+    stale = true;
+    studio_capabilities(caps);
+    assert(!caps[5]);
+    stale = false;
+    lost_ack = true;
+    studio_capabilities(caps);
+    assert(!caps[5]);
+    lost_ack = false;
+    fail = true;
+    studio_capabilities(caps);
+    assert(!caps[5]);
+    fail = false;
+    connected = false;
+    studio_capabilities(caps);
+    assert(!caps[5]);
+    connected = true;
     sends = 0;
     mode = 2;
     tick();

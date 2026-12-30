@@ -24,6 +24,14 @@ static uint8_t block_count(uint8_t block) {
 }
 
 static void receive_slice(uint8_t len, const void *input, uint8_t reply_len, void *reply) {
+    // Dedicated probe shape, separate from the colour packets.
+    if (len == 4 && reply_len == 6) {
+        uint8_t *response = reply;
+        response[0] = 1;
+        response[1] = is_keyboard_left();
+        for (unsigned i = 0; i < 4; ++i) response[2+i] = ~((const uint8_t *)input)[i];
+        return;
+    }
     if (reply_len != 1) return;
     uint8_t *ack = reply;
     *ack = 0;
@@ -36,6 +44,22 @@ static void receive_slice(uint8_t len, const void *input, uint8_t reply_len, voi
     unsigned start = (is_keyboard_left() ? 0 : HALF) + packet->block * CHUNK;
     memcpy(g_direct_mode_colors + start, packet->colors, count * sizeof(HSV));
     *ack = packet->block + 1;
+}
+
+// Opt-in extension at byte 13 of the existing Vial keyboard ID reply.
+void studio_capabilities(uint8_t *out) {
+    memcpy(out, "HSRG", 4);
+    out[4] = 1;
+    out[5] = 0;
+    if (!is_keyboard_master() || !is_transport_connected()) return;
+    static uint32_t sequence;
+    uint32_t challenge = timer_read32() + ++sequence;
+    uint8_t response[6] = {0};
+    if (!transaction_rpc_exec(STUDIO_RGB_SYNC, sizeof challenge, &challenge, sizeof response, response)) return;
+    uint32_t answer;
+    memcpy(&answer, response + 2, sizeof answer);
+    if (response[0] == 1 && response[1] == !is_keyboard_left() && answer == ~challenge)
+        out[5] = 1;
 }
 
 void keyboard_post_init_user(void) {

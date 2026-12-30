@@ -81,7 +81,7 @@ static BOOL query(HANDLE dev, BYTE cmd, BYTE sub, BYTE index, BYTE *reply) {
 // No caller-supplied commands. Only Vial ID, layer count and VialRGB getters.
 // Copy protocol fields only, excluding the keyboard UID.
 static int inspect(BYTE *out, size_t len, HANDLE *keep) {
-    if (len != 8 && len != 8 + 5 * 128) return -1;
+    if (len != 8 && len != 9 && len != 8 + 5 * 128) return -1;
     WCHAR *path = NULL;
     int count = scan(&path);
     if (count != 1 || !path) { free(path); return -1; }
@@ -92,10 +92,13 @@ static int inspect(BYTE *out, size_t len, HANDLE *keep) {
     int result = -2;
     BYTE r[32];
     memset(out, 0, len);
-    if (!query(dev, 0xfe, 0, 0, r)) goto done;
+    if (!query(dev, 0xfe, 0, len == 9 ? 0xa7 : 0, r)) goto done;
     if (r[0] != 6 || r[1] || r[2] || r[3]) { result = -3; goto done; }
     out[0] = r[0];
     out[1] = r[12] & 1;
+    // Only --inspect opts into the Studio extension of Vial's ID getter.
+    if (len == 9 && !memcmp(r + 13, "HSRG", 4))
+        out[8] = r[17] != 1 || r[18] > 1 ? 3 : 1 + r[18];
     if (!query(dev, 0x11, 0, 0, r) || r[0] != 0x11 || !r[1] || r[1] > 32) goto done;
     out[2] = r[1];
     if (out[1]) {
@@ -110,7 +113,7 @@ static int inspect(BYTE *out, size_t len, HANDLE *keep) {
         }
     }
     // The optional map contains x, y, flags, matrix row and column per LED.
-    if (len > 8) {
+    if (len > 9) {
         unsigned leds = out[6] + 256u * out[7];
         if (!leds || leds > 128) { result = -4; goto done; }
         for (unsigned i = 0; i < leds; ++i) {

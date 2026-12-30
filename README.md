@@ -1,4 +1,4 @@
-﻿# Halcyon Studio
+# Halcyon Studio
 
 A Windows configurator for the splitkb Halcyon Lily58 rev2. The goal is to retire the Vial desktop app while keeping the keyboard usable throughout development.
 
@@ -40,5 +40,7 @@ Per-key colours are editable in local profiles only. Direct mode caused a dark r
 ## Inspect installed firmware
 
 Close other configurators and run `.\studio\studio.exe --inspect` from the project root. With one matching Lily58 attached, this sends fixed getter requests over the configuration interface. It reads Vial 6 capabilities without saving settings, changing lighting or printing the keyboard UID. Normal GUI launch still uses only Windows metadata.
+
+The inspector reports **Studio sync v1 on both halves** only when experimental firmware receives a matching peer reply. **Studio sync not advertised** includes stock firmware and earlier experiments. **Studio sync peer unverified** means the USB controller supports the probe but could not confirm the opposite half. All results leave live preview in whole-board mode.
 
 Run `.\studio\studio.exe --led-map` to enumerate the firmware LED metadata and show the editor position ID, sample label and zero-based LED index. Labels come from the sample layout, not the current keymap. Studio rejects partial or ambiguous mappings. Neither inspection command sets colours or writes profiles.

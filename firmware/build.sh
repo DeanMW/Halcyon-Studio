@@ -21,6 +21,10 @@ case "$mode" in
         root=$QMK_HOME
         keymap="$QMK_USERSPACE/keyboards/splitkb/halcyon/lily58/keymaps/vial_hlc"
         cp "$here/studio_sync.c" "$keymap/"
+        vial="$root/quantum/vial.c"
+        sed -i '/case vial_get_keyboard_id: {/a\            bool studio_probe = length >= 19 \&\& msg[2] == 0xa7;
+            /msg\[12\] = 1;/a\            extern void studio_capabilities(uint8_t *); if (studio_probe) studio_capabilities(msg + 13);
+        ' "$vial"
         # The left render range ends at 34. Waiting for all 68 prevents flushing.
         effect="$root/quantum/rgb_matrix/animations/vialrgb_direct_anim.h"
         grep -Fq 'return led_max < RGB_MATRIX_LED_COUNT;' "$effect"
@@ -49,6 +53,7 @@ for module in TFT_DISPLAY ENCODER ENCODER_REV2; do
     require_symbol module_sync_slave_handler
     require_symbol vialrgb_get_value
     if [[ $mode == sync ]]; then
+        require_symbol studio_capabilities
         require_symbol keyboard_post_init_user
         require_symbol housekeeping_task_user
     fi

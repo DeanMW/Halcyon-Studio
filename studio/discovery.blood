@@ -39,7 +39,7 @@ test "connected Lily58 has one supported raw HID collection" {
 }
 
 // The inspector runs before the GUI starts, so HID waits never block rendering.
-fn describe(status: i32, info: [u8; 8]) -> str {
+fn describe(status: i32, info: [u8; 9]) -> str {
     if status == -1 { return "Expected one accessible Lily58 rev2." }
     if status == -3 { return "Unsupported Vial protocol. Inspection stopped." }
     if status != 0 { return "Missing or unexpected HID response. Close other configurators and retry." }
@@ -50,11 +50,18 @@ fn describe(status: i32, info: [u8; 8]) -> str {
     let rgb = "$summary | VialRGB 1 | Brightness limit ${info[5]}"
     let leds = info[6].to_u64() + info[7].to_u64() * 256
     if leds == 0 { return "$rgb | Direct LED count unavailable" }
-    "$rgb | $leds LEDs reported"
+    let base = "$rgb | $leds LEDs reported"
+    if leds != 68 || info[5] != 128 { return "$base | Unexpected lighting configuration" }
+    match info[8] {
+        0 => "$base | Studio sync not advertised"
+        1 => "$base | Studio sync peer unverified"
+        2 => "$base | Studio sync v1 on both halves"
+        _ => "$base | Unknown Studio sync response"
+    }
 }
 
 fn inspect() -> u8 needs { Discovery, std.sys.Stdio } {
-    let info: [u8; 8] = [0; 8]
+    let info: [u8; 9] = [0; 9]
     let status = Discovery.inspect(mut info)
     let line = describe(status, info)
     std.sys.Stdio.write_out("$line\n") catch { _ => return 1u8 }
@@ -62,8 +69,15 @@ fn inspect() -> u8 needs { Discovery, std.sys.Stdio } {
 }
 
 test "capability summaries distinguish missing support and incomplete replies" {
-    let data: [u8; 8] = [6, 1, 8, 1, 0, 128, 68, 0]
-    assert describe(0, data) == "Vial 6 | 8 layers | VialRGB 1 | Brightness limit 128 | 68 LEDs reported"
+    let data: [u8; 9] = [6, 1, 8, 1, 0, 128, 68, 0, 0]
+    assert describe(0, data) == "Vial 6 | 8 layers | VialRGB 1 | Brightness limit 128 | 68 LEDs reported | Studio sync not advertised"
+    let prefix = "Vial 6 | 8 layers | VialRGB 1 | Brightness limit 128 | 68 LEDs reported"
+    data[8] = 1
+    assert describe(0, data) == "$prefix | Studio sync peer unverified"
+    data[8] = 2
+    assert describe(0, data) == "$prefix | Studio sync v1 on both halves"
+    data[8] = 3
+    assert describe(0, data) == "$prefix | Unknown Studio sync response"
     data[6] = 0
     assert describe(0, data) == "Vial 6 | 8 layers | VialRGB 1 | Brightness limit 128 | Direct LED count unavailable"
     data[3] = 2

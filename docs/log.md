@@ -128,3 +128,7 @@ The pinned Vial sources explain two likely causes of the failed direct preview. 
 ## Wired recovery pair
 
 Owner confirmed left USB and display plus right encoder Rev 2. Saved the [vendor recovery pair](../firmware/README.md#vendor-recovery) privately. Verified the Vial UID against the export, USB identifiers, RP2040 UF2 block layout and pinned hashes. Missing and corrupted test copies failed as expected. Rebuilt the sync experiment, passed simulation and compared both selected UF2 payloads to their ELF binaries byte for byte before saving separately. No flash or hardware recovery test performed.
+
+## Studio sync detection
+
+Added the opt-in [paired firmware probe](../firmware/README.md#read-only-compatibility-probe). Blood check, 25 tests and build passed. The attached keyboard reported Vial 6, eight layers, VialRGB 1, limit 128, 68 LEDs and no Studio advertisement. The simulated peer passed both orientations and rejected stale, invalid and unavailable replies. Three variants compiled. The display and Rev 2 encoder images with checksums are under `.tools/experimental/sync-v1/`. Positive detection still needs a physical test. No flash or preview changes.

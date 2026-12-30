@@ -27,6 +27,10 @@ The [direct effect](https://github.com/vial-kb/vial-qmk/blob/dd43959ae5c08d8a28d
 
 The host test runs the patched effect and sync code with simulated QMK services. It covers both USB orientations, render completion, retries, unchanged colours, invalid input and recovery. Hardware timing, physical colours and module interaction still need testing. Both controllers need compatible transaction IDs. Keep Studio on whole-board preview until a matched pair and recovery images are verified.
 
+## Read-only compatibility probe
+
+Studio's inspector sets byte 2 of the Vial keyboard ID request to 0xa7. Only this request extends the standard reply. Bytes 13 through 18 contain ASCII HSRG, version 1 and a peer flag. A four-byte challenge on the existing Studio RPC requires a six-byte reply with version 1, the opposite side and the bitwise complement of the challenge. The peer flag stays zero on failure. This checks protocol compatibility at inspection time. It does not authenticate firmware, identify installed modules or prove physical lighting works. Recheck on the same connection before any future direct preview.
+
 ## Vendor recovery
 
 Run `bash firmware/recovery.sh` from the repository root in WSL to check the private local copies in `.tools/recovery/`. Use `bash firmware/recovery.sh download` to fetch missing files from the [Firmware Finder](https://splitkb.com/fw). The script checks SHA-256 against the files originally downloaded. If the vendor changes a file, review the [manifest](https://canary.composer.splitkb.com/firmware/firmware.json) before updating the pins.
