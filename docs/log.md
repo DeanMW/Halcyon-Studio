@@ -124,3 +124,7 @@ Built the three upstream Vial variants in WSL using the [pinned baseline](../fir
 ## Split lighting experiment
 
 The pinned Vial sources explain two likely causes of the failed direct preview. The left render range could never finish and the peer lacked per-LED colours. Added an [isolated firmware experiment](../firmware/README.md#experimental-per-key-lighting) and host regression test. Both simulated USB orientations passed. All three builds passed ELF checks and contained the receiver. TFT text grew by 444 bytes to 107404 and each encoder by 452 bytes to 82968. No changes to the installed firmware or desktop preview. Before hardware trials, identify both modules and obtain matching recovery images.
+
+## Wired recovery pair
+
+Owner confirmed left USB and display plus right encoder Rev 2. Saved the [vendor recovery pair](../firmware/README.md#vendor-recovery) privately. Verified the Vial UID against the export, USB identifiers, RP2040 UF2 block layout and pinned hashes. Missing and corrupted test copies failed as expected. Rebuilt the sync experiment, passed simulation and compared both selected UF2 payloads to their ELF binaries byte for byte before saving separately. No flash or hardware recovery test performed.

@@ -1,4 +1,4 @@
-﻿# Step-by-step feature guide
+# Step-by-step feature guide
 
 [Home](../README.md) · [Context](context.md) · [Design](design.md) · [Log](log.md)
 
@@ -20,7 +20,7 @@ Use the [engineering and test plan](engineering.md) at each step. Prototype with
 
 - [ ] Identify both modules, controller, USB side and current firmware. Photograph the layout.
 - [ ] Export the Vial layout. Inventory settings the export may omit, including lighting, macros and encoder bindings. Keep personal backups private.
-- [ ] Obtain matching stock firmware and document how to enter the bootloader and restore both halves using the vendor guide.
+- [x] Obtain matching stock firmware and document [bootloader entry and recovery](../firmware/README.md#vendor-recovery).
 
 **Pass when** the backup reopens correctly, missing settings are recorded and the recovery files match the confirmed hardware. Resolve discrepancies before flashing.
 

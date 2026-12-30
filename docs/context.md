@@ -1,4 +1,4 @@
-﻿# Context library
+# Context library
 
 [Home](../README.md) · [Feature guide](features.md) · [Design brief](design.md) · [Log](log.md)
 
@@ -12,11 +12,11 @@
 
 | Subject | Evidence | Still to verify |
 | --- | --- | --- |
-| Board | Vial screenshot identifies splitkb.com Halcyon Lily58 rev2. splitkb lists target `splitkb/halcyon/lily58/rev2`. | Controller, wired setup, USB side, firmware version and matching recovery build |
+| Board | Vial screenshot identifies splitkb.com Halcyon Lily58 rev2. splitkb lists target `splitkb/halcyon/lily58/rev2`. | USB on left confirmed. Vendor recovery pair saved. Exact installed build and physical rollback unverified |
 | Windows HID | Connected board identified as Halcyon Lily58 rev2, VID/PID `8D1D:EA1D`, usage page/usage `FF60:0061`. Windows reports 33 bytes each for input and output including the report ID. | Other hardware variants and physical reconnect behaviour |
-| Layout | Screenshot shows layers 0–7, MO(1) and MO(2), right-side volume rotation and media play on press. | Export all layers, encoder actions and advanced settings. Check physical positions against the device. |
-| Display | Owner reports a screen. splitkb provides TFT examples. | Module type, side, resolution, orientation and revision. Left TFT is a hypothesis. |
-| Encoder | Right encoder appears in Vial. | Physical side and revision. splitkb lists HLC_ENCODER and HLC_ENCODER_REV2. |
+| Layout | Screenshot shows layers 0–7, MO(1) and MO(2), right-side volume rotation and media play on press. | Private Vial export includes layers, encoder actions and advanced settings. Verify restore. Check physical positions against the device. |
+| Display | Owner confirmed left display. Vendor firmware targets TFT LCD. | Orientation, resolution and hardware test. |
+| Encoder | Owner confirmed right Rev 2 encoder (HLC_ENCODER_REV2). | Verify rotation and press after any firmware change. |
 | Lighting | Live Vial 6 query returned 8 layers and VialRGB 1 with brightness limit 128. LED metadata identified 58 key lights and 10 underglow LEDs. | Physical order, active effects, synchronization and persistence |
 | Desktop | Current environment is Windows. | Minimum Windows version, packaging and HID library |
 
