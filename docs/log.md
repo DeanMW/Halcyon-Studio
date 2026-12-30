@@ -138,3 +138,7 @@ Added the opt-in [paired firmware probe](../firmware/README.md#read-only-compati
 Added an explicit per-key action on the lighting page. The worker holds one exclusive handle through discovery, LED mapping, frame delivery and restoration. Every frame requires a fresh paired reply. Underlighting uses the neutral swatch. Studio retains the edited draft after stopping.
 
 Blood check, 26 tests and build passed. Run `bash tests/preview.sh` in WSL for the offline worker simulation covering stock rejection, missing peer, brightness, repeated frames, stop and corrupted echo rollback. The physical board continued to report no Studio sync in read-only inspection. No physical direct preview or firmware installation was performed. Verify both halves, underglow and restoration with the experimental pair before treating it as hardware tested.
+
+## Hardware trial preparation
+
+The [read-only Windows check](../firmware/README.md#windows-hardware-trial) verified both cached pairs and found zero label differences across 464 main bindings. The backup has eight encoder layers. The current firmware correctly failed the paired post-install check. No firmware changes were made.

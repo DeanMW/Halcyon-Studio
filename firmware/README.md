@@ -43,3 +43,11 @@ Both wired Vial images use the [vendor keymap revision 2649a65](https://github.c
 | Right encoder Rev 2 | splitkb_halcyon_lily58_rev2_vial_hlc_encoder_rev2.uf2 |
 
 For intentional recovery only, close configurators and connect one controller directly over USB. [Double-tap its reset button](https://docs.splitkb.com/product-guides/halcyon-series/using/using-wired) to enter the bootloader. If needed, hold Boot while plugging in USB. Check for `RPI-RP2` and [copy the corresponding vendor file](https://docs.splitkb.com/product-guides/halcyon-series/build-guide/wired/firmware) to it. Wait for automatic disconnection and reboot. Repeat with the other half over USB. Reconnect USB on the left. Compare against the private backup before restoring settings. Check typing, layers, display, encoder press and direction, lights and reconnect. Physical recovery remains untested.
+
+## Windows hardware trial
+
+Close Vial and Studio. From the project root run `.\firmware\trial.ps1`. Supply `-Layout 'path to backup.vil'` for another private export. The check reads the keyboard and compares the main key labels. It checks the backup UID and encoder layer count, but cannot compare live encoder actions, macros, advanced settings or lighting. Record those separately. The pinned hashes identify this local trial only. A fresh build has a new build ID.
+
+The trial files are under `.tools\experimental\sync-v1\`. The left display uses `sync_TFT_DISPLAY.uf2` and the right encoder uses `sync_ENCODER_REV2.uf2`. Keep both vendor recovery files available. The script never enters bootloader mode or copies firmware.
+
+After installing both halves, reconnect USB on the left. Run `.\firmware\trial.ps1 -AfterInstall`. If it fails, stop before previewing. Check typing on both halves, layer keys, display, encoder rotation and press. In Studio set two different colours on opposite halves and choose **Preview per key**. Check both keys, the ten underglow LEDs and typing. Stop preview and verify restoration. Repeat with normal window close. Record any differences before proceeding to persistence tests.
