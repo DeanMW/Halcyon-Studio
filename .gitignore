@@ -1,0 +1,6 @@
+.tools/
+**/.blood/
+**/build/
+**/target/
+*.exe
+*.pdb

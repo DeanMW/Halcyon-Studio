@@ -17,13 +17,19 @@
 | Display | Owner reports a screen. splitkb provides TFT examples. | Module type, side, resolution, orientation and revision. Left TFT is a hypothesis. |
 | Encoder | Right encoder appears in Vial. | Physical side and revision. splitkb lists HLC_ENCODER and HLC_ENCODER_REV2. |
 | Lighting | Vendor specifies individual key LEDs and underglow. QMK supports RGB Matrix. | Actual firmware flags, LED index order, brightness limits and synchronization between halves |
-| Desktop | Current environment is Windows. | Supported Windows versions, app framework and packaging |
+| Desktop | Current environment is Windows. | Minimum Windows version, packaging and HID library |
 
-## Architecture to investigate
+## Current decisions
+
+[Halcyon Studio](https://github.com/DeanMW/Halcyon-Studio) targets Windows first. Evaluate Blood 0.0.28 with native ui and ui.app on Windows x64. Keep C for QMK extensions. C# and WPF remain a fallback if Blood misses the feasibility gates. Maintain one desktop implementation. See the [engineering and test plan](engineering.md) for the first working slice, performance targets and release checks. Keep implementation small and reuse verified firmware features.
+
+**Check stock capabilities first.** Upstream [Vial](https://github.com/vial-kb/vial-qmk/blob/vial/quantum/vial.c) reports VialRGB support. [Direct per-LED control](https://github.com/vial-kb/vial-qmk/blob/vial/quantum/vialrgb.c) has a separate compile-time guard. Verify direct mode, LED mapping, split behaviour and persistence independently on this build. The Vial GUI does not establish protocol limits. A firmware drawing example also does not establish USB image upload support.
+
+## Implementation direction
 
 - **Firmware** owns typing, onboard effects, display drawing and saved settings. Start from splitkb’s Vial-compatible branch for migration. Pin the tested source revisions and build options.
 - **Device connection** translates capabilities and versioned commands into app operations. Check existing Vial commands first. Prototype a compatible extension for missing operations and test for conflicts before committing to a transport.
-- **Studio** edits a local draft. Preview is temporary. Save to keyboard writes supported settings and verifies them. Store large originals and PC-only preferences in the local profile.
+- **Target behaviour** · Studio edits a local draft. Preview is temporary. Save to keyboard writes supported settings and verifies them. Store large originals and PC-only preferences in the local profile.
 - **Optional PC features** such as application switching and system statistics come later. Define what the display shows when disconnected. Measure transfer speed and storage before promising live animation or image uploads.
 
 ## Primary references

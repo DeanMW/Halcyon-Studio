@@ -1,0 +1,160 @@
+namespace studio
+
+// Sample visual positions only. These IDs are never USB or LED indices.
+const KEYS: [str; 58] = [
+    "Esc", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "~",
+    "Tab", "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "-",
+    "Shift", "A", "S", "D", "F", "G", "H", "J", "K", "L", ";", "'",
+    "Ctrl", "Z", "X", "C", "V", "B", "N", "M", ",", ".", "/", "Shift",
+    "[", "]", "Alt", "Win", "L1", "Space", "Enter", "L2", "Bksp", "Win"
+]
+const TONES: [str; 4] = ["Slate", "Ocean", "Iris", "Rose"]
+
+@derive(Copy, Eq) pub enum Msg { Key(u64), Paint(u8), Layer, Clear, Undo, Inherit }
+@derive(Copy) struct Palette {
+    base: [u8; 58] = [0; 58]
+    layer: [u8; 58] = [0; 58]
+}
+@derive(Copy) struct State {
+    colors: Palette = Palette {}
+    previous: Option<Palette> = .None
+    selected: [bool; 58] = [false; 58]
+    overlay: bool = false
+}
+
+fn effective(s: State, i: u64) -> u8 {
+    let code = s.colors.layer[i]
+    if s.overlay && code > 0 { code - 1 } else { s.colors.base[i] }
+}
+
+fn paint(mut s: State, tone: u8, inherit: bool) {
+    if inherit && !s.overlay { return }
+    let before = s.colors
+    let changed = false
+    for i in 0..58 {
+        if !s.selected[i] { continue }
+        if s.overlay {
+            let code = if inherit { 0u8 } else { tone + 1 }
+            if code != s.colors.layer[i] { changed = true }
+            s.colors.layer[i] = code
+        } else {
+            if tone != s.colors.base[i] { changed = true }
+            s.colors.base[i] = tone
+        }
+    }
+    if changed { s.previous = .Some(before) }
+}
+
+fn edit(mut s: State, move msg: Msg) {
+    match move msg {
+        .Key(i) => s.selected[i] = !s.selected[i]
+        .Paint(tone) => paint(mut s, tone, false)
+        .Layer => s.overlay = !s.overlay
+        .Clear => { for i in 0..58 { s.selected[i] = false } }
+        .Undo => {
+            if s.previous is .Some(old) { s.colors = old }
+            s.previous = .None
+        }
+        .Inherit => paint(mut s, 0, true)
+    }
+}
+
+fn tile(tone: u8, selected: bool) -> ui.Style {
+    let bg = match tone {
+        1 => ui.Color { r: 0.0030, g: 0.1329, b: 0.2747, a: 1.0 }
+        2 => ui.Color { r: 0.1248, g: 0.0666, b: 0.4342, a: 1.0 }
+        3 => ui.Color { r: 0.3712, g: 0.0343, b: 0.1119, a: 1.0 }
+        _ => ui.Color { r: 0.0296, g: 0.0369, b: 0.0578, a: 1.0 }
+    }
+    ui.Style { bg: .Some(bg), radius: 9.0, border_w: if selected { 2.0 } else { 0.0 },
+        border: .Some(ui.Color { r: 0.7157, g: 0.9047, b: 1.0000, a: 1.0 }), color: .Some(ui.Color { r: 1.0000, g: 1.0000, b: 1.0000, a: 1.0 }) }
+}
+
+fn key(s: State, mut v: ui.View<Msg>, i: u64) {
+    let style = v.style(tile(effective(s, i), s.selected[i]))
+    v.button_box("k$i", KEYS[i], .Fixed(52.0), .Fixed(46.0), style, .Key(i))
+}
+
+fn draw(s: State, mut v: ui.View<Msg>) {
+    v.col("studio", ui.Box { gap: 20.0 }.with_pad_all(28.0)) { mut v =>
+        let title = v.style(ui.Style { font: ui.Font { size_pt: 24.0 } })
+        let plain = v.style(ui.Style {})
+        v.text("title", "Halcyon Studio", title)
+        v.text("status", "Lily58    /    Lighting                                        Offline sample    -    Session only", plain)
+        v.row("bar", ui.Box { gap: 12.0 }) { mut v =>
+            let layer = if s.overlay { "Layer 1" } else { "Base layer" }
+            v.button("layer", layer, .Layer)
+            v.button("clear", "Clear selection", .Clear)
+            v.button("undo", "Undo", .Undo)
+            if s.overlay { v.button("inherit", "Use base colour", .Inherit) }
+        }
+        v.row("keyboard", ui.Box { gap: 6.0 }) { mut v =>
+            for col in 0..14 {
+                v.col("col$col", ui.Box { w: .Fixed(52.0), gap: 6.0 }) { mut v =>
+                    if col == 6 || col == 7 {
+                        v.rect("gap", ui.Box { h: .Fixed(132.0) })
+                        key(s, mut v, 42 + col)
+                        key(s, mut v, 47 + col)
+                    } else {
+                        let x = if col < 6 { col } else { col - 2 }
+                        let offsets: [f32; 12] = [24.0, 18.0, 6.0, 0.0, 6.0, 12.0, 12.0, 6.0, 0.0, 6.0, 18.0, 24.0]
+                        v.rect("gap", ui.Box { h: .Fixed(offsets[x]) })
+                        for row in 0..4 { key(s, mut v, row * 12 + x) }
+                        if x >= 3 && x <= 8 { key(s, mut v, if x < 6 { 47 + x } else { 49 + x }) }
+                    }
+                }
+            }
+        }
+        let count = 0u64
+        for picked in s.selected { if picked { count += 1 } }
+        v.text("hint", "$count selected    /    Click keys to toggle, then choose a colour.", plain)
+        v.row("palette", ui.Box { gap: 10.0 }) { mut v =>
+            for i in 0..4 {
+                let style = v.style(tile(i.to_u8(), false))
+                v.button_box("tone$i", TONES[i], .Fixed(114.0), .Fixed(40.0), style, .Paint(i.to_u8()))
+            }
+        }
+    }
+}
+
+fn on(mut s: State, move msg: Msg, mut _cmds: ui.Cmds<Msg>) { edit(mut s, move msg) }
+pub fn main() -> u8 { provide { ui.WindowHost } { ui.app.run("Halcyon Studio", 890.0, 570.0, State {}, draw, on) } }
+
+test "one gesture spans both halves and undo restores both" {
+    let s = State {}
+    edit(mut s, .Key(0))
+    edit(mut s, .Key(57))
+    edit(mut s, .Paint(2))
+    assert effective(s, 0) == 2 && effective(s, 57) == 2
+    assert effective(s, 1) == 0
+    edit(mut s, .Clear)
+    edit(mut s, .Paint(1))
+    edit(mut s, .Undo)
+    assert effective(s, 0) == 0 && effective(s, 57) == 0
+}
+
+test "layer inherits until overridden and reset follows base" {
+    let s = State {}
+    edit(mut s, .Key(48))
+    edit(mut s, .Paint(3))
+    edit(mut s, .Layer)
+    assert effective(s, 48) == 3
+    edit(mut s, .Paint(0))
+    assert effective(s, 48) == 0
+    edit(mut s, .Layer)
+    edit(mut s, .Paint(1))
+    edit(mut s, .Layer)
+    assert effective(s, 48) == 0
+    edit(mut s, .Inherit)
+    assert effective(s, 48) == 1
+    edit(mut s, .Undo)
+    assert effective(s, 48) == 0
+}
+
+test "selection toggles and palette covers all keys" {
+    let s = State {}
+    for i in 0..58 { edit(mut s, .Key(i)) }
+    edit(mut s, .Key(13))
+    edit(mut s, .Paint(1))
+    for i in 0..58 { assert effective(s, i) == if i == 13 { 0u8 } else { 1u8 } }
+}

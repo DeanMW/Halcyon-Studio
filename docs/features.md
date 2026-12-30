@@ -2,7 +2,17 @@
 
 [Home](../README.md) · [Context](context.md) · [Design](design.md) · [Log](log.md)
 
-Each step delivers something testable. Prototype with sample data while hardware details are pending.
+Use the [engineering and test plan](engineering.md) at each step. Prototype with sample data while hardware details are pending.
+
+## 00 · Evaluate Blood on Windows
+
+- [x] Compile a native UI and run native edit tests using the pinned toolchain.
+- [x] Exercise multi-selection and layer switching via Windows UI Automation.
+- [ ] Verify all 58 positions, keyboard navigation, scaling and contrast. Test profile round trips and a small image conversion.
+- [ ] Measure cold startup, edit latency and idle memory over repeated runs. Test packaging on a clean Windows machine.
+- [ ] After identifying the device in step 01, prove read-only HID discovery, a supported query and safe reconnect. Measure how much binding code is needed.
+
+**Decision** · Continue with Blood if the native UI, device access, distribution and performance checks pass with maintainable code. Record issues and try a focused fix before considering C# and WPF. Work on steps 01 and 02 can proceed during evaluation.
 
 ## 01 · Preserve the working keyboard
 
@@ -16,11 +26,13 @@ Each step delivers something testable. Prototype with sample data while hardware
 
 - [ ] Draw the actual staggered halves, thumb keys, inner keys and installed modules from a shared layout model.
 - [ ] Build an offline prototype of the three tasks in the [design brief](design.md). Include disconnected, preview and unsaved states.
+- [ ] Complete the local profile round trip and automated editing tests in the engineering plan.
 
 **Pass when** a first-time user can find a key, change its colour, undo and preview a screen without learning firmware terminology.
 
 ## 03 · Establish the firmware baseline
 
+- [ ] Before flashing, identify stock capabilities with read-only checks. Record VialRGB and direct mode separately. After backup, test reversible preview only if supported. Reuse working commands and list remaining gaps.
 - [ ] Pin splitkb sources and compile an unchanged Vial-compatible build for the verified modules. Record the command and artifact identifiers.
 - [ ] After confirming recovery readiness and scheduling a hardware test, flash per vendor instructions. Test every switch, layer, encoder direction, press, display and both lighting zones.
 - [ ] Rehearse stock restoration and compare against step 01.
@@ -46,7 +58,7 @@ Each step delivers something testable. Prototype with sample data while hardware
 ## 06 · Ship the first usable customization tools
 
 - [ ] Lighting editor with multi-select, colour swatches, brightness, layer overrides and separate underglow.
-- [ ] Display editor with image crop, text, layer widget and a device-sized preview. Expose supported formats and size limits.
+- [ ] Display editor with a device-sized preview and supported text or layer widgets. Enable image transfer only after validating storage and upload support. Expose supported formats and size limits.
 - [ ] Provide named profiles, duplicate, export, validated import and restore. Mark what lives on the PC.
 
 **Pass when** the owner can save and switch two distinct designs without recompiling. Reopen Studio and verify the actual device state.

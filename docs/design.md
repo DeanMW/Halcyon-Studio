@@ -12,6 +12,8 @@ The header shows the device, active profile and connection state. A pending chan
 
 ## Three prototype tasks
 
+Use labelled sample data offline. On hardware, distinguish local previews from verified device changes. Hide unsupported writes and explain firmware requirements.
+
 ### Colour the navigation keys
 
 Open Lighting and select a layer by name. Drag over the arrow cluster or Ctrl-click individual keys. The inspector reads “4 keys selected”. Pick a swatch and see the board update. Switch between “This layer” and “All layers” explicitly. Show inherited colours and offer “Use base colour”. Keep underglow separate.

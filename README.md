@@ -1,15 +1,18 @@
-﻿# Halcyon Lily58 Studio
+﻿# Halcyon Studio
 
-A Windows configurator for the splitkb Halcyon Lily58 rev2. “Studio” is a working name. The goal is to retire the Vial desktop app while keeping the keyboard usable throughout development.
+A Windows configurator for the splitkb Halcyon Lily58 rev2. The goal is to retire the Vial desktop app while keeping the keyboard usable throughout development.
 
-**Status** · Planning. No hardware tests, firmware builds or application code yet.
+**Phase 0 · Blood feasibility**. [Offline lighting prototype](studio/main.blood) for Windows x64. No device I/O or profile storage. [Build and test instructions](docs/engineering.md).
+
+Run the local build with `.\studio\studio.exe`. Select keys, choose a swatch, then click **Base layer** to switch to **Layer 1**. Try a different colour, **Use base colour** and **Undo**. Changes last only until exit. Build first on a fresh checkout.
 
 ## Start here
 
 1. Read the [project context](docs/context.md) for what we know and what needs checking.
-2. Follow the [feature guide](docs/features.md) in order. Start with the recovery baseline.
+2. Follow the [feature guide](docs/features.md) in order. Start with phase 0 offline. Establish recovery before device changes.
 3. Use the [design brief](docs/design.md) for every screen, starting with the first prototype.
-4. Record results in the [project log](docs/log.md). Check off a step only when its acceptance test passes.
+4. Follow the [engineering and test plan](docs/engineering.md) for implementation and verification.
+5. Record results in the [project log](docs/log.md). Check off a step only when its acceptance test passes.
 
 ## What counts as finished?
 
