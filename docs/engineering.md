@@ -28,7 +28,7 @@ Stop on a failed command. Use the same check, native test and build steps for fu
 
 1. Load a clearly marked sample board. Give each physical key a stable ID. Keep geometry, matrix coordinates and LED indices distinct. Never derive wire order from screen position.
 2. Select two keys, edit a colour on one layer, undo the gesture and reset an override to inherit the base. Show the effective colour on both halves. Use the same model for rendering, hit testing and edits.
-3. Save and reopen a **local** versioned JSON profile. Include the board and layout revision, base palette and sparse layer overrides. Preserve unknown data or reject incompatible edits. Validate sizes, IDs and ranges before replacing a file. Keep the last good copy.
+3. Save and reopen a **local** versioned JSON profile. Include the board and layout revision, base palette and a layer array with zero for inheritance and 1–4 for explicit swatches. Preserve unknown data or reject incompatible edits. Validate sizes, IDs and ranges before replacing a file. Keep the last good copy.
 4. Read capabilities from a connected board through a narrow device interface with simulated responses in tests. Unknown devices receive no commands. Recognized but unsupported firmware stays read-only. Respect device locks. Never log macros or typed input.
 
 ## Device and performance rules

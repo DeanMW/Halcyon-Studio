@@ -1,0 +1,107 @@
+namespace studio
+
+@derive(std.Json) struct Profile {
+    version: u64
+    board: str
+    layout: u64
+    base: Vec<u8>
+    layer: Vec<u8>
+}
+
+fn encode(colors: Palette) -> str {
+    let base: Vec<u8> = Vec.new()
+    let layer: Vec<u8> = Vec.new()
+    for i in 0..58 { base.push(colors.base[i]); layer.push(colors.layer[i]) }
+    std.json.encode(Profile { version: 1, board: "halcyon-lily58-rev2", layout: 1, base, layer })
+}
+
+fn decode(text: str) -> Option<Palette> {
+    if text.len > 4096 { return .None }
+    let p: Profile = std.json.decode<Profile>(text) catch { _ => return .None }
+    if p.version != 1 || p.board != "halcyon-lily58-rev2" || p.layout != 1 { return .None }
+    if p.base.len() != 58 || p.layer.len() != 58 { return .None }
+    let colors = Palette {}
+    for i in 0..58 {
+        if p.base[i] >= 4 || p.layer[i] > 4 { return .None }
+        colors.base[i] = p.base[i]
+        colors.layer[i] = p.layer[i]
+    }
+    .Some(colors)
+}
+
+fn transfer(mut s: State, folder: str, save: bool) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let path = "$folder/lighting.json"
+    if save {
+        std.sys.Fs.make_dir_all(folder)?
+        std.sys.write_text(path, encode(s.colors))?
+        return "Saved on this PC"
+    }
+    if !std.sys.Fs.exists(path)? { return "No saved profile yet" }
+    if std.sys.Fs.stat(path)?.len <= 4096 {
+        if decode(std.sys.Fs.read_text(path)?) is .Some(colors) {
+            s.previous = .Some(s.colors)
+            s.colors = colors
+            return "Loaded from this PC"
+        }
+    }
+    "Invalid or incompatible profile"
+}
+
+fn handle(mut s: State, move msg: Msg) needs { std.sys.Fs, std.sys.Env } {
+    if msg == .Save || msg == .Load {
+        if std.sys.Env.var("LOCALAPPDATA") is .Some(root) {
+            s.notice = transfer(mut s, "$root/Halcyon Studio", msg == .Save) catch { _ => "Profile file error" }
+        } else { s.notice = "Local storage unavailable" }
+    } else {
+        edit(mut s, move msg)
+    }
+}
+
+test "profile round trip preserves overrides and inheritance" {
+    let p = Palette {}
+    p.base[57] = 3
+    p.layer[0] = 4
+    assert decode(encode(p)) == .Some(p)
+}
+
+test "reject malformed and invalid colours" {
+    assert decode("{}") == .None
+    assert decode("broken") == .None
+    let p = Palette {}
+    p.base[0] = 4
+    assert decode(encode(p)) == .None
+    p.base[0] = 0
+    p.layer[57] = 5
+    assert decode(encode(p)) == .None
+}
+
+test "reject other boards, revisions, versions and short palettes" {
+    let p: Profile = std.json.decode<Profile>(encode(Palette {}))?
+    p.board = "other"
+    assert decode(std.json.encode(p)) == .None
+    p.board = "halcyon-lily58-rev2"
+    p.layout = 2
+    assert decode(std.json.encode(p)) == .None
+    p.layout = 1
+    p.version = 2
+    assert decode(std.json.encode(p)) == .None
+    p.version = 1
+    p.layer = Vec.new()
+    assert decode(std.json.encode(p)) == .None
+}
+
+test "save, reload, undo and invalid load preserve the draft" {
+    provide { std.sys.MemFs } {
+        let s = State {}
+        s.colors.base[12] = 2
+        let _ = transfer(mut s, "profiles", true)?
+        s.colors.base[12] = 1
+        let _ = transfer(mut s, "profiles", false)?
+        assert s.colors.base[12] == 2
+        edit(mut s, .Undo)
+        assert s.colors.base[12] == 1
+        std.sys.write_text("profiles/lighting.json", "{}")?
+        let _ = transfer(mut s, "profiles", false)?
+        assert s.colors.base[12] == 1
+    }
+}

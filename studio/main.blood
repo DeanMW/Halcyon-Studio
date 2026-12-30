@@ -41,15 +41,16 @@ test "layout uses each profile ID once and keeps the inner and thumb keys in ord
 
 const TONES: [str; 4] = ["Slate", "Ocean", "Iris", "Rose"]
 
-@derive(Copy, Eq) pub enum Msg { Key(u64), Paint(u8), Layer, Clear, Undo, Inherit }
-@derive(Copy) struct Palette {
+@derive(Copy, Eq) pub enum Msg { Key(u64), Paint(u8), Layer, Clear, Undo, Inherit, Save, Load }
+@derive(Copy, Eq) struct Palette {
     base: [u8; 58] = [0; 58]
     layer: [u8; 58] = [0; 58]
 }
-@derive(Copy) struct State {
+struct State {
     colors: Palette = Palette {}
     previous: Option<Palette> = .None
     selected: [bool; 58] = [false; 58]
+    notice: str = "Local profile"
     overlay: bool = false
 }
 
@@ -73,17 +74,18 @@ fn paint(mut s: State, tone: u8, inherit: bool) {
             s.colors.base[i] = tone
         }
     }
-    if changed { s.previous = .Some(before) }
+    if changed { s.notice = "Unsaved changes"; s.previous = .Some(before) }
 }
 
 fn edit(mut s: State, move msg: Msg) {
     match move msg {
+        .Save | .Load => {}
         .Key(i) => s.selected[i] = !s.selected[i]
         .Paint(tone) => paint(mut s, tone, false)
         .Layer => s.overlay = !s.overlay
         .Clear => { for i in 0..58 { s.selected[i] = false } }
         .Undo => {
-            if s.previous is .Some(old) { s.colors = old }
+            if s.previous is .Some(old) { s.colors = old; s.notice = "Undo applied" }
             s.previous = .None
         }
         .Inherit => paint(mut s, 0, true)
@@ -112,12 +114,14 @@ fn draw(s: State, mut v: ui.View<Msg>) {
         let title = v.style(ui.Style { font: ui.Font { size_pt: 24.0 } })
         let plain = v.style(ui.Style {})
         v.text("title", "Halcyon Studio", title)
-        v.text("status", "Lily58    /    Lighting                                        Offline sample    -    Session only", plain)
+        v.text("status", "Lily58    /    Lighting    /    Offline sample                     ${s.notice}", plain)
         v.row("bar", ui.Box { gap: 12.0 }) { mut v =>
             let layer = if s.overlay { "Layer 1" } else { "Base layer" }
             v.button("layer", layer, .Layer)
             v.button("clear", "Clear selection", .Clear)
             v.button("undo", "Undo", .Undo)
+            v.button("load", "Load profile", .Load)
+            v.button("save", "Save profile", .Save)
             if s.overlay { v.button("inherit", "Use base colour", .Inherit) }
         }
         v.row("keyboard", ui.Box { gap: 6.0 }) { mut v =>
@@ -146,9 +150,12 @@ fn draw(s: State, mut v: ui.View<Msg>) {
     }
 }
 
-fn on(mut s: State, move msg: Msg, mut _cmds: ui.Cmds<Msg>) { edit(mut s, move msg) }
-pub fn main() -> u8 { provide { ui.WindowHost } { ui.app.run("Halcyon Studio", 960.0, 620.0, State {}, draw, on) } }
-
+pub fn main() -> u8 {
+    provide { ui.WindowHost, std.sys.Host } {
+        ui.app.run("Halcyon Studio", 960.0, 620.0, State {}, draw,
+            |mut s, move msg, mut _cmds| { handle(mut s, move msg) })
+    }
+}
 test "one gesture spans both halves and undo restores both" {
     let s = State {}
     edit(mut s, .Key(0))

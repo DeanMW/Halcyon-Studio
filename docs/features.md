@@ -8,7 +8,8 @@ Use the [engineering and test plan](engineering.md) at each step. Prototype with
 
 - [x] Compile a native UI and run native edit tests using the pinned toolchain.
 - [x] Exercise multi-selection and layer switching via Windows UI Automation.
-- [ ] Verify all 58 positions, keyboard navigation, scaling and contrast. Test profile round trips and a small image conversion.
+- [x] Verify 58 distinct sample positions and a local lighting profile round trip.
+- [ ] Check keyboard navigation, scaling, contrast and a small image conversion.
 - [ ] Measure cold startup, edit latency and idle memory over repeated runs. Test packaging on a clean Windows machine.
 - [ ] After identifying the device in step 01, prove read-only HID discovery, a supported query and safe reconnect. Measure how much binding code is needed.
 
@@ -26,7 +27,7 @@ Use the [engineering and test plan](engineering.md) at each step. Prototype with
 
 - [ ] Draw the actual staggered halves, thumb keys, inner keys and installed modules from a shared layout model.
 - [ ] Build an offline prototype of the three tasks in the [design brief](design.md). Include disconnected, preview and unsaved states.
-- [ ] Complete the local profile round trip and automated editing tests in the engineering plan.
+- [x] Complete the local profile round trip and automated editing tests in the engineering plan.
 
 **Pass when** a first-time user can find a key, change its colour, undo and preview a screen without learning firmware terminology.
 

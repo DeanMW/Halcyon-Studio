@@ -2,9 +2,9 @@
 
 A Windows configurator for the splitkb Halcyon Lily58 rev2. The goal is to retire the Vial desktop app while keeping the keyboard usable throughout development.
 
-**Phase 0 · Blood feasibility**. [Offline lighting prototype](studio/main.blood) for Windows x64. No device I/O or profile storage. [Build and test instructions](docs/engineering.md).
+**Phase 0 · Blood feasibility**. [Offline lighting prototype](studio/main.blood) for Windows x64. One [local lighting profile](studio/profile.blood) and no device I/O. [Build and test instructions](docs/engineering.md).
 
-Run the local build with `.\studio\studio.exe`. Select keys, choose a swatch, then click **Base layer** to switch to **Layer 1**. Try a different colour, **Use base colour** and **Undo**. Changes last only until exit. Build first on a fresh checkout.
+Run the local build with `.\studio\studio.exe`. Select keys, choose a swatch, then click **Base layer** to switch to **Layer 1**. Try a different colour, **Use base colour** and **Undo**. Choose **Save profile** to replace the local palette at `%LOCALAPPDATA%\Halcyon Studio\lighting.json`. Use **Load profile** after restarting. Both layers are saved. Selection and undo history stay in memory. Loading can be undone once. Build first on a fresh checkout.
 
 ## Start here
 

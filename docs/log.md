@@ -41,3 +41,9 @@ After each tested change, add an entry below. Update the context when assumption
 ## Phase 0 · Layout verification
 
 The offline view uses an explicit column map, mirrored stagger, separate halves and taller Space and Enter keys. Four native tests passed without cached verdicts. Windows UI Automation found 58 named key controls at 58 distinct rectangles. Physical alignment, scaling and keyboard navigation remain to be checked.
+
+## Phase 0 · Local lighting profile
+
+Save and load one versioned JSON palette under LocalAppData. Blood provides atomic text replacement. The prototype uses 58 entries per layer in stable ID order. Validate size, version, board, layout, lengths and colour ranges before applying. Load supports one undo.
+
+Eight uncached native tests passed and the Windows build succeeded. In an isolated LocalAppData folder, UI Automation saved Rose on Esc and Iris on Layer 1, changed the override, reloaded and verified both values. An invalid file left the palette intact. Named profiles and device storage remain future work.
