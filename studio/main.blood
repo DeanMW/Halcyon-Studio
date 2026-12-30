@@ -140,9 +140,9 @@ fn tile(tone: u8, selected: bool) -> ui.Style {
 }
 
 fn key(s: State, mut v: ui.View<Msg>, i: u64, styles: [ui.StyleId; 8]) {
-    let selected = if s.snapshot.visible { s.snapshot.target == i } else if s.editor.active { s.editor.target == i } else { s.selected[i] }
+    let selected = if s.preview.phase != .Local { false } else if s.snapshot.visible { s.snapshot.target == i } else if s.editor.active { s.editor.target == i } else { s.selected[i] }
     let index = s.snapshot.page * 58 + i
-    let tone = if s.snapshot.visible {
+    let tone = if s.preview.phase != .Local { s.preview.tone.to_u64() } else if s.snapshot.visible {
         if s.layout.layers == 8 && s.snapshot.labels[index] != s.layout.labels[index] { 3u64 } else { 0u64 }
     } else { effective(s, i).to_u64() }
     let style = styles[tone + if selected { 4u64 } else { 0u64 }]
@@ -170,12 +170,17 @@ fn draw(s: State, mut v: ui.View<Msg>) {
                     v.button("refresh", "Refresh devices", .Refresh)
                     if s.matches == 1 && !s.display { v.button("read", "Read keyboard", .ReadKeys) }
                 }
-                if s.matches == 1 { v.button("preview", preview_label(s.preview), .Preview) }
+                if s.matches == 1 && !s.display && !s.editor.active { v.button("preview", preview_label(s.preview), .Preview) }
             }
         }
-        if s.snapshot.visible { snapshot_controls(s, mut v, plain) } else {
+        if s.preview.phase != .Local {
+            let colour = TONES[s.preview.tone.to_u64()]
+            let status = if s.preview.phase == .Live { "Whole keyboard" } else { "Updating" }
+            v.text("live", "$status    /    $colour", plain)
+            v.text("scope", "Choose a swatch for both halves. Stop preview to edit individual keys locally.", plain)
+        } else if s.snapshot.visible { snapshot_controls(s, mut v, plain) } else {
             let section = if s.display { "Display" } else if s.editor.active { "Keys" } else { "Lighting" }
-            let target = if s.preview.phase == .Local { "Local preview" } else { "Keyboard RGB preview" }
+            let target = "Local preview"
             v.text("status", "Lily58    /    $section    /    $target                     ${s.notice}", plain)
             v.row("bar", ui.Box { gap: 12.0 }) { mut v =>
                 if s.editor.active {
@@ -237,10 +242,14 @@ fn draw(s: State, mut v: ui.View<Msg>) {
         if s.editor.active { key_actions(s, mut v, plain); return }
         let count = 0u64
         for picked in s.selected { if picked { count += 1 } }
-        v.text("hint", "$count selected    /    Click keys to toggle, then choose a colour.", plain)
+        if s.preview.phase == .Local {
+            v.text("hint", "$count selected    /    Click keys to toggle, then choose a colour.", plain)
+        } else {
+            v.text("hint", "Temporary solid colour. Your per-key profile stays unchanged.", plain)
+        }
         v.row("palette", ui.Box { gap: 10.0 }) { mut v =>
             for i in 0..4 {
-                let style = styles[i]
+                let style = styles[if s.preview.phase != .Local && s.preview.tone.to_u64() == i { i + 4 } else { i }]
                 v.button_box("tone$i", TONES[i], .Fixed(114.0), .Fixed(40.0), style, .Paint(i.to_u8()))
             }
         }
@@ -265,17 +274,13 @@ pub fn main() -> u8 {
             |mut s, move msg, mut cmds| {
                 if msg == .ReadKeys || msg == .ReadPoll { read_snapshot(mut s, msg == .ReadKeys, mut cmds) }
                 else if msg == .Refresh { s.matches = Discovery.scan() }
-                else if msg == .Poll || msg == .Preview { preview_step(mut s, msg, mut cmds) }
-                else {
-                    let before = s.colors
-                    let layer = s.overlay
-                    handle(mut s, move msg)
-                    if before != s.colors || layer != s.overlay { preview_step(mut s, Msg.Layer, mut cmds) }
-                }
+                else if msg == .Poll || msg == .Preview || s.preview.phase != .Local {
+                    preview_step(mut s, msg, mut cmds)
+                } else { handle(mut s, move msg) }
             })
         let pending: [u8; 960] = [0; 960]
         let _ = Discovery.snapshot(2, mut pending)
-        let scratch: [u8; 648] = [0; 648]
+        let scratch: [u8; 3] = [0; 3]
         if Discovery.preview(4, mut scratch) < 0 { return 1u8 }
         exit_code
     }

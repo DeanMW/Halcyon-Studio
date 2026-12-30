@@ -126,13 +126,13 @@ done:
 }
 int studio_inspect(BYTE *out, size_t len) { return inspect(out, len, NULL); }
 
-// Single preview session. The UI starts at most one worker and polls only
-// while it runs. The device handle stays pinned from map read through restore.
-enum { MAP = 1, FRAME, STOP };
+// Direct mode stores its per-LED buffer on the USB half. Use VialRGB solid
+// mode so the stock split transport can mirror the mode and HSV together.
+enum { SOLID = 2, APPLY = 1, STOP = 3 };
 static struct {
     HANDLE thread, dev;
     int job, result;
-    BYTE map[648], original[6], frame[204], last[204];
+    BYTE original[6], expected[6], colour[3], limit;
     BOOL changed;
 } live;
 
@@ -143,17 +143,12 @@ static BOOL current_mode(BYTE *mode) {
     return TRUE;
 }
 
-// 0x07 is volatile. Never issue the 0x09 save command.
-static BOOL set_rgb(BYTE packet[33]) {
-    BYTE reply[33];
-    return transfer(live.dev, TRUE, packet) && transfer(live.dev, FALSE, reply)
-        && !memcmp(packet, reply, 3);
-}
-
+// Volatile set-mode only. Never send a save or direct LED packet.
 static BOOL change_mode(const BYTE *mode) {
-    BYTE packet[33] = {0, 7, 0x41}, actual[6];
+    BYTE packet[33] = {0, 7, 0x41}, reply[33], actual[6];
     memcpy(packet + 3, mode, 6);
-    return set_rgb(packet) && current_mode(actual) && !memcmp(mode, actual, 6);
+    return transfer(live.dev, TRUE, packet) && transfer(live.dev, FALSE, reply)
+        && !memcmp(packet, reply, 3) && current_mode(actual) && !memcmp(mode, actual, 6);
 }
 
 static BOOL finish_preview(void) {
@@ -165,58 +160,43 @@ static BOOL finish_preview(void) {
     return ok;
 }
 
-static BOOL send_frame(void) {
-    BYTE mode[6];
-    if (!current_mode(mode)) return FALSE;
-    if (live.changed && (mode[0] != 1 || mode[1])) {
-        live.changed = FALSE; // Another configurator took over.
-        return FALSE;
-    }
-    if (!live.changed && memcmp(mode, live.original, 6)) return FALSE;
-    for (unsigned i = 0; i < 68;) {
-        if (live.map[8 + i*5 + 2] != 4 ||
-            (live.changed && !memcmp(live.frame + i*3, live.last + i*3, 3))) {
-            ++i;
-            continue;
+static int apply_colour(void) {
+    if (!live.dev) {
+        BYTE info[8], r[32];
+        if (inspect(info, sizeof info, &live.dev) || info[3] != 1 || info[4] || !info[5] ||
+            !query(live.dev, 8, 0x42, 0, r) || r[0] != 8 || r[1] != 0x42) return -1;
+        BOOL supported = FALSE;
+        for (int i = 2; i < 32; i += 2)
+            if (r[i] == SOLID && !r[i+1]) supported = TRUE;
+        if (!supported || !current_mode(live.original)) return -1;
+        if (live.original[0] == 1 && !live.original[1]) return -3;
+        live.limit = info[5];
+    } else {
+        BYTE actual[6];
+        if (!current_mode(actual)) return -1;
+        if (memcmp(live.expected, actual, 6)) {
+            live.changed = FALSE;
+            return -4;
         }
-        BYTE packet[33] = {0, 7, 0x42, (BYTE)i, 0, 0};
-        while (i < 68 && packet[5] < 9 && live.map[8 + i*5 + 2] == 4) {
-            if (live.changed && !memcmp(live.frame + i*3, live.last + i*3, 3)) break;
-            memcpy(packet + 6 + packet[5]*3, live.frame + i*3, 3);
-            ++packet[5];
-            ++i;
-        }
-        if (!set_rgb(packet)) return FALSE;
     }
-    if (!live.changed) {
-        BYTE direct[6] = {1, 0, live.original[2], 0, 0, live.map[5]};
-        live.changed = TRUE;
-        if (!change_mode(direct)) return FALSE;
-    }
-    memcpy(live.last, live.frame, sizeof live.last);
-    return TRUE;
+    BYTE mode[6] = {SOLID, 0, live.original[2], live.colour[0], live.colour[1], live.colour[2]};
+    if (mode[5] > live.limit) mode[5] = live.limit;
+    live.changed = TRUE;
+    if (!change_mode(mode)) return -1;
+    memcpy(live.expected, mode, 6);
+    return 0;
 }
 
 static DWORD WINAPI run_preview(void *unused) {
     (void)unused;
-    live.result = 0;
-    if (live.job == STOP) {
-        if (!finish_preview()) live.result = -2;
-    } else if (live.job == MAP) {
-        BYTE r[32];
-        if (inspect(live.map, sizeof live.map, &live.dev) || live.map[6] != 68 ||
-            !live.map[5] || !query(live.dev, 8, 0x42, 0, r) ||
-            r[0] != 8 || r[1] != 0x42 || r[2] != 1 || r[3] ||
-            !current_mode(live.original)) live.result = -1;
-        else if (live.original[0] == 1 && !live.original[1]) live.result = -3;
-    } else if (!send_frame()) live.result = -1;
-    if (live.result && !finish_preview()) live.result = -2;
+    live.result = live.job == STOP ? 0 : apply_colour();
+    if ((live.job == STOP || live.result) && !finish_preview()) live.result = -2;
     return 0;
 }
 
 // 0 polls the pending job, 4 joins on window close. No raw command API.
 int studio_preview(int job, BYTE *buf, size_t length) {
-    if (length != sizeof live.map) return -1;
+    if (length != sizeof live.colour) return -1;
     if (job == 4 || job == 0) {
         if (live.thread) {
             if (WaitForSingleObject(live.thread, job ? INFINITE : 0) != WAIT_OBJECT_0) return 1;
@@ -224,16 +204,10 @@ int studio_preview(int job, BYTE *buf, size_t length) {
             live.thread = NULL;
         }
         if (job == 4) return finish_preview() ? 0 : -2;
-        if (live.job == MAP && !live.result) memcpy(buf, live.map, length);
         return live.result;
     }
-    if (live.thread || job < MAP || job > STOP || (job == MAP && live.dev) ||
-        (job == FRAME && !live.dev)) return -1;
-    if (job == FRAME) {
-        memcpy(live.frame, buf, sizeof live.frame);
-        for (size_t i = 2; i < sizeof live.frame; i += 3)
-            if (live.frame[i] > live.map[5]) live.frame[i] = live.map[5];
-    }
+    if (live.thread || (job != APPLY && job != STOP)) return -1;
+    if (job == APPLY) memcpy(live.colour, buf, length);
     live.job = job;
     live.thread = CreateThread(NULL, 0, run_preview, NULL, 0, NULL);
     if (!live.thread) return finish_preview() ? -1 : -2;

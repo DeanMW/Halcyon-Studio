@@ -1,59 +1,47 @@
 namespace studio
 
-@derive(Copy, Eq) enum Phase { Local, Mapping, Sending, Live, Stopping }
+@derive(Copy, Eq) enum Phase { Local, Sending, Live, Stopping }
 struct Preview {
     phase: Phase = .Local
-    buffer: [u8; 648] = [0; 648]
-    keys: [u8; 58] = [0; 58]
+    tone: u8 = 1
     pending: bool = false
     stop: bool = false
 }
 
 fn preview_label(p: Preview) -> str {
     match p.phase {
-        .Local => "Preview on keyboard"
-        .Mapping => "Checking LEDs..."
-        .Sending => "Updating..."
+        .Local => "Preview solid colour"
+        .Sending => "Stop preview"
         .Live => "Stop preview"
         .Stopping => "Restoring..."
     }
 }
 
-fn frame(mut p: Preview, colors: Palette, overlay: bool) {
-    // QMK HSV, with a subdued base and a brighter accent for each swatch.
-    let hsv: [[u8; 3]; 4] = [[155, 74, 26], [141, 255, 108], [190, 218, 112], [235, 244, 115]]
-    for id in 0..58 {
-        let index = p.keys[id].to_u64() * 3
-        let tone = tone_at(colors, overlay, id).to_u64()
-        for channel in 0..3 { p.buffer[index + channel] = hsv[tone][channel] }
-    }
+fn preview_colour(tone: u8) -> [u8; 3] {
+    let hsv: [[u8; 3]; 4] = [[155, 74, 52], [141, 255, 108], [190, 218, 112], [235, 244, 115]]
+    hsv[tone.to_u64()]
 }
 
 fn preview_step(mut s: State, msg: Msg, mut cmds: ui.Cmds<Msg>) needs { Discovery } {
-    let p = s.preview.phase
     let job = 0i32
+    let phase = s.preview.phase
+    if phase == .Stopping && msg != .Poll { return }
     if msg == .Poll {
-        if p == .Local || p == .Live { return }
+        if phase != .Sending && phase != .Stopping { return }
     } else if msg == .Preview {
-        if p == .Local { job = 1 }
-        else { s.preview.stop = true }
-    } else {
-        if p == .Local { return }
-        s.preview.pending = true
-    }
-    if msg != .Poll && job == 0 {
-        if p != .Live { return }
-        job = if s.preview.stop { 3i32 } else { 2i32 }
-    }
+        if phase == .Local { job = 1 }
+        else if phase == .Sending { s.preview.stop = true; return }
+        else { job = 3 }
+    } else if msg is .Paint(tone) {
+        s.preview.tone = tone
+        if phase == .Sending { s.preview.pending = true; return }
+        job = 1
+    } else { return }
     loop {
-        if job == 1 { s.preview.phase = .Mapping }
-        if job == 2 {
-            frame(mut s.preview, s.colors, s.overlay)
-            s.preview.pending = false
-            s.preview.phase = .Sending
-        }
+        if job == 1 { s.preview.phase = .Sending; s.preview.pending = false }
         if job == 3 { s.preview.phase = .Stopping }
-        let status = Discovery.preview(job, mut s.preview.buffer)
+        let hsv = preview_colour(s.preview.tone)
+        let status = Discovery.preview(job, mut hsv)
         if status == 1 {
             cmds.after(std.time.millis(16), .Poll)
             return
@@ -62,36 +50,24 @@ fn preview_step(mut s: State, msg: Msg, mut cmds: ui.Cmds<Msg>) needs { Discover
             s.preview = Preview {}
             s.notice = match status {
                 -2 => "Restore failed. Reconnect keyboard."
-                -3 => "Direct mode already in use"
-                0 => "Preview stopped"
+                -3 => "Direct mode active. Reconnect keyboard."
+                -4 => "Keyboard lighting changed externally."
+                0 => "Previous lighting restored"
                 _ => "Preview failed. Close Vial and refresh."
             }
             return
         }
         if s.preview.stop { job = 3; continue }
-        if s.preview.phase == .Mapping {
-            if led_map(s.preview.buffer) is .Some(map) {
-                s.preview.keys = map.keys
-                job = 2
-            } else {
-                let _ = Discovery.preview(4, mut s.preview.buffer)
-                s.preview = Preview {}
-                s.notice = "Unsupported LED map"
-                return
-            }
-        } else if s.preview.pending { job = 2 }
-        else { s.preview.phase = .Live; return }
+        if s.preview.pending { job = 1; continue }
+        s.preview.phase = .Live
+        return
     }
 }
 
-test "preview uses hardware indices and layer inheritance" {
-    let p = Preview {}
-    for i in 0..58 { p.keys[i] = (i + 5).to_u8() }
-    let colors = Palette {}
-    colors.base[0] = 1
-    colors.layer[57] = 4
-    frame(mut p, colors, false)
-    assert p.buffer[0] == 0 && p.buffer[15] == 141 && p.buffer[186] == 155
-    frame(mut p, colors, true)
-    assert p.buffer[15] == 141 && p.buffer[186] == 235
+test "solid preview has four distinct visible colours within the board limit" {
+    for i in 0..4 {
+        let hsv = preview_colour(i.to_u8())
+        assert hsv[2] > 0 && hsv[2] <= 128
+        for j in 0..i { assert hsv[0] != preview_colour(j.to_u8())[0] }
+    }
 }

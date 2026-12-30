@@ -110,3 +110,7 @@ The Vial 6 reader uses [VIA get-buffer](https://github.com/vial-kb/vial-qmk/blob
 
 Read keyboard runs a single Windows worker, then displays a separate read-only view. No reads run during lighting preview. The editor keeps its own layer, selection and undo state. UI Automation verified a standalone read, layer navigation, a matching backup, one temporary Q to Backspace difference, a refresh, return to draft and undo back to zero differences. The original file hash was unchanged. No binding writes were issued.
 Release build, source check and all 25 uncached tests with hardware opt-in passed. The release executable reported zero label differences.
+
+## Split lighting correction
+
+Retired live direct mode after the right-side blackout report. The temporary whole-board preview uses the supported solid effect and verifies HSV after every change. It keeps local key selections and edits separate. A native test read back mode 2 with all four distinct HSV triples. UI Automation selected all four swatches and confirmed the local selection was retained. Both Stop and close restored mode 28, speed 101, HSV 211/198/128. No save command was sent. All 25 uncached tests passed. The installed studio.exe matched the tested release binary by hash.

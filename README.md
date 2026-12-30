@@ -2,7 +2,7 @@
 
 A Windows configurator for the splitkb Halcyon Lily58 rev2. The goal is to retire the Vial desktop app while keeping the keyboard usable throughout development.
 
-**Phase 0 · Blood feasibility**. [Lighting and display prototype](studio/main.blood) for Windows x64. Portable [Studio profiles](studio/profile.blood) and Windows HID detection. Studio checks for a Lily58 rev2 at launch. Choose **Refresh devices** after connecting or disconnecting. Detection reflects the last scan. Edits stay local until you enable **Preview on keyboard**. [Build and test instructions](docs/engineering.md).
+**Phase 0 · Blood feasibility**. [Lighting and display prototype](studio/main.blood) for Windows x64. Portable [Studio profiles](studio/profile.blood) and Windows HID detection. Studio checks for a Lily58 rev2 at launch. Choose **Refresh devices** after connecting or disconnecting. Detection reflects the last scan. Per-key edits stay local. **Preview solid colour** temporarily changes the whole keyboard. [Build and test instructions](docs/engineering.md).
 
 Run the local build with `.\studio\studio.exe`. Select keys, choose a swatch, then click **Base layer** to switch to **Layer 1**. Try a different colour, **Use base colour** and **Undo**. Build first on a fresh checkout.
 
@@ -33,23 +33,9 @@ Choose **Display preview** for a built-in lily with a layer indicator. Switch la
 
 ## Live keyboard lighting
 
-Close Vial and other configurators. Click **Preview on keyboard**, select keys and choose a colour. The full current palette replaces the effect temporarily. Layer selection in Studio chooses the simulated layer. **Save profile** still saves only to this PC. Switch back to **Stop preview** or close normally to restore the previous effect. Underlighting may change while direct mode is active. If restoration fails after a crash or unplug, reconnect the keyboard to reload stored settings.
+Close Vial and other configurators. Choose **Preview solid colour** in Lighting. Select a swatch to temporarily apply one colour across the keyboard. No key selection is needed. Studio checks the mode and HSV reported by the USB controller. **Stop preview** or normal window close restores the previous effect. Reconnect USB if the application was interrupted.
 
-The configuration interface is exclusive during preview. Studio requires a compatible 68-LED map, skips underglow writes and refuses a pre-existing direct session because its colours cannot be read back. No firmware flashing or onboard save is performed.
-
-## Start here
-
-1. Read the [project context](docs/context.md) for what we know and what needs checking.
-2. Follow the [feature guide](docs/features.md) in order. Start with phase 0 offline. Establish recovery before device changes.
-3. Use the [design brief](docs/design.md) for every screen, starting with the first prototype.
-4. Follow the [engineering and test plan](docs/engineering.md) for implementation and verification.
-5. Record results in the [project log](docs/log.md). Check off a step only when its acceptance test passes.
-
-## What counts as finished?
-
-A user can connect, customize every feature they rely on, back up, restore and troubleshoot the board from Studio with Vial closed and uninstalled. Typing and saved onboard features work after quitting Studio. PC-driven features clearly indicate when they need the app.
-
-Replacing the Vial application is the goal. Whether to remove Vial firmware support is a separate decision after migration and recovery have been tested.
+Per-key colours are editable in local profiles only. Direct mode caused a dark right half on the tested Lily58, so this build uses the stock solid effect. Independent key colours on both halves require verified firmware support for sharing per-LED data. No firmware or EEPROM changes are made.
 
 ## Inspect installed firmware
 

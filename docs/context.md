@@ -43,3 +43,9 @@
 | LED effects and indicators | [QMK RGB Matrix](https://docs.qmk.fm/features/rgb_matrix) |
 
 These are starting points from the feasibility review. Record exact commits and test results in the log as work proceeds.
+
+## Split lighting limitation
+
+The owner observed that the right side went dark upon entering direct mode while typing still worked. Swatches did not visibly change the left side. The [VialRGB direct effect](https://github.com/vial-kb/vial-qmk/blob/vial/quantum/rgb_matrix/animations/vialrgb_direct_anim.h) reads a local array. Upstream [split transactions](https://github.com/vial-kb/vial-qmk/blob/vial/quantum/split_common/transactions.c) synchronize RGB Matrix configuration and suspend state. No transfer of the direct effect array is evident in that path. The installed firmware revision has not been matched to source. This explains the right-side symptom plausibly, but leaves the left-side behaviour unresolved.
+
+Use VialRGB solid mode 2 for whole-board swatch previews. Retain the local per-key editor and read-only LED map. Before enabling live per-key output again, verify an explicit split transport for both halves, then test left, right, underglow and restoration visually. Mode readback alone is insufficient.
