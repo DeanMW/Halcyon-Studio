@@ -103,8 +103,8 @@ fn tile(tone: u8, selected: bool) -> ui.Style {
         border: .Some(ui.Color { r: 0.7157, g: 0.9047, b: 1.0000, a: 1.0 }), color: .Some(ui.Color { r: 1.0000, g: 1.0000, b: 1.0000, a: 1.0 }) }
 }
 
-fn key(s: State, mut v: ui.View<Msg>, i: u64) {
-    let style = v.style(tile(effective(s, i), s.selected[i]))
+fn key(s: State, mut v: ui.View<Msg>, i: u64, styles: [ui.StyleId; 8]) {
+    let style = styles[effective(s, i).to_u64() + if s.selected[i] { 4u64 } else { 0u64 }]
     let height = if i == 53 || i == 54 { 70.0f32 } else { 46.0f32 }
     v.button_box("k$i", KEYS[i], .Fixed(52.0), .Fixed(height), style, .Key(i))
 }
@@ -124,6 +124,12 @@ fn draw(s: State, mut v: ui.View<Msg>) {
             v.button("save", "Save profile", .Save)
             if s.overlay { v.button("inherit", "Use base colour", .Inherit) }
         }
+        // Style IDs are frame-local. Share four swatches and their selected variants.
+        let styles = [plain; 8]
+        for i in 0..4 {
+            styles[i] = v.style(tile(i.to_u8(), false))
+            styles[i + 4] = v.style(tile(i.to_u8(), true))
+        }
         v.row("keyboard", ui.Box { gap: 6.0 }) { mut v =>
             for col in 0..14 {
                 if col == 7 { v.rect("split", ui.Box { w: .Fixed(64.0) }) }
@@ -133,7 +139,7 @@ fn draw(s: State, mut v: ui.View<Msg>) {
                     for id in COLUMNS[col] {
                         if id == 58 { continue }
                         if id == 53 || id == 54 { v.rect("spacer", ui.Box { h: .Fixed(16.0) }) }
-                        key(s, mut v, id)
+                        key(s, mut v, id, styles)
                     }
                 }
             }
@@ -143,7 +149,7 @@ fn draw(s: State, mut v: ui.View<Msg>) {
         v.text("hint", "$count selected    /    Click keys to toggle, then choose a colour.", plain)
         v.row("palette", ui.Box { gap: 10.0 }) { mut v =>
             for i in 0..4 {
-                let style = v.style(tile(i.to_u8(), false))
+                let style = styles[i]
                 v.button_box("tone$i", TONES[i], .Fixed(114.0), .Fixed(40.0), style, .Paint(i.to_u8()))
             }
         }

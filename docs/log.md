@@ -47,3 +47,11 @@ The offline view uses an explicit column map, mirrored stagger, separate halves 
 Save and load one versioned JSON palette under LocalAppData. Blood provides atomic text replacement. The prototype uses 58 entries per layer in stable ID order. Validate size, version, board, layout, lengths and colour ranges before applying. Load supports one undo.
 
 Eight uncached native tests passed and the Windows build succeeded. In an isolated LocalAppData folder, UI Automation saved Rose on Esc and Iris on Layer 1, changed the override, reloaded and verified both values. An invalid file left the palette intact. Named profiles and device storage remain future work.
+
+## Phase 0 · Release measurement
+
+Build with `blood build --release` in studio, then run `.\measure.ps1` there without interacting. The script observes the window handle, waits two seconds, samples untouched idle for 60 seconds, toggles Esc 100 times via Windows UI Automation and samples CPU again. The selection metric measures accessibility feedback including automation overhead. Actual frame presentation and cold boot remain unmeasured.
+
+Baseline 8d0d6f8 showed 822 ms to the window, 182.53 MiB working set (+1.18 MiB, +15 handles), 0 ms idle CPU and 9.47 ms p95 selection. Reusing eight frame-local styles replaces 62 key and palette style calls. Two short candidate runs (3 seconds idle) showed 756/729 ms to window, 181.33/181.38 MiB and 8.11/8.65 ms p95. These runs do not establish a memory improvement. Eight uncached tests passed.
+
+Open issue on both builds — after UI Automation, Studio consumed about 1.9–2.0 CPU seconds in two wall seconds. Compare ordinary input and accessibility activity before attributing the cause.
