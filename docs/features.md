@@ -1,0 +1,81 @@
+﻿# Step-by-step feature guide
+
+[Home](../README.md) · [Context](context.md) · [Design](design.md) · [Log](log.md)
+
+Each step delivers something testable. Prototype with sample data while hardware details are pending.
+
+## 01 · Preserve the working keyboard
+
+- [ ] Identify both modules, controller, USB side and current firmware. Photograph the layout.
+- [ ] Export the Vial layout. Inventory settings the export may omit, including lighting, macros and encoder bindings. Keep personal backups private.
+- [ ] Obtain matching stock firmware and document how to enter the bootloader and restore both halves using the vendor guide.
+
+**Pass when** the backup reopens correctly, missing settings are recorded and the recovery files match the confirmed hardware. Resolve discrepancies before flashing.
+
+## 02 · Prototype the experience
+
+- [ ] Draw the actual staggered halves, thumb keys, inner keys and installed modules from a shared layout model.
+- [ ] Build an offline prototype of the three tasks in the [design brief](design.md). Include disconnected, preview and unsaved states.
+
+**Pass when** a first-time user can find a key, change its colour, undo and preview a screen without learning firmware terminology.
+
+## 03 · Establish the firmware baseline
+
+- [ ] Pin splitkb sources and compile an unchanged Vial-compatible build for the verified modules. Record the command and artifact identifiers.
+- [ ] After confirming recovery readiness and scheduling a hardware test, flash per vendor instructions. Test every switch, layer, encoder direction, press, display and both lighting zones.
+- [ ] Rehearse stock restoration and compare against step 01.
+
+**Pass when** the custom build and restored stock build reproduce the recorded behaviour. Investigate any differences before adding features.
+
+## 04 · Prove lighting and display control
+
+- [ ] Illuminate one LED at a time at low brightness. Record physical key to LED mappings separately from underglow.
+- [ ] Render a static palette and highlight navigation keys while holding a layer key.
+- [ ] Draw a custom image and current layer label using the module examples. Check rotation and refresh.
+
+**Pass when** all 58 positions match, releasing the layer restores the palette, and typing stays responsive while the screen updates.
+
+## 05 · Connect Studio
+
+- [ ] Detect the correct board, read capabilities and show firmware compatibility. Keep unknown devices read-only.
+- [ ] Prototype temporary colour and screen updates. Test reconnects, split synchronization and compatibility with existing Vial operations.
+- [ ] Separate preview from persistent saves. Validate payloads, handle interrupted writes and read back saved state.
+
+**Pass when** cancelling restores the previous state, unplugging during a save leaves a usable board, and a verified save survives power cycling.
+
+## 06 · Ship the first usable customization tools
+
+- [ ] Lighting editor with multi-select, colour swatches, brightness, layer overrides and separate underglow.
+- [ ] Display editor with image crop, text, layer widget and a device-sized preview. Expose supported formats and size limits.
+- [ ] Provide named profiles, duplicate, export, validated import and restore. Mark what lives on the PC.
+
+**Pass when** the owner can save and switch two distinct designs without recompiling. Reopen Studio and verify the actual device state.
+
+## 07 · Replace Vial’s configuration features
+
+- [ ] Read and edit key actions, transparent and disabled positions, layer actions and encoder bindings. Preserve unfamiliar values unchanged.
+- [ ] Inventory each remaining Vial tab below against the actual board. Implement in order of owner usage. Record unsupported features and agreed exclusions.
+- [ ] Import a copy of the original backup, show a difference preview and verify a round trip. Block writes that would silently discard settings.
+
+| Screenshot feature | Studio destination | Verification |
+| --- | --- | --- |
+| Keymap, Layout | Keys | Compare all eight layers and physical options |
+| Lighting | Lighting | Verify existing effects and new overrides |
+| Macros, Tap Dance, Combos | Actions | Test sequences, timing and chords |
+| Key Overrides, Alt Repeat Key | Actions | Test modifier and repeat behaviour |
+| QMK Settings | Keyboard settings | Compare supported values after reconnect |
+| Matrix tester | Diagnostics | Check each physical switch |
+
+**Pass when** every relied-on workflow works with Vial closed, including any required device unlock, diagnostics and backup recovery.
+
+## 08 · Retire Vial
+
+- [ ] Package the Windows app, test installation on a system without Vial and document updates and recovery.
+- [ ] Use Studio alone for a normal work week. Log gaps, resolve them and repeat failed tests.
+- [ ] Decide whether retaining the Vial protocol helps compatibility. Evaluate a QMK-only build separately if needed.
+
+**Pass when** the [completion criteria](../README.md) hold and the stock rollback path remains available.
+
+## Later options
+
+Application profiles, system metrics, media metadata and animations depend on measured hardware limits and user interest. Keep them outside the replacement milestone.
