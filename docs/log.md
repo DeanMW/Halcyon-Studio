@@ -114,3 +114,9 @@ Release build, source check and all 25 uncached tests with hardware opt-in passe
 ## Split lighting correction
 
 Retired live direct mode after the right-side blackout report. The temporary whole-board preview uses the supported solid effect and verifies HSV after every change. It keeps local key selections and edits separate. A native test read back mode 2 with all four distinct HSV triples. UI Automation selected all four swatches and confirmed the local selection was retained. Both Stop and close restored mode 28, speed 101, HSV 211/198/128. No save command was sent. All 25 uncached tests passed. The installed studio.exe matched the tested release binary by hash.
+
+## Whole-board confirmation and baseline builds
+
+The owner confirmed solid colour preview worked on both halves. This is the supported stock preview. Per-key colour output remains experimental.
+
+Built the three upstream Vial variants in WSL using the [pinned baseline](../firmware/README.md). Plain make ignored the external keymap rules in this setup and emitted identical, invalid candidates. Only the QMK CLI outputs with verified VialRGB and module symbols are counted. TFT text size was 106960 bytes. Both encoder builds used 82516 bytes of text. No device was flashed. Physical modules, recovery images and board behaviour remain unverified.
