@@ -6,6 +6,8 @@ A Windows configurator for the splitkb Halcyon Lily58 rev2. The goal is to retir
 
 Run the local build with `.\studio\studio.exe`. Select keys, choose a swatch, then click **Base layer** to switch to **Layer 1**. Try a different colour, **Use base colour** and **Undo**. Choose **Save profile** to replace the local palette at `%LOCALAPPDATA%\Halcyon Studio\lighting.json`. Use **Load profile** after restarting. Both layers are saved. Selection and undo history stay in memory. Loading can be undone once. Build first on a fresh checkout.
 
+Choose **Display preview** for a built-in lily with a layer indicator. Switch layers or rotate the sample. This simulates the [135 by 240 TFT](https://splitkb.com/products/halcyon-tft-lcd-display-module) using RGB565 colours. Artwork import, hardware upload and saving orientation are outside this prototype.
+
 ## Start here
 
 1. Read the [project context](docs/context.md) for what we know and what needs checking.

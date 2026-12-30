@@ -1,0 +1,90 @@
+namespace studio
+
+// A 9 by 16 indexed sample at 15x nearest-neighbour scale.
+// The final five rows form a live layer digit.
+const LILY: [[u8; 9]; 11] = [
+    [0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,1,0,0,0,0],
+    [0,1,0,1,3,1,0,1,0],
+    [0,1,1,3,3,3,1,1,0],
+    [0,0,1,1,3,1,1,0,0],
+    [0,0,0,2,2,2,0,0,0],
+    [0,0,0,0,2,0,2,2,0],
+    [0,2,2,0,2,2,2,0,0],
+    [0,0,2,2,2,0,0,0,0],
+    [0,0,0,0,2,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0]
+]
+
+fn pixel(x: u64, y: u64, layer: bool) -> u8 {
+    if y < 11 { return LILY[y][x] }
+    if x < 3 || x > 5 || y == 15 { return 0 }
+    let lit = if layer { x == 4 || y == 14 || (x == 3 && y == 12) }
+              else { x != 4 || y == 11 || y == 14 }
+    if lit { 3u8 } else { 0u8 }
+}
+
+// Simulate RGB565 quantization locally. No wire format is assumed.
+fn pack565(r: u8, g: u8, b: u8) -> u16 {
+    (r.to_u16() / 8) * 2048 + (g.to_u16() / 4) * 32 + b.to_u16() / 8
+}
+
+fn preview_color(word: u16) -> ui.Color {
+    ui.Color.srgb(((word / 2048) * 255 / 31).to_u8(),
+        ((word / 32 % 64) * 255 / 63).to_u8(), ((word % 32) * 255 / 31).to_u8(), 1.0)
+}
+
+fn display_view(s: State, mut v: ui.View<Msg>) {
+    let palette = [pack565(13, 21, 38), pack565(237, 114, 163),
+                   pack565(74, 205, 162), pack565(255, 237, 208)]
+    let styles = [ui.StyleId.none(); 4]
+    for i in 0..4 { styles[i] = v.style(ui.Style { bg: .Some(preview_color(palette[i])) }) }
+    let plain = v.style(ui.Style {})
+    let cols = if s.landscape { 16u64 } else { 9u64 }
+    let rows = if s.landscape { 9u64 } else { 16u64 }
+    v.row("preview", ui.Box { gap: 36.0 }) { mut v =>
+        v.col("pixels", ui.Box { w: .Hug, gap: 0.0 }) { mut v =>
+            for y in 0..rows {
+                v.row("line$y", ui.Box { w: .Hug, gap: 0.0 }) { mut v =>
+                    for x in 0..cols {
+                        let ink = if s.landscape { pixel(y, 15 - x, s.overlay) } else { pixel(x, y, s.overlay) }
+                        v.rect("px$x", ui.Box.fixed(15.0, 15.0).with_style(styles[ink.to_u64()]))
+                    }
+                }
+            }
+        }
+        v.col("inspector", ui.Box { gap: 14.0 }) { mut v =>
+            v.text("size", if s.landscape { "240 x 135  /  Landscape" } else { "135 x 240  /  Portrait" }, plain)
+            v.text("art", "Lily with active layer number", plain)
+            v.text("sample", "Sample artwork   /   RGB565 simulation", plain)
+            v.button("rotate", "Rotate preview", .Rotate)
+            v.text("note", "Preview only. No changes are sent to the keyboard.", plain)
+        }
+    }
+}
+
+test "RGB565 channel boundaries and truncation" {
+    assert pack565(255, 0, 0) == 63488
+    assert pack565(0, 255, 0) == 2016
+    assert pack565(0, 0, 255) == 31
+    assert pack565(255, 255, 255) == 65535
+    assert pack565(7, 3, 7) == 0
+}
+
+test "display layer changes leave lighting and artwork intact" {
+    let s = State {}
+    edit(mut s, .Key(0))
+    edit(mut s, .Paint(2))
+    edit(mut s, .Display)
+    edit(mut s, .Rotate)
+    assert s.landscape && s.display
+    assert pixel(5, 12, s.overlay) == 3
+    edit(mut s, .Layer)
+    assert pixel(5, 12, s.overlay) == 0
+    assert pixel(4, 12, s.overlay) == 3
+    for y in 0..11 {
+        for x in 0..9 { assert pixel(x, y, true) == pixel(x, y, false) }
+    }
+    edit(mut s, .Display)
+    assert !s.display && s.selected[0] && effective(s, 0) == 2
+}

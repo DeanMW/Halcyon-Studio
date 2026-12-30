@@ -55,3 +55,7 @@ Build with `blood build --release` in studio, then run `.\measure.ps1` there wit
 Baseline 8d0d6f8 showed 822 ms to the window, 182.53 MiB working set (+1.18 MiB, +15 handles), 0 ms idle CPU and 9.47 ms p95 selection. Reusing eight frame-local styles replaces 62 key and palette style calls. Two short candidate runs (3 seconds idle) showed 756/729 ms to window, 181.33/181.38 MiB and 8.11/8.65 ms p95. These runs do not establish a memory improvement. Eight uncached tests passed.
 
 Open issue on both builds — after UI Automation, Studio consumed about 1.9–2.0 CPU seconds in two wall seconds. Compare ordinary input and accessibility activity before attributing the cause.
+
+## Phase 0 · Offline display
+
+Rendered a 9 by 16 indexed sample at 15x scale with a dynamic layer digit and RGB565 quantization. Portrait and landscape reflect the published display dimensions. The installed module, physical orientation and actual firmware pixel format remain unknown. Ten uncached native tests passed. Windows UI Automation verified both preview sizes, layer switching and selection retention on return to Lighting.
