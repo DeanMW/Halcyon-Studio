@@ -95,3 +95,9 @@ The layout validator accepts this board shape, extracts 464 main switch labels a
 Replaced the single fixed file with Windows Open and Save As. Studio v2 embeds the unmodified Vial text alongside the versioned lighting profile. Legacy JSON remains readable. Display labels are read-only. Files up to 6 MiB and embedded Vial documents up to 1 MiB are supported. Vial export requires a new filename.
 
 Windows GUI testing used the supplied backup, a Unicode filename, layer navigation, Save As, reopening and Export Vial copy. The original and copy matched by SHA-256. The Studio file with the sample lighting edit was 20,603 bytes. All 19 offline tests and the release build passed.
+
+## Offline binding editor
+
+The Keys view edits one switch on the selected Vial layer. Common assignments and copying a binding across layers are supported. One-step binding undo is independent from palette undo. Edits replace an individual JSON token and revalidate the resulting layout. Module actions remain untouched. Replacing an MO binding requires confirmation. Full layer reachability analysis remains pending.
+
+All 22 offline tests passed. Windows UI Automation changed Q to Backspace in a temporary draft, undid and repeated the edit, saved a Studio project, reopened it and exported a Vial copy. The output differed only at the expected token. The original hash and edited lighting palette were verified. No binding writes were sent to hardware.

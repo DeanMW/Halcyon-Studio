@@ -5,7 +5,7 @@
 #include <stdlib.h>
 
 // 0 opens a project, Vial backup or legacy lighting file. 1 saves a project.
-// 2 exports a new copy of the original Vial document without overwriting.
+// 2 exports a new copy of the current Vial document without overwriting.
 int studio_choose_file(int action, unsigned char *out, size_t capacity) {
     if (action < 0 || action > 2 || !capacity || capacity > INT_MAX) return -1;
     WCHAR *path = calloc(32768, sizeof(WCHAR));
@@ -18,7 +18,7 @@ int studio_choose_file(int action, unsigned char *out, size_t capacity) {
         dialog.lpstrFilter = L"Supported files\0*.halcyon;*.vil;*.json\0";
         dialog.Flags |= OFN_FILEMUSTEXIST;
     } else {
-        dialog.lpstrTitle = action == 1 ? L"Save Studio profile as" : L"Export original Vial layout";
+        dialog.lpstrTitle = action == 1 ? L"Save Studio profile as" : L"Export current Vial layout";
         dialog.lpstrFilter = action == 1 ? L"Halcyon Studio\0*.halcyon\0" : L"Vial layout\0*.vil\0";
         dialog.lpstrDefExt = action == 1 ? L"halcyon" : L"vil";
         dialog.Flags |= OFN_OVERWRITEPROMPT;

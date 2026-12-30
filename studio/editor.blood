@@ -1,0 +1,93 @@
+namespace studio
+
+struct Editor {
+    active: bool = false
+    target: u64 = 58
+    copied: str = ""
+    undo: str = ""
+    undo_page: u64 = 0
+    undo_id: u64 = 58
+    confirm: str = ""
+}
+
+const ACTIONS: [str; 10] = ["KC_ESCAPE", "KC_TAB", "KC_SPACE", "KC_ENTER", "KC_BSPACE",
+    "KC_DELETE", "KC_LSHIFT", "KC_LCTRL", "KC_TRNS", "KC_NO"]
+const TITLES: [str; 10] = ["Escape", "Tab", "Space", "Enter", "Backspace",
+    "Delete", "Shift", "Control", "Transparent", "Disabled"]
+
+fn binding(s: State) -> str {
+    if s.editor.target >= 58 { return "" }
+    s.layout.labels[s.page * 58 + s.editor.target].clone()
+}
+
+fn assign(mut s: State, code: str) {
+    let id = s.editor.target
+    if id >= 58 { s.notice = "Select a key first"; return }
+    let old = binding(s)
+    if old == code { s.notice = "Already assigned"; return }
+    if std.text.starts_with(old, "MO(") && s.editor.confirm != code {
+        s.editor.confirm = code.clone()
+        s.notice = "Layer access may be lost. Repeat to confirm."
+        return
+    }
+    s.editor.confirm = ""
+    let next = replace_binding(s.layout, s.page, id, code) catch { _ => .None }
+    if move next is .Some(layout) {
+        s.editor.undo = s.layout.source.clone()
+        s.editor.undo_page = s.page
+        s.editor.undo_id = id
+        s.layout = move layout
+        s.notice = "Binding changed in draft"
+    } else { s.notice = "Cannot edit this layout" }
+}
+
+fn undo_binding(mut s: State) {
+    if read_layout(s.editor.undo) is .Some(layout) {
+        s.layout = move layout
+        s.page = s.editor.undo_page
+        s.editor.target = s.editor.undo_id
+        s.editor.undo = ""
+        s.notice = "Binding restored"
+    }
+}
+
+fn key_actions(s: State, mut v: ui.View<Msg>, plain: ui.StyleId) {
+    let current = if s.editor.target < 58 { binding(s) } else { "Select a key" }
+    v.row("assignment", ui.Box { gap: 12.0 }) { mut v =>
+        v.text("current", current, plain)
+        if s.editor.target < 58 {
+            v.button("copy", "Copy binding", .CopyKey)
+            if s.editor.copied.len > 0 {
+                v.button("paste", "Assign ${s.editor.copied}", .PasteKey)
+            }
+        }
+        if s.editor.undo.len > 0 { v.button("undo-key", "Undo binding", .UndoKey) }
+    }
+    if s.editor.target < 58 {
+        v.row("actions", ui.Box { gap: 6.0 }) { mut v =>
+            for i in 0..10 { v.button("action$i", TITLES[i], .Assign(i)) }
+        }
+    }
+}
+
+test "copy across keys, guard layer access and undo separately from lighting" {
+    let s = State {}
+    let _ = open_document(mut s, sample_layout())
+    edit(mut s, .Keys)
+    edit(mut s, .Key(1))
+    edit(mut s, .CopyKey)
+    edit(mut s, .Key(53))
+    edit(mut s, .PasteKey)
+    assert binding(s) == "0-1" && !s.selected[53]
+    edit(mut s, .UndoKey)
+    assert binding(s) == "4-5"
+    assign(mut s, "MO(1)")
+    edit(mut s, .Assign(9))
+    assert binding(s) == "MO(1)"
+    edit(mut s, .Assign(9))
+    assert binding(s) == "KC_NO"
+    edit(mut s, .UndoKey)
+    assert binding(s) == "MO(1)"
+    let _ = open_document(mut s, sample_layout())
+    assert s.editor.undo.len == 0 && s.editor.copied.len == 0
+}

@@ -41,12 +41,13 @@ test "layout uses each profile ID once and keeps the inner and thumb keys in ord
 
 const TONES: [str; 4] = ["Slate", "Ocean", "Iris", "Rose"]
 
-@derive(Copy, Eq) pub enum Msg { Key(u64), Paint(u8), Layer, Clear, Undo, Inherit, Save, Load, Display, Rotate, Refresh, Preview, Poll, Export, Page }
+@derive(Copy, Eq) pub enum Msg { Key(u64), Paint(u8), Layer, Clear, Undo, Inherit, Save, Load, Display, Rotate, Refresh, Preview, Poll, Export, Page, Keys, CopyKey, PasteKey, UndoKey, Assign(u64) }
 @derive(Copy, Eq) struct Palette {
     base: [u8; 58] = [0; 58]
     layer: [u8; 58] = [0; 58]
 }
 struct State {
+    editor: Editor = Editor {}
     layout: Layout = Layout {}
     page: u64 = 0
     preview: Preview = Preview {}
@@ -91,10 +92,22 @@ fn paint(mut s: State, tone: u8, inherit: bool) {
 }
 
 fn edit(mut s: State, move msg: Msg) {
+    if !(msg is .Assign(_)) && msg != .PasteKey { s.editor.confirm = "" }
     match move msg {
+        .Keys => s.editor.active = !s.editor.active
+        .CopyKey => s.editor.copied = binding(s)
+        .PasteKey => {
+            let code = s.editor.copied.clone()
+            if code.len > 0 { assign(mut s, code) }
+        }
+        .UndoKey => undo_binding(mut s)
+        .Assign(i) => assign(mut s, ACTIONS[i])
         .Page => { if s.layout.layers > 0 { s.page = (s.page + 1) % s.layout.layers } }
         .Save | .Load | .Export | .Refresh | .Preview | .Poll => {}
-        .Key(i) => s.selected[i] = !s.selected[i]
+        .Key(i) => {
+            if s.editor.active { s.editor.target = i }
+            else { s.selected[i] = !s.selected[i] }
+        }
         .Paint(tone) => paint(mut s, tone, false)
         .Display => s.display = !s.display
         .Rotate => s.landscape = !s.landscape
@@ -120,7 +133,8 @@ fn tile(tone: u8, selected: bool) -> ui.Style {
 }
 
 fn key(s: State, mut v: ui.View<Msg>, i: u64, styles: [ui.StyleId; 8]) {
-    let style = styles[effective(s, i).to_u64() + if s.selected[i] { 4u64 } else { 0u64 }]
+    let selected = if s.editor.active { s.editor.target == i } else { s.selected[i] }
+    let style = styles[effective(s, i).to_u64() + if selected { 4u64 } else { 0u64 }]
     let height = if i == 53 || i == 54 { 70.0f32 } else { 46.0f32 }
     let label = KEYS[i].clone()
     if s.layout.layers > 0 {
@@ -141,34 +155,42 @@ fn draw(s: State, mut v: ui.View<Msg>) {
             if s.preview.phase == .Local { v.button("refresh", "Refresh devices", .Refresh) }
             if s.matches == 1 { v.button("preview", preview_label(s.preview), .Preview) }
         }
-        let section = if s.display { "Display" } else { "Lighting" }
+        let section = if s.display { "Display" } else if s.editor.active { "Keys" } else { "Lighting" }
         let target = if s.preview.phase == .Local { "Local preview" } else { "Keyboard RGB preview" }
         v.text("status", "Lily58    /    $section    /    $target                     ${s.notice}", plain)
         v.row("bar", ui.Box { gap: 12.0 }) { mut v =>
-            let layer = if s.overlay { "Layer 1" } else { "Base layer" }
-            v.button("layer", layer, .Layer)
-            v.button("section", if s.display { "Back to lighting" } else { "Display preview" }, .Display)
+            if s.editor.active {
+                v.button("lighting", "Back to lighting", .Keys)
+            } else {
+                let layer = if s.overlay { "Layer 1" } else { "Base layer" }
+                v.button("layer", layer, .Layer)
+                v.button("section", if s.display { "Back to lighting" } else { "Display preview" }, .Display)
+                if !s.display {
+                    v.button("clear", "Clear selection", .Clear)
+                    v.button("undo", "Undo", .Undo)
+                    if s.overlay { v.button("inherit", "Use base colour", .Inherit) }
+                }
+            }
             if !s.display {
-                v.button("clear", "Clear selection", .Clear)
-                v.button("undo", "Undo", .Undo)
                 v.button("load", "Open...", .Load)
                 v.button("save", "Save as...", .Save)
-                if s.overlay { v.button("inherit", "Use base colour", .Inherit) }
             }
         }
         if s.display { display_view(s, mut v); return }
         if s.layout.layers > 0 {
             v.row("layout", ui.Box { gap: 12.0 }) { mut v =>
+                if !s.editor.active { v.button("keys", "Edit keys", .Keys) }
                 v.button("next", "Vial layer ${s.page} / ${s.layout.layers} layers", .Page)
                 v.button("export", "Export Vial copy...", .Export)
-                let detail = "Select a key to inspect its binding."
-                for i in 0..58 {
-                    if s.selected[i] {
-                        detail = s.layout.labels[s.page * 58 + i].clone()
-                        break
+                if s.editor.active { v.text("offline", "File only. Keyboard bindings stay unchanged.", plain) }
+                else {
+                    for i in 0..58 {
+                        if s.selected[i] {
+                            v.text("binding", s.layout.labels[s.page * 58 + i], plain)
+                            break
+                        }
                     }
                 }
-                v.text("binding", detail, plain)
             }
         }
         // Style IDs are frame-local. Share four swatches and their selected variants.
@@ -191,6 +213,7 @@ fn draw(s: State, mut v: ui.View<Msg>) {
                 }
             }
         }
+        if s.editor.active { key_actions(s, mut v, plain); return }
         let count = 0u64
         for picked in s.selected { if picked { count += 1 } }
         v.text("hint", "$count selected    /    Click keys to toggle, then choose a colour.", plain)

@@ -63,6 +63,7 @@ fn open_document(mut s: State, text: str) -> str {
             s.previous = .Some(s.colors)
             s.colors = colors
             s.layout = move layout
+            s.editor = Editor {}
             s.page = 0
             return "Opened Studio profile"
         }
@@ -70,6 +71,7 @@ fn open_document(mut s: State, text: str) -> str {
     }
     if read_layout(text) is .Some(layout) {
         s.layout = move layout
+        s.editor = Editor {}
         s.page = 0
         return "Imported Vial layout"
     }
