@@ -1,0 +1,87 @@
+namespace studio
+
+// Only decode fields needed for viewing. Preserve the full UTF-8 document verbatim
+// for export, including the 64-bit UID, macros, encoder bindings and unknown fields.
+@derive(std.Json) struct VialDocument {
+    version: u64
+    uid: u64
+    layout: Vec<Vec<Vec<std.json.Value>>>
+}
+
+struct Layout {
+    source: str = ""
+    labels: Vec<str> = Vec.new()
+    layers: u64 = 0
+}
+
+fn read_layout(text: str) -> Option<Layout> {
+    if text.len > 1048576 { return .None }
+    let doc = std.json.decode<VialDocument>(text) catch { _ => return .None }
+    let count = doc.layout.len()
+    if doc.version != 1 || count == 0 || count > 32 { return .None }
+    let labels: Vec<str> = Vec.new()
+    for layer in doc.layout {
+        if layer.len() != 12 { return .None }
+        let start = labels.len()
+        for i in 0..58 { labels.push("") }
+        for r in 0..12 {
+            if layer[r].len() != 6 { return .None }
+            for c in 0..6 {
+                let cell = layer[r][c]
+                if (r % 6 == 4 && c == 0) || (r % 6 == 5 && c == 5) {
+                    if cell.as_i64() != .Some(-1) { return .None }
+                    continue
+                }
+                let code = cell.as_str()
+                if code is .Some(name) {
+                    if name.len == 0 || name.len > 256 { return .None }
+                    // Vial inserts a module row after each half's five key rows.
+                    if r % 6 == 5 { continue }
+                    let row = if r < 5 { r } else { r - 1 }
+                    if profile_id(row.to_u8(), c.to_u8()) is .Some(id) {
+                        labels[start + id] = name.clone()
+                    } else { return .None }
+                } else { return .None }
+            }
+        }
+    }
+    .Some(Layout { source: text.clone(), labels: move labels, layers: count })
+}
+
+fn check_layout(path: str) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
+    let size = std.sys.Fs.stat(path) catch { _ => return 1u8 }
+    if size.len > 1048576 { return 1u8 }
+    let text = std.sys.Fs.read_text(path) catch { _ => return 1u8 }
+    if read_layout(text) is .Some(layout) {
+        std.sys.Stdio.write_out("Vial v1 | ${layout.layers} layers | ${layout.labels.len()} main key positions\n") catch { _ => return 1u8 }
+        return 0u8
+    }
+    std.sys.Stdio.write_out("Unsupported Lily58 layout\n") catch { _ => return 1u8 }
+    1u8
+}
+
+test "reject incomplete layouts and unsupported versions" {
+    assert read_layout("{}") is .None
+    assert read_layout("{\"version\":1,\"uid\":0,\"layout\":[[]]}") is .None
+}
+
+test "module rows stay separate from the 58 mirrored keys and opaque metadata survives" {
+    let source = "{\"version\":1,\"uid\":18446744073709551614,\"extra\":true,\"layout\":[["
+    for r in 0..12 {
+        if r != 0 { source.push(",") }
+        source.push("[")
+        for c in 0..6 {
+            if c != 0 { source.push(",") }
+            if (r % 6 == 4 && c == 0) || (r % 6 == 5 && c == 5) { source.push("-1") }
+            else { source.push("\"$r-$c\"") }
+        }
+        source.push("]")
+    }
+    source.push("]]}")
+    if read_layout(source) is .Some(layout) {
+        assert layout.labels.len() == 58 && layout.source == source
+        assert layout.labels[0] == "0-0" && layout.labels[6] == "6-5"
+        assert layout.labels[53] == "4-5" && layout.labels[54] == "10-5"
+        assert layout.labels[49] == "10-1"
+    } else { assert false }
+}

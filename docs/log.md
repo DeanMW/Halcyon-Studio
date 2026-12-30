@@ -83,3 +83,9 @@ The release CLI verified 58 distinct profile assignments and key indices 5–33 
 The opt-in preview uses a background Windows worker and one pinned HID handle. It validates the map, snapshots the existing VialRGB mode, sends volatile key HSV batches and verifies direct mode. The editor combines queued edits and skips unchanged LEDs. No 0x09 save is sent. Stop and normal close attempt restoration. Per-LED colour readback is unavailable.
 
 Sixteen uncached tests passed. A native test confirmed direct mode and a one-key update. Windows UI Automation exercised selection, Rose, Layer 1, Ocean, undo, Stop and close. A competing inspector initially disrupted replies. The final build blocked the competing session and restored mode 28, speed 101, HSV 211/198/128 after both Stop and close. Actual LED appearance and split synchronization still need visual confirmation.
+
+## Vial file inspection
+
+The supplied 17,433-byte Vial v1 JSON export has eight layers of 12 rows by six columns. Module rows 5 and 11 are separate from the 58 main switches. Per layer, four positions are holes and ten are module slots. Vial 6 and VIA 9 are recorded alongside encoder bindings, layout options, 16 macro slots, 32 slots each for tap dance, combos, key overrides and alternate repeat, and 26 settings. The file has no Studio lighting palette.
+
+The layout validator accepts this board shape, extracts 464 main switch labels across eight layers and retains the original UTF-8 document for lossless copying. It does not interpret macro actions or validate every Vial setting. The source remains private. Seventeen offline tests passed.
