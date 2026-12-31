@@ -216,3 +216,9 @@ Blood check, 37 tests and build passed. Run bash tests/art.sh in WSL to connect 
 Installed the checksum-verified art-v1 image on the left half only. The flash reset three main bindings, as display-v1 did. Peer checks failed until USB was reconnected, then passed 10 out of 10. Restored the backup through Vial. The new private export matched it byte for byte.
 
 The owner drew a pink top row above the lily and sent it from Studio, which reported a verified transfer. The owner confirmed the screen worked as expected and kept working with Studio closed. Follow-up checks passed pairing 5 out of 5, matched all 464 main labels and matched the onboard lighting profile. The lily returning after power loss, sleep and wake, and physical rotation remain unverified.
+
+## Save keys to the keyboard
+
+The Keys editor compares an eight-layer draft with the keyboard, lists each main-key change and asks before writing. The worker rereads all bindings first and stops if they changed since the comparison. It writes only the listed cells, then verifies all 480 matrix cells. A failed save restores the previous bindings and verifies them where the connection allows. Names Studio cannot encode block the whole save. The [pinned firmware](../firmware/README.md#reproduce-the-baseline) accepts single-key writes without a Vial unlock. Encoder bindings, module buttons, macros and settings are not written.
+
+Blood check, 39 tests and build passed. Run bash tests/keys.sh in WSL for the writer simulation on both matrix shapes, covering stale comparisons, lost replies, ignored writes, unplugging and restoration. The artwork, onboard and preview simulations also passed. Windows UI Automation read the real keyboard, showed one Q to Backspace change and cancelled. The keyboard still matched the backup. No key has been written to hardware yet.

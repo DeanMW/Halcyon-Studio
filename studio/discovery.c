@@ -302,13 +302,8 @@ static struct {
     BYTE bytes[8 * 2 * 60];
 } snapshot;
 
-static DWORD WINAPI read_keys(void *unused) {
-    (void)unused;
-    HANDLE dev = NULL;
-    BYTE info[9];
-    if (inspect(info, sizeof info, &dev)) return 1;
-    DWORD result = 1;
-    if (info[2] != 8 || info[8] == 3) goto done;
+static BOOL read_bindings(HANDLE dev, const BYTE *info, BYTE *out) {
+    if (info[2] != 8 || info[8] == 3) return FALSE;
     // Stock 12x6 has a module row per half. Sync v1 uses five extra
     // columns per row (10x11). Normalize both to ten rows of six keys.
     for (unsigned row = 0; row < 80; ++row) {
@@ -317,13 +312,20 @@ static DWORD WINAPI read_keys(void *unused) {
         BYTE request[33] = {0, 0x12, (BYTE)(offset >> 8), (BYTE)offset, n};
         BYTE reply[33];
         if (!transfer(dev, TRUE, request) || !transfer(dev, FALSE, reply) ||
-            memcmp(request, reply, 5)) goto done;
-        memcpy(snapshot.bytes + row * 12, reply + 5, n);
+            memcmp(request, reply, 5)) return FALSE;
+        memcpy(out + row * 12, reply + 5, n);
     }
-    result = 0;
-done:
+    return TRUE;
+}
+
+static DWORD WINAPI read_keys(void *unused) {
+    (void)unused;
+    HANDLE dev = NULL;
+    BYTE info[9];
+    if (inspect(info, sizeof info, &dev)) return 1;
+    BOOL ok = read_bindings(dev, info, snapshot.bytes);
     CloseHandle(dev);
-    return result;
+    return ok ? 0 : 1;
 }
 
 // Start, poll or join. Only the UI thread owns the thread handle.
@@ -344,6 +346,78 @@ int studio_snapshot(int action, BYTE *out, size_t length) {
     if (!ok) return -1;
     memcpy(out, snapshot.bytes, length);
     return 0;
+}
+
+// Persistent main-key writes. The packet holds the bindings shown for
+// confirmation, then the requested bindings. Module cells are never addressed.
+enum { KEY_BYTES = 8 * 2 * 60 };
+static struct {
+    HANDLE thread;
+    BYTE before[KEY_BYTES], after[KEY_BYTES];
+    int result;
+} writer;
+
+static BOOL write_binding(HANDLE dev, const BYTE *info, unsigned cell, const BYTE *code) {
+    unsigned row = cell / 6 % 10;
+    BYTE req[33] = {0, 5, (BYTE)(cell / 60), (BYTE)(info[8] ? row : row + row / 5),
+                    (BYTE)(cell % 6), code[0], code[1]}, reply[33];
+    return transfer(dev, TRUE, req) && transfer(dev, FALSE, reply) && !memcmp(req, reply, 7);
+}
+
+// 0 verified, -1 unavailable, -2 changed since comparison, -3 failed and
+// restored, -4 failed with unverified bindings. -1 and -2 write nothing.
+static int write_bindings(void) {
+    HANDLE dev = NULL;
+    BYTE info[9], now[KEY_BYTES];
+    if (inspect(info, sizeof info, &dev)) return -1;
+    int status = -1;
+    if (!read_bindings(dev, info, now)) goto done;
+    status = -2;
+    if (memcmp(now, writer.before, sizeof now)) goto done;
+    unsigned tried = 0;
+    BOOL ok = TRUE;
+    for (; ok && tried < KEY_BYTES / 2; ++tried)
+        if (memcmp(writer.before + tried * 2, writer.after + tried * 2, 2))
+            ok = write_binding(dev, info, tried, writer.after + tried * 2);
+    status = 0;
+    if (ok && read_bindings(dev, info, now) && !memcmp(now, writer.after, sizeof now)) goto done;
+    // Reopen to discard late replies. Restore every attempted cell and verify.
+    status = -4;
+    CloseHandle(dev);
+    dev = NULL;
+    if (inspect(info, sizeof info, &dev)) return status;
+    ok = TRUE;
+    for (unsigned i = 0; ok && i < tried; ++i)
+        if (memcmp(writer.before + i * 2, writer.after + i * 2, 2))
+            ok = write_binding(dev, info, i, writer.before + i * 2);
+    if (ok && read_bindings(dev, info, now) && !memcmp(now, writer.before, sizeof now)) status = -3;
+done:
+    CloseHandle(dev);
+    return status;
+}
+
+static DWORD WINAPI run_writer(void *unused) {
+    (void)unused;
+    writer.result = write_bindings();
+    return 0;
+}
+
+// 0 poll, 1 start, 2 wait on exit.
+int studio_write_keys(int action, const BYTE *buf, size_t length) {
+    if (length != 2 * KEY_BYTES || action < 0 || action > 2) return -1;
+    if (action == 1) {
+        if (writer.thread || snapshot.thread || live.thread || live.dev) return -1;
+        memcpy(writer.before, buf, KEY_BYTES);
+        memcpy(writer.after, buf + KEY_BYTES, KEY_BYTES);
+        writer.thread = CreateThread(NULL, 0, run_writer, NULL, 0, NULL);
+        return writer.thread ? 1 : -1;
+    }
+    if (!writer.thread) return action == 2 ? 0 : -1;
+    DWORD wait = WaitForSingleObject(writer.thread, action ? INFINITE : 0);
+    if (wait == WAIT_TIMEOUT) return 1;
+    CloseHandle(writer.thread);
+    writer.thread = NULL;
+    return wait == WAIT_OBJECT_0 ? writer.result : -4;
 }
 
 static int send_art(const BYTE *pixels) {

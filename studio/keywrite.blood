@@ -1,0 +1,150 @@
+namespace studio
+
+@derive(Copy, Eq) enum KeyPhase { Idle, Reading, Confirm, Writing }
+
+// The keyboard's bindings as read, then the same bytes with draft changes applied.
+struct KeySave {
+    phase: KeyPhase = .Idle
+    packet: [u8; 1920] = [0; 1920]
+    lines: Vec<str> = Vec.new()
+}
+
+// Invert only names Studio can display. Unknown names are refused, never guessed.
+fn key_code(name: str) -> Option<u64> {
+    let ranges: [[u64; 2]; 7] = [[0, 2], [4, 70], [73, 83], [224, 232],
+        [0x0204, 0x023a], [0x5220, 0x5228], [0x7840, 0x784d]]
+    for range in ranges {
+        for code in range[0]..range[1] { if key_name(code) == name { return .Some(code) } }
+    }
+    .None
+}
+
+// Returns an explanation when nothing can be offered for writing.
+fn plan_keys(mut s: State, bytes: [u8]) -> str {
+    s.key_save = KeySave {}
+    let labels = decode_keys(bytes)
+    if labels.len() != 464 || s.layout.labels.len() != 464 { return "Cannot compare bindings. Nothing written." }
+    for i in 0..960 {
+        s.key_save.packet[i] = bytes[i]
+        s.key_save.packet[960 + i] = bytes[i]
+    }
+    let unsupported = 0u64
+    for page in 0..8 {
+        for r in 0..10 {
+            for c in 0..6 {
+                let .Some(id) = profile_id(r.to_u8(), c.to_u8()) else { continue }
+                let i = page * 58 + id
+                if labels[i] == s.layout.labels[i] { continue }
+                if key_code(s.layout.labels[i]) is .Some(code) {
+                    let at = 960 + page * 120 + r * 12 + c * 2
+                    s.key_save.packet[at] = (code / 256).to_u8()
+                    s.key_save.packet[at + 1] = (code % 256).to_u8()
+                    s.key_save.lines.push("Layer $page    /    ${KEYS[id]}    /    ${labels[i]}  to  ${s.layout.labels[i]}")
+                } else { unsupported += 1 }
+            }
+        }
+    }
+    if unsupported > 0 {
+        s.key_save = KeySave {}
+        return "$unsupported changed bindings are not supported yet. Nothing written."
+    }
+    if s.key_save.lines.len() == 0 { return "Keyboard already matches these keys." }
+    s.key_save.phase = .Confirm
+    ""
+}
+
+fn key_status(status: i32) -> str {
+    match status {
+        0 => "Keys saved and verified."
+        -1 => "Keyboard unavailable. Close Vial and retry. Nothing written."
+        -2 => "Keyboard bindings changed. Compare again. Nothing written."
+        -3 => "Save failed. Previous keyboard bindings restored and verified."
+        _ => "Save incomplete. Reconnect, then save again to compare."
+    }
+}
+
+fn save_keys(mut s: State, msg: Msg, mut cmds: ui.Cmds<Msg>) needs { Discovery } {
+    match s.key_save.phase {
+        .Idle => {
+            if msg != .SaveKeys || s.matches != 1 || !s.editor.active || s.layout.layers != 8 || s.preview.phase != .Local || s.snapshot.reading || s.snapshot.visible { return }
+            let bytes: [u8; 960] = [0; 960]
+            if Discovery.snapshot(1, mut bytes) != 1 { s.notice = key_status(-1); return }
+            s.key_save.phase = .Reading
+        }
+        .Reading => {
+            if msg != .KeysPoll { return }
+            let bytes: [u8; 960] = [0; 960]
+            let status = Discovery.snapshot(0, mut bytes)
+            if status != 1 {
+                if status == 0 { s.notice = plan_keys(mut s, bytes) }
+                else { s.key_save = KeySave {}; s.notice = key_status(-1) }
+                return
+            }
+        }
+        .Confirm => {
+            if msg == .CancelKeys { s.key_save = KeySave {}; s.notice = "Key save cancelled"; return }
+            if msg != .ConfirmKeys { return }
+            if Discovery.write_keys(1, mut s.key_save.packet) != 1 {
+                s.key_save = KeySave {}
+                s.notice = key_status(-1)
+                return
+            }
+            s.key_save.phase = .Writing
+        }
+        .Writing => {
+            if msg != .KeysPoll { return }
+            let status = Discovery.write_keys(0, mut s.key_save.packet)
+            if status != 1 { s.key_save = KeySave {}; s.notice = key_status(status); return }
+        }
+    }
+    cmds.after(std.time.millis(20), .KeysPoll)
+}
+
+fn keys_dialog(s: State, mut v: ui.View<Msg>, plain: ui.StyleId) {
+    if s.key_save.phase != .Confirm {
+        v.text("progress", if s.key_save.phase == .Writing { "Saving and verifying keys. Keep USB connected." } else { "Comparing with the keyboard..." }, plain)
+        return
+    }
+    let count = s.key_save.lines.len()
+    v.text("question", if count == 1 { "Save 1 key change to the keyboard?" } else { "Save $count key changes to the keyboard?" }, plain)
+    for i in 0..count {
+        if i == 10 { v.text("more", "and ${count - 10} more", plain); break }
+        v.text("change$i", s.key_save.lines[i], plain)
+    }
+    v.text("scope", "Changes take effect immediately and stay after power loss. Encoder, macros and lighting stay unchanged.", plain)
+    v.row("choices", ui.Box { gap: 12.0 }) { mut v =>
+        v.button("cancelKeys", "Cancel", .CancelKeys)
+        v.button("confirmKeys", "Save keys", .ConfirmKeys)
+    }
+}
+
+test "every writable name maps back to its own keycode" {
+    for code in 0..65536 {
+        let name = key_name(code)
+        if key_code(name) is .Some(found) { assert found == code }
+        if code > 0x784c { break }
+    }
+    assert key_code("KC_ESCAPE") == .Some(41) && key_code("MO(7)") == .Some(0x5227)
+    assert key_code("LSFT(KC_1)") == .Some(542)
+    for name in ["Raw 7", "MO(8)", "KC_POST_FAIL", "QK_BOOT", "TD(0)", ""] { assert key_code(name) == .None }
+}
+
+test "key plan changes only the edited binding and blocks unsupported names" {
+    let s = State {}
+    let bytes: [u8; 960] = [0; 960]
+    bytes[48] = 0x12 // Unmapped matrix hole must pass through untouched.
+    s.layout.layers = 8
+    for i in 0..464 { s.layout.labels.push("KC_NO") }
+    assert plan_keys(mut s, bytes) == "Keyboard already matches these keys." && s.key_save.phase == .Idle
+    s.layout.labels[58] = "MO(2)"
+    assert plan_keys(mut s, bytes) == "" && s.key_save.phase == .Confirm
+    assert s.key_save.lines.len() == 1
+    for i in 0..960 {
+        assert s.key_save.packet[i] == bytes[i]
+        let expected = if i == 120 { 0x52u8 } else if i == 121 { 0x22u8 } else { bytes[i] }
+        assert s.key_save.packet[960 + i] == expected
+    }
+    s.layout.labels[463] = "TD(0)"
+    assert plan_keys(mut s, bytes) == "1 changed bindings are not supported yet. Nothing written."
+    assert s.key_save.phase == .Idle && s.layout.labels[58] == "MO(2)"
+}

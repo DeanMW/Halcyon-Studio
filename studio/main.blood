@@ -41,7 +41,7 @@ test "layout uses each profile ID once and keeps the inner and thumb keys in ord
 
 const TONES: [str; 4] = ["Slate", "Ocean", "Iris", "Rose"]
 
-@derive(Copy, Eq) pub enum Msg { Key(u64), Paint(u8), Layer, Clear, Undo, Inherit, SaveLighting, ConfirmLighting, CancelLighting, LightingPoll, Save, Load, Display, Rotate, Ink(u8), Dot(u64, u64), Lily, Blank, UndoArt, SendArt, ArtPoll, Refresh, Preview, PerKey, Brightness, Glow, Poll, Export, Page, Keys, CopyKey, PasteKey, UndoKey, Assign(u64), ReadKeys, ReadPoll, CloseSnapshot, Difference }
+@derive(Copy, Eq) pub enum Msg { Key(u64), Paint(u8), Layer, Clear, Undo, Inherit, SaveLighting, ConfirmLighting, CancelLighting, LightingPoll, Save, Load, Display, Rotate, Ink(u8), Dot(u64, u64), Lily, Blank, UndoArt, SendArt, ArtPoll, Refresh, Preview, PerKey, Brightness, Glow, Poll, Export, Page, Keys, CopyKey, PasteKey, UndoKey, Assign(u64), SaveKeys, ConfirmKeys, CancelKeys, KeysPoll, ReadKeys, ReadPoll, CloseSnapshot, Difference }
 @derive(Copy, Eq) struct Palette {
     level: u8 = 4
     glow: u8 = 0
@@ -50,6 +50,7 @@ const TONES: [str; 4] = ["Slate", "Ocean", "Iris", "Rose"]
 }
 struct State {
     saving: LightingSave = .Idle
+    key_save: KeySave = KeySave {}
     snapshot: Snapshot = Snapshot {}
     editor: Editor = Editor {}
     layout: Layout = Layout {}
@@ -109,7 +110,7 @@ fn edit(mut s: State, move msg: Msg) {
         }
         .UndoKey => undo_binding(mut s)
         .Assign(i) => assign(mut s, ACTIONS[i])
-        .ReadKeys | .ReadPoll => {}
+        .SaveKeys | .ConfirmKeys | .CancelKeys | .KeysPoll | .ReadKeys | .ReadPoll => {}
         .CloseSnapshot => s.snapshot = Snapshot {}
         .Difference => next_difference(mut s)
         .Page => {
@@ -183,6 +184,11 @@ fn draw(s: State, mut v: ui.View<Msg>) {
             lighting_dialog(s, mut v, plain)
             return
         }
+        if s.key_save.phase != .Idle {
+            v.text("title", "Halcyon Studio", title)
+            keys_dialog(s, mut v, plain)
+            return
+        }
         v.row("header", ui.Box { gap: 24.0 }) { mut v =>
             v.text("title", "Halcyon Studio", title)
             v.text("device", device_label(s.matches), plain)
@@ -224,6 +230,9 @@ fn draw(s: State, mut v: ui.View<Msg>) {
             v.row("bar", ui.Box { gap: 12.0 }) { mut v =>
                 if s.editor.active {
                     v.button("lighting", "Back to lighting", .Keys)
+                    if s.matches == 1 && s.layout.layers == 8 && !s.snapshot.reading {
+                        v.button("saveKeys", "Save keys to keyboard", .SaveKeys)
+                    }
                 } else {
                     let layer = if s.display { "Preview layer ${s.display_layer}" } else if s.overlay { "Layer 1" } else { "Base layer" }
                     v.button("layer", layer, .Layer)
@@ -246,7 +255,7 @@ fn draw(s: State, mut v: ui.View<Msg>) {
                     if !s.editor.active { v.button("keys", "Edit keys", .Keys) }
                     v.button("next", "Vial layer ${s.page} / ${s.layout.layers} layers", .Page)
                     v.button("export", "Export Vial copy...", .Export)
-                    if s.editor.active { v.text("offline", "File only. Keyboard bindings stay unchanged.", plain) }
+                    if s.editor.active { v.text("offline", "Draft only until you save keys to the keyboard.", plain) }
                     else {
                         for i in 0..58 {
                             if s.selected[i] {
@@ -327,6 +336,8 @@ pub fn main() -> u8 {
             |mut s, move msg, mut cmds| {
                 if s.sending_art || msg == .SendArt || msg == .ArtPoll {
                     send_artwork(mut s, msg, mut cmds)
+                } else if s.key_save.phase != .Idle || msg == .SaveKeys || msg == .KeysPoll {
+                    save_keys(mut s, msg, mut cmds)
                 } else if s.saving != .Idle || msg == .SaveLighting {
                     save_lighting(mut s, msg, mut cmds)
                 } else if msg == .ReadKeys || msg == .ReadPoll { read_snapshot(mut s, msg == .ReadKeys, mut cmds) }
@@ -337,6 +348,8 @@ pub fn main() -> u8 {
             })
         let transfer: [u8; 717] = [0; 717]
         let _ = Discovery.lighting(4, mut transfer)
+        let keys: [u8; 1920] = [0; 1920]
+        let _ = Discovery.write_keys(2, mut keys)
         let pending: [u8; 960] = [0; 960]
         let _ = Discovery.snapshot(2, mut pending)
         let scratch: [u8; 3] = [0; 3]
