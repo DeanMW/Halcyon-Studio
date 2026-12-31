@@ -180,3 +180,7 @@ Studio check, 32 Blood tests and build passed. Run bash tests/onboard.sh for the
 ## Guarded profile preflight
 
 The owner keyboard was still on sync v1 at preflight. All six cached firmware hashes passed and the live main key comparison matched all 464 positions. Added a sector content guard and tests for unrelated data in the record and at the end of the erase sector. Compiled all three variants and checked UF2 boundaries. The onboard transfer, storage, split and preview simulations passed. Blood check, 32 tests and build passed. The new profile requirement rejected the sync-only pair as expected.
+
+## Guarded profile firmware installed
+
+Flashed the verified guarded display and Rev 2 encoder images individually. Returned USB to the left. Both peers confirmed Studio sync v1 and the USB controller advertised onboard profiles v1. The first comparison showed two main key differences on layer 0 and one on layer 1. Restored the approved 10x11 backup through Vial. The subsequent fresh Vial export matched the backup byte for byte and all 464 main labels matched. The profile read command initially found no onboard lighting record.

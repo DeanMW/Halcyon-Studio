@@ -47,6 +47,6 @@ Run `.\studio\studio.exe --led-map` to enumerate the firmware LED metadata and s
 
 ## Experimental onboard lighting commands
 
-These require the [profile firmware](firmware/README.md#experimental-onboard-lighting). The installed sync v1 firmware only supports temporary previews. The new firmware and save path have been simulated and await hardware validation. No flash is performed by Studio.
+These require the [profile firmware](firmware/README.md#experimental-onboard-lighting). Sync-only firmware supports temporary previews. The guarded profile pair is installed on the owner’s Lily58 with USB on the left. Check for onboard support with `--inspect` before saving. No flash is performed by Studio.
 
 Use `.\studio\studio.exe --compare-lighting "path to profile.halcyon"` to compare the stored lighting record with a Studio file. The experimental `--save-lighting` command with the same argument stages lighting only, commits it and compares all 69 bytes. It requires the user to unlock the keyboard in Vial and close the configurator first. Relock after the operation. Keep USB on the left display controller, which holds the record. A successful readback still needs a power-cycle check. Ordinary Save as continues to write only to the PC.
