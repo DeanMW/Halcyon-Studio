@@ -69,7 +69,8 @@ Optional features below are excluded.
 
 - [ ] Illuminate one LED at a time at low brightness. Record physical key to LED mappings separately from underglow.
 - [ ] Render a static palette and highlight navigation keys while holding a layer key.
-- [ ] Draw a custom image and current layer label using the module examples. Check rotation and refresh.
+- [x] Draw the built-in lily and live layer digit on the left TFT. The owner confirmed the digit changes from the right half.
+- [ ] Verify physical rotation, refresh, sleep and wake, and test custom artwork transfer from Studio.
 
 **Pass when** all 58 positions match, releasing the layer restores the palette, and typing stays responsive while the screen updates.
 

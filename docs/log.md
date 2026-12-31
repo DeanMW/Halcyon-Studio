@@ -198,3 +198,9 @@ Blood check, 33 tests and build passed. Both offline HID harnesses passed, inclu
 ## Lily TFT prototype
 
 Blood check, 33 tests and build passed. Windows UI Automation cycled all eight preview layers, wrapped, rotated and returned to the base lighting draft. The display build passed profile, split and TFT host simulations including 1000 idle calls with no additional drawing. Text size was 109384 bytes. The local .tools/experimental/display-v1 UF2 ends at 0x1001ac00, below the lighting region. SHA-256 6b8479366fce6680b3b4a55540d401b2d72e6630b4d897124c8abf8b8cf33674. No hardware flash performed.
+
+## Left display hardware trial
+
+Installed the checksum-verified display-v1 image on the left half only. The owner confirmed the lily and live digit after USB reconnection, plus right-hand typing, lighting and layer switching. The flash reset three main bindings. Restored the approved 10x11 backup through Vial. The new private export matched the backup byte for byte and all 464 main labels matched.
+
+Initial peer checks failed even after reconnect. Subsequent paired verification passed, followed by 10 successful checks out of 10 and matching onboard lighting readback. The cause of the initial failures is unknown. Check again on future cold starts. Physical rotation, wake and custom artwork transfer remain unverified.

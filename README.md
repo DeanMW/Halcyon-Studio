@@ -29,7 +29,7 @@ Open a Vial layout or a project with an embedded layout, click **Edit keys**, ch
 
 Validate a file without opening the GUI with `.\studio\studio.exe --check-layout "path\to\backup.vil"`. The validator checks main-key layout structure, not every Vial setting or firmware compatibility.
 
-Choose **Display preview** for a built-in lily with a layer indicator. Click **Preview layer** to cycle 0 through 7 independently of the lighting draft, or rotate the sample. The [experimental left-display firmware](firmware/README.md#left-display-trial) uses the same artwork in portrait orientation. This simulates the [135 by 240 TFT](https://splitkb.com/products/halcyon-tft-lcd-display-module) using RGB565 colours. Artwork import, hardware upload and saving orientation are outside this prototype.
+Choose **Display preview** for a built-in lily with a layer indicator. Click **Preview layer** to cycle 0 through 7 independently of the lighting draft, or rotate the sample. The [left-display firmware](firmware/README.md#left-display-trial) installed on the owner’s keyboard draws the same artwork in portrait orientation and follows the active layer without Studio running. This simulates the [135 by 240 TFT](https://splitkb.com/products/halcyon-tft-lcd-display-module) using RGB565 colours. Artwork import, hardware upload and saving orientation are outside this prototype.
 
 ## Live keyboard lighting
 
