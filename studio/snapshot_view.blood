@@ -4,6 +4,7 @@ struct Snapshot {
     reading: bool = false
     visible: bool = false
     labels: Vec<str> = Vec.new()
+    knob: Vec<str> = Vec.new()
     page: u64 = 0
     target: u64 = 58
     changes: u64 = 0
@@ -23,7 +24,7 @@ fn read_snapshot(mut s: State, start: bool, mut cmds: ui.Cmds<Msg>) needs { Disc
     if status == 1 {
         s.snapshot.reading = true
         cmds.after(std.time.millis(20), .ReadPoll)
-    } else if status == 0 { show_snapshot(mut s, decode_keys(bytes[..960])) }
+    } else if status == 0 { show_snapshot(mut s, decode_keys(bytes[..960])); s.snapshot.knob = decode_knob(bytes) }
     else { show_snapshot(mut s, Vec.new()) }
 }
 
@@ -44,10 +45,11 @@ fn next_difference(mut s: State) {
 fn snapshot_controls(s: State, mut v: ui.View<Msg>, plain: ui.StyleId) {
     let diff = if s.snapshot.changes == 1 { "1 label difference" } else { "${s.snapshot.changes} label differences" }
     let summary = if s.layout.layers == 8 { "464 bindings across 8 layers   /   $diff" }
-                  else { "Open an eight-layer Vial layout first to compare bindings." }
+                  else { "Choose Edit these keys to start a draft from the keyboard." }
     v.text("summary", summary, plain)
     v.row("snapshot", ui.Box { gap: 12.0 }) { mut v =>
         v.button("back", "Back to draft", .CloseSnapshot)
+        v.button("adopt", "Edit these keys", .EditSnapshot)
         v.button("page", "Keyboard layer ${s.snapshot.page}", .Page)
         if s.snapshot.changes > 0 { v.button("diff", "Next difference", .Difference) }
         v.text("readonly", "Read-only snapshot", plain)
@@ -59,6 +61,116 @@ fn snapshot_details(s: State, mut v: ui.View<Msg>, plain: ui.StyleId) {
     let i = s.snapshot.page * 58 + s.snapshot.target
     v.text("device-code", "Keyboard    ${s.snapshot.labels[i]}", plain)
     if s.layout.layers == 8 { v.text("draft-code", "Draft    ${s.layout.labels[i]}", plain) }
+}
+
+// Build a readable draft from a snapshot. It is marked so it never passes for a full Vial backup.
+fn keyboard_document(labels: Vec<str>, knob: Vec<str>) -> str {
+    let encoder = knob.len() == 24 && knob[0] != "Raw 65535"
+    let doc = "{\"version\":1,\"uid\":0,\"studio_keys_only\":true,\"layout\":["
+    for page in 0..8 {
+        if page != 0 { doc.push(",") }
+        doc.push("[")
+        for r in 0..10 {
+            if r != 0 { doc.push(",") }
+            doc.push("[")
+            for c in 0..11 {
+                if c != 0 { doc.push(",") }
+                if c < 6 {
+                    if profile_id(r.to_u8(), c.to_u8()) is .Some(id) { doc.push(std.json.encode(labels[page * 58 + id])) }
+                    else { doc.push("-1") }
+                } else if r % 5 != 0 { doc.push("-1") }
+                else if encoder && r == 5 && c == 6 { doc.push(std.json.encode(knob[page * 3 + 2])) }
+                else { doc.push("\"Not read\"") }
+            }
+            doc.push("]")
+        }
+        doc.push("]")
+    }
+    doc.push("]")
+    if encoder {
+        doc.push(",\"encoder_layout\":[")
+        for page in 0..8 {
+            if page != 0 { doc.push(",") }
+            doc.push("[[],[],[],[")
+            doc.push(std.json.encode(knob[page * 3]))
+            doc.push(",")
+            doc.push(std.json.encode(knob[page * 3 + 1]))
+            doc.push("]]")
+        }
+        doc.push("]")
+    }
+    doc.push("}")
+    move doc
+}
+
+fn edit_snapshot(mut s: State) {
+    if !s.snapshot.visible || s.snapshot.labels.len() != 464 { return }
+    let doc = keyboard_document(s.snapshot.labels, s.snapshot.knob)
+    let .Some(layout) = read_layout(doc) else { s.notice = "Cannot edit this keyboard layout"; return }
+    // Undo binding brings back a draft that was already open.
+    let editor = Editor { active: true, target: s.snapshot.target, undo: s.layout.source.clone(), undo_page: s.page }
+    s.page = s.snapshot.page
+    s.layout = move layout
+    s.editor = move editor
+    s.snapshot = Snapshot {}
+    s.display = false
+    s.notice = "Keyboard keys loaded. Use Save as to keep a backup."
+}
+
+test "a keyboard snapshot becomes an editable draft that matches the keyboard" {
+    let bytes: [u8; 1008] = [0; 1008]
+    bytes[1] = 41
+    bytes[118] = 0x41 // Unnamed layer-tap value on the layer 0 inner thumb.
+    bytes[119] = 0x2c
+    bytes[961] = 170
+    bytes[1007] = 174
+    let s = State {}
+    let _ = open_document(mut s, sample_encoder())
+    show_snapshot(mut s, decode_keys(bytes[..960]))
+    s.snapshot.knob = decode_knob(bytes)
+    s.snapshot.page = 7
+    edit(mut s, .EditSnapshot)
+    assert s.editor.active && !s.snapshot.visible && s.page == 7
+    assert s.layout.layers == 8 && s.layout.keys_only && s.layout.knob.len() == 24
+    assert s.layout.labels[0] == "KC_ESCAPE" && s.layout.knob[0] == "KC_VOLD" && s.layout.knob[23] == "KC_MPLY"
+    assert plan_keys(mut s, bytes) == "Keyboard already matches these keys."
+    // Saving and reopening keeps every binding, and an old copy can restore the keyboard.
+    let backup = save_project(s)
+    bytes[1] = 4
+    bytes[118] = 0
+    bytes[119] = 0
+    let fresh = State {}
+    assert open_document(mut fresh, backup) == "Opened Studio profile"
+    assert fresh.layout.keys_only && plan_keys(mut fresh, bytes) == "" && fresh.key_save.lines.len() == 2
+    assert fresh.key_save.packet[1009] == 41
+    assert fresh.key_save.packet[1126] == 0x41 && fresh.key_save.packet[1127] == 0x2c
+    edit(mut s, .UndoKey)
+    assert !s.layout.keys_only && s.layout.source == sample_encoder() && s.page == 0
+}
+
+test "unconfirmed encoder positions stay out of the draft" {
+    let bytes: [u8; 1008] = [0; 1008]
+    for i in 960..1008 { bytes[i] = 255 }
+    let s = State {}
+    show_snapshot(mut s, decode_keys(bytes[..960]))
+    s.snapshot.knob = decode_knob(bytes)
+    edit(mut s, .EditSnapshot)
+    assert s.layout.layers == 8 && s.layout.knob.len() == 0
+    assert plan_keys(mut s, bytes) == "Keyboard already matches these keys."
+    edit(mut s, .UndoKey)
+    assert s.layout.layers == 8
+}
+
+test "a keys-only draft cannot be exported as a Vial backup" {
+    provide { std.sys.MemFs } {
+        let s = State {}
+        let bytes: [u8; 1008] = [0; 1008]
+        show_snapshot(mut s, decode_keys(bytes[..960]))
+        s.snapshot.knob = decode_knob(bytes)
+        edit(mut s, .EditSnapshot)
+        assert transfer(mut s, "keys.vil", 2)? == "Vial export needs a layout opened from a Vial file"
+        assert !std.sys.Fs.exists("keys.vil")?
+    }
 }
 
 test "snapshot navigates changes on different layers and leaves draft state intact" {

@@ -59,7 +59,7 @@ fn assign_code(mut s: State, code: u64) {
     // Modifiers combine with ordinary keys only. Layers, lighting and bare modifiers stay as chosen.
     let combined = if code >= 4 && code < 224 { s.editor.mods * 256 + code } else { code }
     let name = key_name(combined)
-    if key_code(name) != .Some(combined) { s.notice = "That modifier combination is not available"; return }
+    if std.text.starts_with(name, "Raw ") || key_code(name) != .Some(combined) { s.notice = "That modifier combination is not available"; return }
     assign(mut s, name)
 }
 
@@ -94,7 +94,7 @@ test "every picker key can be written and appears once" {
         for row in group {
             for range in row {
                 for code in range[0]..range[1] {
-                    assert key_code(key_name(code)) == .Some(code)
+                    assert key_code(key_name(code)) == .Some(code) && !std.text.starts_with(key_name(code), "Raw ")
                     if code == 76 { continue } // Delete is also a common key.
                     for old in seen { assert old != code }
                     seen.push(code)
@@ -104,7 +104,7 @@ test "every picker key can be written and appears once" {
     }
     // Every plain key Studio can write must be reachable.
     for code in 4..232 {
-        if key_code(key_name(code)) == .None || code == 76 { continue }
+        if std.text.starts_with(key_name(code), "Raw ") || code == 76 { continue }
         let found = false
         for old in seen { if old == code { found = true } }
         assert found

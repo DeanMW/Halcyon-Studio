@@ -8,24 +8,28 @@ Run the local build with `.\studio\studio.exe`. Select keys, choose a swatch, th
 
 ## Read keyboard
 
-Close other configurators and stop live lighting preview. Select **Read keyboard** to fetch a read-only snapshot of all 58 main switches across eight layers. Click **Keyboard layer** to cycle layers and select a key to inspect it. **Read again** refreshes the snapshot. **Back to draft** returns to the editor without replacing the draft.
+Close other configurators and stop live lighting preview. Select **Read keyboard** to fetch a read-only snapshot of all 58 main switches across eight layers. Click **Keyboard layer** to cycle layers and select a key to inspect it. **Read again** refreshes the snapshot. **Back to draft** returns to the editor without replacing the draft. **Edit these keys** starts a new draft from the keyboard, so no Vial file is needed. If a draft was open, **Undo binding** brings it back until the next key edit.
 
-Open an eight-layer Vial layout or a Studio project containing one before reading to compare bindings. Rose highlights differences. **Next difference** moves across layers. Comparison uses labels, so aliases and unsupported codes shown as raw numbers may differ even when behaviour is equivalent. This is not a full backup. Module keys, encoder actions, macros, lighting and settings are excluded.
+Open an eight-layer Vial layout or a Studio project containing one before reading to compare bindings. Rose highlights differences. **Next difference** moves across layers. Comparison uses labels, so aliases and unsupported codes shown as raw numbers may differ even when behaviour is equivalent. The comparison view covers the main switches. The draft also includes the right encoder on Studio sync firmware. Macros, lighting, settings and other module buttons are excluded.
 
 From the repository root, run `.\studio\studio.exe --compare-layout "path\to\backup.vil"`. Exit codes are 0 for matching labels, 2 for differences and 1 for an error.
 
 ## Layout files
 
 - **Open...** accepts a Lily58 rev2 Vial v1 backup, a Studio project or a legacy lighting JSON file. The old default is `%LOCALAPPDATA%\Halcyon Studio\lighting.json`.
-- Importing a **.vil** keeps your palette. Click **Vial layer** to cycle through imported layers. Select one key to inspect its full binding. The Vial layer selector changes labels independently of the two lighting layers. Opening a file never programs keys or runs macros.
+- Importing a **.vil** keeps your palette. Click **Key layer** to cycle through imported layers. Select one key to inspect its full binding. The key layer selector changes labels independently of the two lighting layers. Opening a file never programs keys or runs macros.
 - **Save as...** writes a named **.halcyon** JSON project to your chosen folder. It includes both palettes and the exact imported Vial text when present. Save separate projects for different layouts. Opening a project replaces the current layout and colours. Use **Undo** for the palette and **Undo binding** for the most recent key edit. Opening another layout clears key undo history.
 - **Export Vial copy...** writes the current layout to a new **.vil** path. Studio colours are only in the Studio project. Keep both file types private because backups can contain macros and identifiers.
 
-### Edit bindings offline
+### Edit and save keys
 
-Open a Vial layout or a project with an embedded layout, click **Edit keys**, choose the Vial layer and select a key. Choose a common action or select a source key, click **Copy binding**, then choose the target key and click **Assign**. You can switch layers between copying and assigning. **Transparent** lets lower layers supply the action. **Disabled** blocks it. Replacing a momentary layer key requires a second click.
+Choose **Read keyboard** then **Edit these keys**, or open a Vial layout or Studio project and click **Edit keys**. Choose the key layer and select a key or a right encoder action. Pick an action from the groups, optionally with Ctrl, Shift, Alt or Win, or select a source key, click **Copy binding**, then choose the target key and click **Assign**. You can switch layers between copying and assigning. **Transparent** lets lower layers supply the action. **Disabled** blocks it. Replacing a momentary layer key requires a second click.
 
-**Save as...** keeps the edited layout and lighting together. **Export Vial copy...** makes a separate layout for Vial. Only the edited key tokens change. The original backup stays untouched. Studio does not send binding edits to the keyboard.
+**Save as...** keeps the edited layout and lighting together. **Export Vial copy...** makes a separate layout for Vial. Only the edited key tokens change. The original backup stays untouched.
+
+**Save keys to keyboard** compares the draft with the keyboard and lists every change. Nothing is written until you choose **Save keys**. Studio then verifies the result and restores the previous bindings if the save fails. No Vial unlock is needed.
+
+To back up keys without Vial, read the keyboard, choose **Edit these keys**, then **Save as...**. To restore, open that project and choose **Save keys to keyboard**. This backup covers the main keys and right encoder only. It cannot be exported to Vial, so keep a Vial export for macros and settings.
 
 Validate a file without opening the GUI with `.\studio\studio.exe --check-layout "path\to\backup.vil"`. The validator checks main-key layout structure, not every Vial setting or firmware compatibility.
 

@@ -244,3 +244,9 @@ Replaced the 17 fixed actions with ten groups covering letters, numbers and symb
 Blood check, 45 tests and build passed, including a round trip for every writable keycode and a check that each plain key is reachable. All four host simulations passed. Windows UI Automation opened every group with no button outside the default window, compared a Ctrl+Home encoder change with the keyboard and cancelled. No keyboard bindings changed.
 
 The private backup contains no macros, combos, tap dances or key overrides, so editing them is low priority.
+
+## Edit keys without a Vial file
+
+Read keyboard now offers Edit these keys, which starts a draft from the 464 main bindings and 24 right encoder bindings. Save as stores that draft in a Studio project, and Save keys to keyboard restores it. The draft is marked as keys only, so Studio does not offer it as a Vial export. Unnamed keycodes read from the keyboard are kept as exact numbers and can be written back. The picker still offers named keys only. A previously open draft returns with Undo binding until the next key edit.
+
+Blood check, 48 tests and build passed, including a simulated backup and restore with an unnamed layer-tap value. All four host simulations passed. Windows UI Automation started from the keyboard with no file open, matched it, prepared one encoder change, cancelled and undid it. The keyboard still matched the private backup. Restoring from a saved Studio project has not been tried on hardware.

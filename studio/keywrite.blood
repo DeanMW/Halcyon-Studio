@@ -20,7 +20,21 @@ fn key_code(name: str) -> Option<u64> {
         }
         return .None
     }
+    if std.text.starts_with(name, "Raw ") { return raw_code(name) }
     plain_code(name)
+}
+
+// Raw names come from an exact keyboard value, so an unfamiliar key can be put back.
+fn raw_code(name: str) -> Option<u64> {
+    let digits = std.text.strip_prefix(name, "Raw ") catch { _ => return .None }
+    if digits.len == 0 || digits.len > 5 { return .None }
+    let code = 0u64
+    for b in std.bytes.of_str(digits) {
+        if b < 48 || b > 57 { return .None }
+        code = code * 10 + (b - 48).to_u64()
+    }
+    if code >= 65535 || key_name(code) != name { return .None }
+    .Some(code)
 }
 
 fn plain_code(name: str) -> Option<u64> {
@@ -159,6 +173,8 @@ test "every writable name maps back to its own keycode" {
     for name in ["Raw 7", "MO(8)", "KC_POST_FAIL", "QK_BOOT", "TD(0)", "LSFT(MO(1))", "LSFT(KC_NO)", "LSFT(KC_A", ""] {
         assert key_code(name) == .None
     }
+    assert key_code("Raw 30721") == .Some(30721) // A layer-tap or other unnamed value.
+    for name in ["Raw 65535", "Raw 65536", "Raw 030721", "Raw ", "Raw 4", "Raw 1x"] { assert key_code(name) == .None }
 }
 
 test "key plan changes only the edited binding and blocks unsupported names" {

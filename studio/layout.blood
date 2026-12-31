@@ -7,6 +7,7 @@ namespace studio
     uid: u64
     layout: Vec<Vec<Vec<std.json.Value>>>
     encoder_layout: Option<Vec<Vec<Vec<std.json.Value>>>>
+    studio_keys_only: Option<bool>
 }
 
 struct Layout {
@@ -16,6 +17,8 @@ struct Layout {
     knob: Vec<str> = Vec.new()
     layers: u64 = 0
     wide: bool = false
+    // Read from the keyboard, without the macros and settings a Vial file needs.
+    keys_only: bool = false
 }
 
 fn read_layout(text: str) -> Option<Layout> {
@@ -55,7 +58,7 @@ fn read_layout(text: str) -> Option<Layout> {
         }
     }
     let knob = if wide { read_knob(doc) } else { Vec.new() }
-    .Some(Layout { source: text.clone(), labels: move labels, knob: move knob, layers: count, wide: wide })
+    .Some(Layout { source: text.clone(), labels: move labels, knob: move knob, layers: count, wide: wide, keys_only: doc.studio_keys_only == .Some(true) })
 }
 
 // Leave the encoder unavailable unless every layer has the expected four encoders.

@@ -144,6 +144,7 @@ fn transfer(mut s: State, path: str, action: i32) -> str needs { std.sys.Fs } fa
         return "Studio profile saved"
     }
     if action == 2 {
+        if s.layout.keys_only { return "Vial export needs a layout opened from a Vial file" }
         if s.layout.layers == 0 || std.sys.Fs.exists(path)? { return "Choose a new Vial filename" }
         std.sys.write_text(path, s.layout.source)?
         return "Vial copy exported"

@@ -41,7 +41,7 @@ test "layout uses each profile ID once and keeps the inner and thumb keys in ord
 
 const TONES: [str; 4] = ["Slate", "Ocean", "Iris", "Rose"]
 
-@derive(Copy, Eq) pub enum Msg { Key(u64), Paint(u8), Layer, Clear, Undo, Inherit, SaveLighting, ConfirmLighting, CancelLighting, LightingPoll, Save, Load, Display, Rotate, Ink(u8), Dot(u64, u64), Lily, Blank, UndoArt, SendArt, ArtPoll, Refresh, Preview, PerKey, Brightness, Glow, Poll, Export, Page, Keys, CopyKey, PasteKey, UndoKey, Assign(u64), Group(u64), Mod(u64), SaveKeys, ConfirmKeys, CancelKeys, KeysPoll, ReadKeys, ReadPoll, CloseSnapshot, Difference }
+@derive(Copy, Eq) pub enum Msg { Key(u64), Paint(u8), Layer, Clear, Undo, Inherit, SaveLighting, ConfirmLighting, CancelLighting, LightingPoll, Save, Load, Display, Rotate, Ink(u8), Dot(u64, u64), Lily, Blank, UndoArt, SendArt, ArtPoll, Refresh, Preview, PerKey, Brightness, Glow, Poll, Export, Page, Keys, CopyKey, PasteKey, UndoKey, Assign(u64), Group(u64), Mod(u64), SaveKeys, ConfirmKeys, CancelKeys, KeysPoll, ReadKeys, ReadPoll, CloseSnapshot, EditSnapshot, Difference }
 @derive(Copy, Eq) struct Palette {
     level: u8 = 4
     glow: u8 = 0
@@ -114,6 +114,7 @@ fn edit(mut s: State, move msg: Msg) {
         .Mod(bit) => s.editor.mods = s.editor.mods ^ bit
         .SaveKeys | .ConfirmKeys | .CancelKeys | .KeysPoll | .ReadKeys | .ReadPoll => {}
         .CloseSnapshot => s.snapshot = Snapshot {}
+        .EditSnapshot => edit_snapshot(mut s)
         .Difference => next_difference(mut s)
         .Page => {
             if s.snapshot.visible { s.snapshot.page = (s.snapshot.page + 1) % 8 }
@@ -178,8 +179,8 @@ fn key(s: State, mut v: ui.View<Msg>, i: u64, styles: [ui.StyleId; 8]) {
 }
 
 fn layout_buttons(s: State, mut v: ui.View<Msg>) {
-    v.button("next", "Vial layer ${s.page} / ${s.layout.layers} layers", .Page)
-    v.button("export", "Export Vial copy...", .Export)
+    v.button("next", "Key layer ${s.page} / ${s.layout.layers} layers", .Page)
+    if !s.layout.keys_only { v.button("export", "Export Vial copy...", .Export) }
 }
 
 fn draw(s: State, mut v: ui.View<Msg>) {
