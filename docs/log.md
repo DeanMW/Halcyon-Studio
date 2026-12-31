@@ -322,3 +322,7 @@ Artwork cells are now 24-bit HSV. The HSA2 transfer stages 13 pieces before anyt
 Found the cause of the binding resets after each flash: Vial's random build ID. Display builds now keep the installed ID. The effect on hardware is unverified.
 
 Blood check, 58 tests, build, all five simulations and the firmware host tests passed. tests/ui.ps1 with -Keyboard passed, including two posted mouse moves drawing nine squares without a gap. The art-v2 image was built and its UF2 structure checked. It has not been flashed. Selection p95 was 15.55 ms with 113 MiB working set and no idle CPU over five seconds.
+
+## Full-colour artwork hardware trial
+
+Installed the checksum-verified art-v2 image on the left half only. With the build ID pinned, all 464 main labels and 24 encoder actions matched straight after the flash, the first update without a binding reset. Peer checks failed until USB was reconnected, as before. The owner then reported that everything works correctly. Artwork is still held in RAM on the keyboard and is lost at power off.

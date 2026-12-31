@@ -101,8 +101,8 @@ The art-v1 and rgb-v1 builds advertise HSA1. Their operation (1 to replace, 0 to
 
 Vial gives each build a random ID and resets the stored keymap, encoder and macros when that ID changes. This caused every binding reset seen after flashing. Display builds now pin the ID to 0x008259AD, the value in rgb-v1 on the owner's left half, and the build fails if it is missing. Pick a new ID whenever the EEPROM layout changes, because old data would then be misread. A backup is still required before flashing.
 
-The candidate is cached privately under .tools/experimental/art-v2. SHA-256 d4ad1bd0ba16bb4a9640c1feb8157075c126b0fb294369091bd07ab29ea94739. The image ends at 0x1001ae00. It has not been flashed.
+The candidate is cached privately under .tools/experimental/art-v2. SHA-256 d4ad1bd0ba16bb4a9640c1feb8157075c126b0fb294369091bd07ab29ea94739. The image ends at 0x1001ae00. It is installed on the owner’s left half. All bindings survived the flash.
 
-The full-colour candidate is cached privately under .tools/experimental/rgb-v1. SHA-256 36b71574271024d0b6110d7fdeaf5db8bd98b96a47938e8e23c40105eb98f825. The image ends at 0x1001ae00. It keeps the artwork transfer. It is installed on the owner’s left half.
+The full-colour candidate is cached privately under .tools/experimental/rgb-v1. SHA-256 36b71574271024d0b6110d7fdeaf5db8bd98b96a47938e8e23c40105eb98f825. The image ends at 0x1001ae00. It keeps the artwork transfer. art-v2 has replaced it on the owner’s left half.
 
 The first artwork candidate is cached privately under .tools/experimental/art-v1. SHA-256 e1ff525f0f004d7a3172687d45ff990a3a74d514e820350ffdf13602e8cf9048. The image ends at 0x1001ad00. No artwork storage is allocated in flash.
