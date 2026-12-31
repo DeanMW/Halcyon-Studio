@@ -131,7 +131,7 @@ try {
             if ($timer.Elapsed.TotalSeconds -gt 8) { throw 'No answer to a custom colour save' }
             Start-Sleep -Milliseconds 50
         }
-        if (Find-Name 'Save lighting') { Invoke-Name 'Cancel'; Assert-Name 'Lighting save cancelled'; $answer = 'offered' } else { $answer = 'refused by this firmware' }
+        if (Find-Name 'Save lighting') { Invoke-Name 'Cancel'; Assert-Name 'Lighting save cancelled'; $answer = 'offered' } else { Invoke-Name 'OK'; Assert-Name 'Live preview'; $answer = 'refused by this firmware' }
         Write-Output "Custom colour save $answer. Nothing was written."
     }
     Write-Output "PASS window pages$(if ($Keyboard) { ' and read-only keyboard flows' })"

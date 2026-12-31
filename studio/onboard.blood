@@ -47,7 +47,7 @@ fn pack_lighting(colors: Palette, map: LedMap, mut packet: [u8]) {
     }
 }
 
-@derive(Copy, Eq) enum LightingSave { Idle, Mapping, Comparing, Confirm, Writing, Locked, Unlocking }
+@derive(Copy, Eq) enum LightingSave { Idle, Mapping, Comparing, Confirm, Writing, Locked, Unlocking, Failed }
 
 fn save_result(phase: LightingSave, status: i32) -> LightingSave {
     if phase == .Comparing && (status == -5 || status == -6) { return .Confirm }
@@ -88,11 +88,14 @@ fn save_lighting(mut s: State, msg: Msg, mut cmds: ui.Cmds<Msg>) needs { Discove
         if msg != .ConfirmLighting { return }
         s.saving = .Writing
         action = 3
+    } else if s.saving == .Failed {
+        if msg == .CancelLighting { s.saving = .Idle }
+        return
     } else if s.saving == .Locked {
         if msg == .CancelLighting { s.saving = .Idle; s.notice = "Lighting save cancelled"; return }
         if msg != .UnlockKeyboard { return }
         let left: [u8; 1] = [0; 1]
-        if Discovery.unlock(1, mut left) != 1 { s.saving = .Idle; s.notice = unlock_status(-1); return }
+        if Discovery.unlock(1, mut left) != 1 { s.saving = .Failed; s.notice = unlock_status(-1); return }
         s.saving = .Unlocking
         s.unlock_left = 0
         cmds.after(std.time.millis(50), .LightingPoll)
@@ -106,7 +109,7 @@ fn save_lighting(mut s: State, msg: Msg, mut cmds: ui.Cmds<Msg>) needs { Discove
             cmds.after(std.time.millis(50), .LightingPoll)
             return
         }
-        if status != 0 { s.saving = .Idle; s.notice = unlock_status(status); return }
+        if status != 0 { s.saving = .Failed; s.notice = unlock_status(status); return }
         // Recheck the keyboard, then finish the save already confirmed.
         s.unlocked = true
         s.saving = .Mapping
@@ -126,7 +129,7 @@ fn save_lighting(mut s: State, msg: Msg, mut cmds: ui.Cmds<Msg>) needs { Discove
                     }
                 }
             }
-            s.saving = .Idle
+            s.saving = .Failed
             s.notice = "Unsupported LED map. Nothing saved."
             s.unlocked = false
             return
@@ -140,6 +143,8 @@ fn save_lighting(mut s: State, msg: Msg, mut cmds: ui.Cmds<Msg>) needs { Discove
         // Only a save attempt locks the keyboard again.
         if s.unlocked && phase != .Writing { s.notice = "${s.notice} Unplug the keyboard to lock it." }
         if s.saving != .Confirm { s.unlocked = false }
+        // A problem needs an answer, so it is never just a status line.
+        if s.saving == .Idle && status != 0 { s.saving = .Failed }
         return
     }
 }
@@ -173,6 +178,11 @@ fn lighting_dialog(s: State, mut v: ui.View<Msg>, l: Look) {
         v.text("hold", "After you click Unlock and save, hold the 5 and 6 keys for about 8 seconds.", l.body)
         v.text("pause", "The keyboard cannot type until this finishes. To stop partway, unplug it.", l.muted)
         choices(mut v, l, .CancelLighting, "Unlock and save", .UnlockKeyboard)
+    } else if s.saving == .Failed {
+        v.text("question", "Lighting save needs attention", l.title)
+        v.text("problem", s.notice, l.body)
+        v.text("draft", "Your lighting is still open in Studio.", l.muted)
+        v.row("choices", ui.Box { justify: .End }) { mut v => push(mut v, "confirm", "OK", l.primary, .CancelLighting) }
     } else if s.saving == .Unlocking {
         unlock_progress(s.unlock_left, mut v, l)
     } else {

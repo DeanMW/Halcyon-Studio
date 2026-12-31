@@ -304,3 +304,11 @@ Blood check, 54 tests, build and all five host simulations passed. tests/ui.ps1 
 Onboard format 2 stores two finished 68-LED frames instead of four swatches, so any colour, brightness and switch setting can be saved. Studio detects the format. On older firmware it still saves lighting that fits exactly and otherwise writes nothing. An existing format 1 record keeps its look after the update.
 
 The firmware host test covers validation, locking, deduplication, interruption at every byte of a record, and moving from format 1. The onboard simulation runs Studio's sender against format 2 and a format 1 stand-in. The artwork simulation caught a buffer size mismatch in the artwork sender before release. The left display image built as rgb-v1 and its UF2 structure was checked. It has not been flashed. Blood check, 55 tests, build, all five simulations and tests/ui.ps1 with -Keyboard passed.
+
+## Full-colour hardware trial
+
+The owner confirmed live preview with custom colours on art-v1. Installed the checksum-verified rgb-v1 image on the left half only. The flash reset three main bindings and six right encoder actions, and peer checks failed until USB was reconnected. The owner restored the bindings from the private Vial export through Studio, saved custom lighting and power cycled the keyboard, and reported that everything worked as intended.
+
+Follow-up read-only checks passed pairing 5 out of 5, matched all 464 main labels and 24 encoder actions, found the keyboard locked and found HSP2 advertised. The stored colours differ from the old lighting profile as expected. They were not compared with a saved copy of the new design.
+
+The owner had missed the status line when the older firmware refused a custom colour. A lighting save that fails now stays on screen until dismissed. The inspector also names onboard format 2.

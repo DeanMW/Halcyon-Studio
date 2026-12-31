@@ -104,7 +104,7 @@ static int inspect(BYTE *out, size_t len, HANDLE *keep) {
     // The inspector and per-key preview opt into the Vial ID extension.
     if (len == 9 && !memcmp(r + 13, "HSRG", 4))
         out[8] = r[17] != 1 || r[18] > 1 ? 3 : 1 + r[18];
-    if (len == 9 && out[8] == 2 && !memcmp(r + 19, "HSP", 3) && (r[22] == '1' || r[22] == '2')) out[8] = 4;
+    if (len == 9 && out[8] == 2 && !memcmp(r + 19, "HSP", 3) && (r[22] == '1' || r[22] == '2')) out[8] = r[22] == '2' ? 5 : 4;
     if (keep && len == 648 && memcmp(r + 13, "HSRG\1\1", 6)) { result = -5; goto done; }
     if (!query(dev, 0x11, 0, 0, r) || r[0] != 0x11 || !r[1] || r[1] > 32) goto done;
     out[2] = r[1];

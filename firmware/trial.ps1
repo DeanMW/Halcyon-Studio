@@ -38,7 +38,7 @@ if ($LASTEXITCODE -or $info -notlike 'Vial 6 | 8 layers | VialRGB 1 | Brightness
 }
 & $studio --compare-layout $Layout
 if ($LASTEXITCODE) { throw 'Check the backup and resolve any main key differences.' }
-if ($RequireProfile -and $info -notlike '* | Studio sync v1 on both halves | Onboard profiles v1 on USB controller') {
+if ($RequireProfile -and $info -notlike '* | Studio sync v1 on both halves | Onboard profiles v[12] on USB controller') {
     throw 'USB controller does not confirm onboard profile support with a paired peer.'
 }
 if ($AfterInstall -and $info -notlike '* | Studio sync v1 on both halves*') {

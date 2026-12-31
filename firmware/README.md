@@ -95,6 +95,6 @@ Before a physical trial, keep a current private Vial export and lighting file. F
 
 The updated display build advertises HSA1 at byte 23 of the extended Vial ID. The original display-v1 image does not. A 32-byte report begins with FE 54, ASCII HSA1 and an operation (1 to replace artwork in RAM or 0 to read it back). Bytes 7-31 contain 99 row-major cells with four 2-bit indices per byte, low pair first. The last two bits must be zero. Bit 7 of the operation acknowledges success. Studio compares all 25 bytes after sending. The live digit stays independent and the lily returns after power loss.
 
-The full-colour candidate is cached privately under .tools/experimental/rgb-v1. SHA-256 36b71574271024d0b6110d7fdeaf5db8bd98b96a47938e8e23c40105eb98f825. The image ends at 0x1001ae00. It keeps the artwork transfer and has not been flashed.
+The full-colour candidate is cached privately under .tools/experimental/rgb-v1. SHA-256 36b71574271024d0b6110d7fdeaf5db8bd98b96a47938e8e23c40105eb98f825. The image ends at 0x1001ae00. It keeps the artwork transfer. It is installed on the owner’s left half.
 
 The first artwork candidate is cached privately under .tools/experimental/art-v1. SHA-256 e1ff525f0f004d7a3172687d45ff990a3a74d514e820350ffdf13602e8cf9048. The image ends at 0x1001ad00. No artwork storage is allocated in flash.

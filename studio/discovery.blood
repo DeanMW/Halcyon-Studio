@@ -62,6 +62,7 @@ fn describe(status: i32, info: [u8; 9]) -> str {
         1 => "$base | Studio sync peer unverified"
         2 => "$base | Studio sync v1 on both halves"
         4 => "$base | Studio sync v1 on both halves | Onboard profiles v1 on USB controller"
+        5 => "$base | Studio sync v1 on both halves | Onboard profiles v2 on USB controller"
         _ => "$base | Unknown Studio sync response"
     }
 }
@@ -84,6 +85,8 @@ test "capability summaries distinguish missing support and incomplete replies" {
     assert describe(0, data) == "$prefix | Studio sync v1 on both halves"
     data[8] = 4
     assert describe(0, data) == "$prefix | Studio sync v1 on both halves | Onboard profiles v1 on USB controller"
+    data[8] = 5
+    assert describe(0, data) == "$prefix | Studio sync v1 on both halves | Onboard profiles v2 on USB controller"
     data[8] = 3
     assert describe(0, data) == "$prefix | Unknown Studio sync response"
     data[6] = 0
