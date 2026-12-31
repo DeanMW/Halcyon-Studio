@@ -3,51 +3,30 @@ namespace studio
 @derive(Copy, Eq) enum Phase { Local, Sending, Live, Stopping }
 struct Preview {
     phase: Phase = .Local
-    tone: u8 = 1
     pending: bool = false
     stop: bool = false
-    direct: bool = false
     invalid: bool = false
     leds: [u8; 58] = [0; 58]
 }
 
-fn preview_label(p: Preview) -> str {
-    match p.phase {
-        .Local => "Preview solid colour"
-        .Sending => "Stop preview"
-        .Live => "Stop preview"
-        .Stopping => "Restoring..."
-    }
-}
-
-fn preview_colour(tone: u8) -> [u8; 3] {
-    let hsv: [[u8; 3]; 4] = [[155, 74, 52], [141, 255, 108], [190, 218, 112], [235, 244, 115]]
-    hsv[tone.to_u64()]
+fn put_colour(mut data: [u8], led: u64, colour: u32, level: u8) {
+    data[led * 3] = hue_of(colour).to_u8()
+    data[led * 3 + 1] = sat_of(colour).to_u8()
+    data[led * 3 + 2] = (value_of(colour) * level.to_u32() / 100).to_u8()
 }
 
 fn preview_frame(colors: Palette, overlay: bool, preview: Preview, mut data: [u8]) {
-    let glow = if colors.glow == 4 { [0u8; 3] } else { preview_colour(colors.glow) }
-    for i in 0..68 {
-        for c in 0..3 { data[i * 3 + c] = glow[c] }
-    }
+    for i in 0..68 { put_colour(mut data, i, if colors.glow_on { colors.glow } else { 0 }, colors.glow_level) }
     for i in 0..58 {
-        let color = preview_colour(tone_at(colors, overlay, i))
-        let start = preview.leds[i].to_u64() * 3
-        for c in 0..3 { data[start + c] = color[c] }
-    }
-    if colors.level < 4 {
-        for i in 0..68 {
-            let at = i * 3 + 2
-            data[at] = (data[at].to_u64() * colors.level.to_u64() / 4).to_u8()
-        }
+        put_colour(mut data, preview.leds[i].to_u64(), if colors.keys_on { colour_at(colors, overlay, i) } else { 0 }, colors.level)
     }
 }
 
 // Return true only when the keyboard needs a new frame.
 fn live_edit(mut s: State, msg: Msg) -> bool {
     match msg {
-        .Layer => edit(mut s, .Layer)
-        .Key(_) | .SelectAll | .Clear | .Paint(_) | .Undo | .Inherit | .Brightness | .Glow => {
+        .Overlay(_) => edit(mut s, msg)
+        .Key(_) | .SelectAll | .Clear | .Paint(_) | .GlowPaint(_) | .Tune(_, _, _) | .KeysOn | .GlowOn | .Undo | .Inherit => {
             let before = s.colors
             edit(mut s, msg)
             return before != s.colors
@@ -63,36 +42,28 @@ fn preview_step(mut s: State, msg: Msg, mut cmds: ui.Cmds<Msg>) needs { Discover
     if phase == .Stopping && msg != .Poll { return }
     if msg == .Poll {
         if phase != .Sending && phase != .Stopping { return }
-    } else if msg == .PerKey && phase == .Local {
-        s.preview.direct = true
-        job = 2
     } else if msg == .Preview {
-        if phase == .Local { job = 1 }
+        if phase == .Local { job = 2 }
         else if phase == .Sending { s.preview.stop = true; return }
         else { job = 3 }
-    } else if s.preview.direct {
+    } else {
         if !live_edit(mut s, msg) { return }
         if phase == .Sending { s.preview.pending = true; return }
         job = 5
-    } else if msg is .Paint(tone) {
-        s.preview.tone = tone
-        if phase == .Sending { s.preview.pending = true; return }
-        job = 1
-    } else { return }
+    }
     loop {
-        if job == 1 || job == 2 || job == 5 { s.preview.phase = .Sending; s.preview.pending = false }
+        if job == 2 || job == 5 { s.preview.phase = .Sending; s.preview.pending = false }
         if job == 3 { s.preview.phase = .Stopping }
-        let hsv: [u8; 648] = [0; 648]
-        if job == 1 { for i in 0..3 { hsv[i] = preview_colour(s.preview.tone)[i] } }
-        if job == 5 { preview_frame(s.colors, s.overlay, s.preview, mut hsv) }
-        let status = Discovery.preview(job, mut hsv)
+        let frame: [u8; 648] = [0; 648]
+        if job == 5 { preview_frame(s.colors, s.overlay, s.preview, mut frame) }
+        let status = Discovery.preview(job, mut frame)
         if status == 1 {
             cmds.after(std.time.millis(16), .Poll)
             return
         }
         if status == 2 {
             if s.preview.stop { job = 3; continue }
-            if led_map(hsv) is .Some(map) {
+            if led_map(frame) is .Some(map) {
                 if map.underglow == 10 {
                     s.preview.leds = map.keys
                     job = 5
@@ -118,62 +89,52 @@ fn preview_step(mut s: State, msg: Msg, mut cmds: ui.Cmds<Msg>) needs { Discover
             return
         }
         if s.preview.stop { job = 3; continue }
-        if s.preview.pending { job = if s.preview.direct { 5 } else { 1 }; continue }
+        if s.preview.pending { job = 5; continue }
         s.preview.phase = .Live
         return
     }
 }
 
-test "per-key frame maps layer overrides, inherited keys and neutral underglow" {
+test "frame maps layer overrides, inherited keys and backlight" {
     let colors = Palette {}
-    colors.base[0] = 1
-    colors.layer[57] = 4
+    colors.base[0] = OCEAN
+    colors.layer[57] = SET + 0x123456
     let leds: [u8; 58] = [0; 58]
     for i in 0..58 { leds[i] = (67 - i).to_u8() }
     let data: [u8; 204] = [0; 204]
     preview_frame(colors, true, Preview { leds }, mut data)
-    for c in 0..3 {
-        assert data[201 + c] == preview_colour(1)[c]
-        assert data[30 + c] == preview_colour(3)[c]
-        assert data[c] == preview_colour(0)[c]
-    }
+    assert data[201] == 141 && data[202] == 255 && data[203] == 108
+    assert data[30] == 0x12 && data[31] == 0x34 && data[32] == 0x56
+    assert data[0] == 155 && data[1] == 74 && data[2] == 52
 }
 
 test "live edits distinguish selection, layer inheritance and undo" {
     let s = State {}
     assert !live_edit(mut s, .Key(0))
-    assert live_edit(mut s, .Paint(2))
-    assert !live_edit(mut s, .Paint(2))
-    assert live_edit(mut s, .Layer)
-    assert live_edit(mut s, .Paint(1))
+    assert live_edit(mut s, .Paint(IRIS))
+    assert !live_edit(mut s, .Paint(IRIS))
+    assert live_edit(mut s, .Overlay(true))
+    assert live_edit(mut s, .Paint(OCEAN))
     assert live_edit(mut s, .Inherit)
-    assert effective(s, 0) == 2
+    assert effective(s, 0) == IRIS
     assert live_edit(mut s, .Undo)
-    assert effective(s, 0) == 1
+    assert effective(s, 0) == OCEAN
     assert !live_edit(mut s, .SelectAll)
     assert !live_edit(mut s, .Clear)
 }
 
-test "preview brightness scales values and underglow can turn off independently" {
+test "keys and backlight dim and switch off independently" {
     let s = State {}
     for i in 0..58 { s.preview.leds[i] = i.to_u8() }
     let data: [u8; 204] = [0; 204]
-    assert live_edit(mut s, .Glow)
-    assert live_edit(mut s, .Brightness)
+    assert live_edit(mut s, .GlowPaint(OCEAN)) && live_edit(mut s, .Tune(.KeyLevel, 75, true))
     preview_frame(s.colors, false, s.preview, mut data)
-    assert data[2] == 39 && data[203] == 81
-    for i in 0..3 { assert live_edit(mut s, .Glow) && live_edit(mut s, .Brightness) }
+    assert data[2] == 39 && data[203] == 108
+    assert live_edit(mut s, .GlowOn)
     preview_frame(s.colors, false, s.preview, mut data)
-    assert data[2] == 52
     for i in 58..68 { assert data[i * 3 + 2] == 0 }
-    assert live_edit(mut s, .Glow) && s.colors.glow == 0
-    assert s.colors == Palette {}
-}
-
-test "solid preview has four distinct visible colours within the board limit" {
-    for i in 0..4 {
-        let hsv = preview_colour(i.to_u8())
-        assert hsv[2] > 0 && hsv[2] <= 128
-        for j in 0..i { assert hsv[0] != preview_colour(j.to_u8())[0] }
-    }
+    assert data[2] == 39
+    assert live_edit(mut s, .KeysOn) && live_edit(mut s, .GlowOn)
+    preview_frame(s.colors, false, s.preview, mut data)
+    assert data[2] == 0 && data[203] == 108
 }

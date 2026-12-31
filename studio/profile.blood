@@ -8,15 +8,6 @@ namespace studio
     layer: Vec<u8>
 }
 
-fn encode(colors: Palette) -> str { std.json.encode(make_profile(colors)) }
-
-fn make_profile(colors: Palette) -> Profile {
-    let base: Vec<u8> = Vec.new()
-    let layer: Vec<u8> = Vec.new()
-    for i in 0..58 { base.push(colors.base[i]); layer.push(colors.layer[i]) }
-    Profile { version: 1, board: "halcyon-lily58-rev2", layout: 1, base, layer }
-}
-
 fn decode(text: str) -> Option<Palette> {
     if text.len > 4096 { return .None }
     let p: Profile = std.json.decode<Profile>(text) catch { _ => return .None }
@@ -26,11 +17,13 @@ fn decode(text: str) -> Option<Palette> {
 fn palette(p: Profile) -> Option<Palette> {
     if p.version != 1 || p.board != "halcyon-lily58-rev2" || p.layout != 1 { return .None }
     if p.base.len() != 58 || p.layer.len() != 58 { return .None }
+    // Files up to version 3 stored four numbered swatches. Layer 0 follows the base.
+    let tones = [SLATE, OCEAN, IRIS, ROSE]
     let colors = Palette {}
     for i in 0..58 {
         if p.base[i] >= 4 || p.layer[i] > 4 { return .None }
-        colors.base[i] = p.base[i]
-        colors.layer[i] = p.layer[i]
+        colors.base[i] = tones[p.base[i].to_u64()]
+        colors.layer[i] = if p.layer[i] == 0 { 0 } else { SET + tones[p.layer[i].to_u64() - 1] }
     }
     .Some(colors)
 }
@@ -54,73 +47,147 @@ extern service Files {
     underglow: u8
 }
 
-fn save_project(s: State) -> str {
-    std.json.encode(ProjectV3 { version: 3, lighting: make_profile(s.colors), vial: s.layout.source.clone(), brightness: s.colors.level, underglow: s.colors.glow })
+@derive(std.Json) struct ProjectV4 {
+    version: u64
+    board: str
+    layout: u64
+    keys_on: bool
+    key_brightness: u8
+    backlight_on: bool
+    backlight_brightness: u8
+    backlight: u32
+    base: Vec<u32>
+    layer: Vec<u32>
+    vial: str
+}
+
+fn make_project(s: State) -> ProjectV4 {
+    let base: Vec<u32> = Vec.new()
+    let layer: Vec<u32> = Vec.new()
+    for i in 0..58 { base.push(s.colors.base[i]); layer.push(s.colors.layer[i]) }
+    ProjectV4 { version: 4, board: "halcyon-lily58-rev2", layout: 1, keys_on: s.colors.keys_on, key_brightness: s.colors.level,
+        backlight_on: s.colors.glow_on, backlight_brightness: s.colors.glow_level, backlight: s.colors.glow, base, layer, vial: s.layout.source.clone() }
+}
+
+fn save_project(s: State) -> str { std.json.encode(make_project(s)) }
+
+fn project_colors(p: ProjectV4) -> Option<Palette> {
+    if p.board != "halcyon-lily58-rev2" || p.layout != 1 || p.base.len() != 58 || p.layer.len() != 58 { return .None }
+    if p.key_brightness < 1 || p.key_brightness > 100 || p.backlight_brightness < 1 || p.backlight_brightness > 100 || !valid_colour(p.backlight) { return .None }
+    let colors = Palette { keys_on: p.keys_on, level: p.key_brightness, glow_on: p.backlight_on, glow_level: p.backlight_brightness, glow: p.backlight }
+    for i in 0..58 {
+        let over = p.layer[i]
+        if !valid_colour(p.base[i]) || (over != 0 && (over < SET || !valid_colour(over - SET))) { return .None }
+        colors.base[i] = p.base[i]
+        colors.layer[i] = over
+    }
+    .Some(colors)
 }
 
 fn open_document(mut s: State, text: str) -> str {
     if text.len > 6291456 { return "File too large" }
+    let current = try std.json.decode<ProjectV4>(text)
+    if move current is .Ok(project) {
+        if project.version != 4 { return "Unsupported Studio version" }
+        if project_colors(project) is .Some(colors) { return open_project(mut s, colors, project.vial) }
+        return "Invalid lighting settings"
+    }
     let parsed = try std.json.decode<ProjectV3>(text)
     if move parsed is .Ok(project) {
         if project.version != 3 { return "Unsupported Studio version" }
         if project.brightness < 1 || project.brightness > 4 || project.underglow > 4 { return "Invalid lighting settings" }
-        return open_project(mut s, move project.lighting, project.vial, project.brightness, project.underglow)
+        if palette(project.lighting) is .Some(colors) {
+            let level = project.brightness * 25
+            let glow = if project.underglow == 4 { SLATE } else { [SLATE, OCEAN, IRIS, ROSE][project.underglow.to_u64()] }
+            return open_project(mut s, Palette { level, glow_level: level, glow_on: project.underglow != 4, glow, ..colors }, project.vial)
+        }
+        return "Invalid palette"
     }
     let old = try std.json.decode<Project>(text)
     if move old is .Ok(project) {
         if project.version != 2 { return "Unsupported Studio version" }
-        return open_project(mut s, move project.lighting, project.vial, 4, 0)
+        if palette(project.lighting) is .Some(colors) { return open_project(mut s, colors, project.vial) }
+        return "Invalid palette"
     }
     return open_import(mut s, text)
 }
 
-fn open_project(mut s: State, move lighting: Profile, vial: str, level: u8, glow: u8) -> str {
+fn open_project(mut s: State, colors: Palette, vial: str) -> str {
     let layout = Layout {}
     if vial.len != 0 {
         if read_layout(vial) is .Some(valid) { layout = move valid }
         else { return "Invalid embedded layout" }
     }
-    if palette(lighting) is .Some(saved) {
-        let colors = saved
-        colors.level = level
-        colors.glow = glow
-        s.previous = .Some(s.colors)
-        s.colors = colors
-        s.layout = move layout
-        s.editor = Editor {}
-        s.page = 0
-        return "Opened Studio profile"
-    }
-    return "Invalid palette"
+    s.previous = .Some(s.colors)
+    s.colors = colors
+    s.layout = move layout
+    s.editor = Editor {}
+    s.page = 0
+    "Opened Studio profile"
 }
 
-test "brightness and underglow survive stop, reopen and undo" {
+fn old_profile() -> Profile {
+    let base: Vec<u8> = Vec.new()
+    let layer: Vec<u8> = Vec.new()
+    for i in 0..58 { base.push(0); layer.push(0) }
+    Profile { version: 1, board: "halcyon-lily58-rev2", layout: 1, base, layer }
+}
+
+test "custom lighting survives saving, reopening and undo" {
     let s = State {}
-    edit(mut s, .Brightness)
-    edit(mut s, .Glow)
-    edit(mut s, .Undo)
-    assert s.colors.level == 3 && s.colors.glow == 0
-    for i in 0..4 { edit(mut s, .Glow) }
-    s.preview = Preview {}
+    edit(mut s, .Key(4))
+    edit(mut s, .Tune(.KeyHue, 85, true))
+    edit(mut s, .Overlay(true))
+    edit(mut s, .Paint(0))
+    edit(mut s, .Tune(.KeyLevel, 63, true))
+    edit(mut s, .Tune(.GlowHue, 7, true))
+    edit(mut s, .GlowOn)
     let reopened = State {}
     assert open_document(mut reopened, save_project(s)) == "Opened Studio profile"
-    assert reopened.colors.level == 3 && reopened.colors.glow == 4
-    let old = Project { version: 2, lighting: make_profile(Palette {}), vial: "" }
-    assert open_document(mut reopened, std.json.encode(old)) == "Opened Studio profile"
-    assert reopened.colors.level == 4 && reopened.colors.glow == 0
+    assert reopened.colors == s.colors && reopened.colors.layer[4] == SET && !reopened.colors.glow_on
+    edit(mut reopened, .Undo)
+    assert reopened.colors == Palette {}
+}
+
+test "older files keep their colours, brightness and underglow" {
+    let lighting = old_profile()
+    lighting.base[0] = 3
+    lighting.layer[57] = 1
+    let s = State {}
+    let v3 = ProjectV3 { version: 3, lighting: old_profile(), vial: "", brightness: 3, underglow: 1 }
+    v3.lighting.base[0] = 3
+    v3.lighting.layer[57] = 1
+    assert open_document(mut s, std.json.encode(v3)) == "Opened Studio profile"
+    assert s.colors.base[0] == ROSE && s.colors.layer[57] == SET + SLATE && s.colors.layer[0] == 0
+    assert s.colors.level == 75 && s.colors.glow_level == 75 && s.colors.glow == OCEAN && s.colors.glow_on
+    v3.underglow = 4
+    assert open_document(mut s, std.json.encode(v3)) == "Opened Studio profile" && !s.colors.glow_on
+    let v2 = Project { version: 2, lighting, vial: "" }
+    assert open_document(mut s, std.json.encode(v2)) == "Opened Studio profile"
+    assert s.colors.level == 100 && s.colors.glow == SLATE && s.colors.glow_on && s.colors.base[0] == ROSE
 }
 
 test "invalid lighting settings leave the draft intact" {
     let s = State {}
-    s.colors.base[0] = 3
-    let bad = ProjectV3 { version: 3, lighting: make_profile(Palette {}), vial: "", brightness: 0, underglow: 0 }
-    assert open_document(mut s, std.json.encode(bad)) == "Invalid lighting settings"
-    bad.brightness = 5
+    s.colors.base[0] = ROSE
+    let bad = ProjectV3 { version: 3, lighting: old_profile(), vial: "", brightness: 0, underglow: 0 }
     assert open_document(mut s, std.json.encode(bad)) == "Invalid lighting settings"
     bad.brightness = 4
     bad.underglow = 5
     assert open_document(mut s, std.json.encode(bad)) == "Invalid lighting settings"
-    assert s.colors.base[0] == 3
+    let next = make_project(State {})
+    next.key_brightness = 101
+    assert open_document(mut s, std.json.encode(next)) == "Invalid lighting settings"
+    next.key_brightness = 100
+    next.base[5] = 0x0000ff
+    assert open_document(mut s, std.json.encode(next)) == "Invalid lighting settings"
+    next.base[5] = 0
+    next.layer[5] = 7
+    assert open_document(mut s, std.json.encode(next)) == "Invalid lighting settings"
+    next.layer[5] = 0
+    next.version = 5
+    assert open_document(mut s, std.json.encode(next)) == "Unsupported Studio version"
+    assert s.colors.base[0] == ROSE
 }
 
 fn open_import(mut s: State, text: str) -> str {
@@ -172,26 +239,16 @@ fn handle(mut s: State, move msg: Msg) needs { std.sys.Fs, Files } {
     } else { edit(mut s, move msg) }
 }
 
-test "profile round trip preserves overrides and inheritance" {
-    let p = Palette {}
-    p.base[57] = 3
-    p.layer[0] = 4
-    assert decode(encode(p)) == .Some(p)
-}
-
-test "reject malformed and invalid colours" {
-    assert decode("{}") == .None
-    assert decode("broken") == .None
-    let p = Palette {}
+test "reject malformed, foreign and out of range legacy lighting" {
+    assert decode("{}") == .None && decode("broken") == .None
+    assert decode(std.json.encode(old_profile())) == .Some(Palette {})
+    let p = old_profile()
     p.base[0] = 4
-    assert decode(encode(p)) == .None
+    assert decode(std.json.encode(p)) == .None
     p.base[0] = 0
     p.layer[57] = 5
-    assert decode(encode(p)) == .None
-}
-
-test "reject other boards, revisions, versions and short palettes" {
-    let p: Profile = std.json.decode<Profile>(encode(Palette {}))?
+    assert decode(std.json.encode(p)) == .None
+    p.layer[57] = 0
     p.board = "other"
     assert decode(std.json.encode(p)) == .None
     p.board = "halcyon-lily58-rev2"
@@ -225,9 +282,9 @@ test "Studio project preserves the Vial document and exports only to a new file"
     provide { std.sys.MemFs } {
         let source = sample_layout()
         let s = State {}
-        s.colors.layer[42] = 4
+        s.colors.layer[42] = SET + ROSE
         let _ = open_document(mut s, source)
-        assert s.layout.layers == 1 && s.colors.layer[42] == 4
+        assert s.layout.layers == 1 && s.colors.layer[42] == SET + ROSE
         let saved = save_project(s)
         let reopened = State {}
         let _ = open_document(mut reopened, saved)
@@ -243,13 +300,13 @@ test "Studio project preserves the Vial document and exports only to a new file"
 test "invalid embedded layout and future project keep the current palette" {
     let s = State {}
     s.colors.base[3] = 3
-    let bad = Project { version: 2, lighting: make_profile(Palette {}), vial: "{}" }
+    let bad = Project { version: 2, lighting: old_profile(), vial: "{}" }
     let _ = open_document(mut s, std.json.encode(bad))
     assert s.colors.base[3] == 3
     bad.version = 3
     bad.vial = ""
     let _ = open_document(mut s, std.json.encode(bad))
     assert s.colors.base[3] == 3
-    let _ = open_document(mut s, encode(Palette {}))
-    assert s.colors.base[3] == 0
+    let _ = open_document(mut s, std.json.encode(old_profile()))
+    assert s.colors.base[3] == SLATE
 }

@@ -1,0 +1,179 @@
+namespace studio
+
+// Shared dark styles and controls: neutral surfaces, one blue accent, colour reserved for lighting.
+const ACCENT: u32 = 0x0a84ff
+const LINE: u32 = 0x48484a
+const CARD: u32 = 0x2c2c2e
+const FILL: u32 = 0x3a3a3c
+const TEXT: u32 = 0xf5f5f7
+const MUTED: u32 = 0xaeaeb2
+
+fn rgb(c: u32) -> ui.Color { ui.Color.from_rgb(c, 1.0) }
+
+@derive(Copy) struct Look {
+    window: ui.StyleId, sidebar: ui.StyleId, card: ui.StyleId
+    title: ui.StyleId, heading: ui.StyleId, body: ui.StyleId, muted: ui.StyleId
+    plain: ui.StyleId, primary: ui.StyleId, nav: ui.StyleId, nav_on: ui.StyleId
+}
+
+fn button_style(bg: u32, hover: u32, align: ui.TextAlign, face: u8) -> ui.Style {
+    ui.Style { bg: .Some(rgb(bg)), hover_bg: .Some(rgb(hover)), pressed_bg: .Some(rgb(LINE)), color: .Some(rgb(TEXT)),
+        radius: 7.0, pad: ui.Insets.xy(12.0, 5.0), font: ui.Font.aligned(13.0, face, align) }
+}
+
+fn text_style(size: f32, face: u8, ink: u32) -> ui.Style {
+    ui.Style { color: .Some(rgb(ink)), font: ui.Font.aligned(size, face, .Left) }
+}
+
+fn look(mut v: ui.View<Msg>) -> Look {
+    let primary = button_style(0x0071e3, ACCENT, .Center, ui.FACE_MEDIUM)
+    primary.pressed_bg = .Some(rgb(0x005bb5))
+    Look {
+        window: v.style(ui.Style { bg: .Some(rgb(0x1c1c1e)) })
+        sidebar: v.style(ui.Style { bg: .Some(rgb(0x252527)) })
+        card: v.style(ui.Style { bg: .Some(rgb(CARD)), radius: 12.0, corners: .Squircle })
+        title: v.style(text_style(22.0, ui.FACE_MEDIUM, TEXT))
+        heading: v.style(text_style(14.0, ui.FACE_MEDIUM, TEXT))
+        body: v.style(text_style(13.0, 0, TEXT))
+        muted: v.style(text_style(12.0, 0, MUTED))
+        plain: v.style(button_style(FILL, LINE, .Center, 0))
+        primary: v.style(primary)
+        nav: v.style(button_style(0x252527, FILL, .Left, 0))
+        nav_on: v.style(button_style(0x0071e3, ACCENT, .Left, ui.FACE_MEDIUM))
+    }
+}
+
+fn push(mut v: ui.View<Msg>, key: str, label: str, style: ui.StyleId, msg: Msg) {
+    v.button_box(key, label, .Hug, .Fixed(30.0), style, msg)
+}
+
+fn header(mut v: ui.View<Msg>, l: Look, title: str, status: str, action: str, msg: Msg) {
+    v.row("header", ui.Box { gap: 16.0, h: .Fixed(32.0), align: .Center }) { mut v =>
+        v.text_box("title", title, .Hug, .Hug, l.title)
+        v.describe_heading()
+        v.text_box("status", status, .Fill, .Hug, l.muted)
+        v.describe_live_polite()
+        if action.len > 0 { push(mut v, "action", action, l.primary, msg) }
+    }
+}
+
+fn segments(mut v: ui.View<Msg>, key: str, labels: [str], choice: u64, width: f32, pick: |u64| -> Msg) {
+    let well = v.style(ui.Style { bg: .Some(rgb(CARD)), radius: 8.0, pad: ui.Insets.xy(2.0, 2.0) })
+    let each = (width - 4.0) / labels.len().to_f32()
+    v.row(key, ui.Box { w: .Fixed(width), h: .Fixed(30.0), style: well }) { mut v =>
+        for i in 0..labels.len() {
+            let on = i == choice
+            let style = v.style(ui.Style { bg: .Some(rgb(if on { 0x636366 } else { CARD })), hover_bg: .Some(rgb(if on { 0x636366 } else { FILL })),
+                color: .Some(rgb(TEXT)), radius: 6.0, font: ui.Font.aligned(12.0, if on { ui.FACE_MEDIUM } else { 0u8 }, .Center) })
+            v.button_box("part$i", labels[i], .Fixed(each), .Fill, style, pick(i))
+            v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
+        }
+    }
+}
+
+fn switch(mut v: ui.View<Msg>, key: str, label: str, on: bool, msg: Msg) {
+    v.stack(key, ui.Box { w: .Fixed(42.0), h: .Fixed(26.0) }) { mut v =>
+        let owner = v.scope_id().child("action")
+        let hit = v.style(ui.Style { bg: .Some(ui.Color.clear()), pad: ui.Insets.zero() })
+        v.button_box("action", "", .Fill, .Fill, hit, msg)
+        v.describe_label(label)
+        v.describe_switch(on)
+        let track = v.style(ui.Style { bg: .Some(rgb(if on { 0x30d158 } else { 0x636366 })), corners: .Capsule, focus_for: owner,
+            pad: ui.Insets { left: if on { 18.0 } else { 2.0 }, top: 2.0, right: if on { 2.0 } else { 18.0 }, bottom: 2.0 } })
+        v.row("track", ui.Box { w: .Fill, h: .Fill, style: track }) { mut v =>
+            v.decorative()
+            let knob = v.style(ui.Style { bg: .Some(rgb(0xffffff)), corners: .Circle })
+            v.rect("knob", ui.Box { w: .Fixed(22.0), h: .Fixed(22.0), style: knob })
+        }
+    }
+}
+
+const TRACK: f32 = 240.0
+const KNOB_SIZE: f32 = 20.0
+
+// The first event of a drag, or any key press, starts one undo step.
+fn slider(mut v: ui.View<Msg>, l: Look, label: str, name: str, dial: Dial, value: u64, max: u64, colours: [ui.Color; 24]) {
+    v.row(label, ui.Box { h: .Fixed(24.0), gap: 10.0, align: .Center }) { mut v =>
+        v.text_box("label", label, .Fixed(76.0), .Hug, l.body)
+        v.stack("bar", ui.Box { w: .Fixed(TRACK), h: .Fill }) { mut v =>
+            let owner = v.scope_id().child("action")
+            let hit = v.style(ui.Style { bg: .Some(ui.Color.clear()), pad: ui.Insets.zero() })
+            let step = if max == 100 { 5u64 } else { 8u64 }
+            let up = if value + step > max { max } else { value + step }
+            let down = if value < step { 0u64 } else { value - step }
+            v.button_box("action", "", .Fill, .Fill, hit, .Tune(dial, up.to_u8(), true))
+            v.describe_label(name)
+            v.describe_range(value.to_f32(), 0.0, max.to_f32(), true, true)
+            v.on_drag(|ev: ui.DragEvent| -> Option<Msg> {
+                if ev.kind is .Cancel || ev.kind is .End { return .None }
+                let ratio = ui.clamp01((ev.x - ev.rect.x - KNOB_SIZE * 0.5) / (ev.rect.w - KNOB_SIZE))
+                .Some(.Tune(dial, std.f32.round(ratio * max.to_f32()).to_u8(), ev.kind is .Start))
+            })
+            v.on_key(.Left, ui.Mods {}, .Tune(dial, down.to_u8(), true))
+            v.on_key(.Down, ui.Mods {}, .Tune(dial, down.to_u8(), true))
+            v.on_key(.Right, ui.Mods {}, .Tune(dial, up.to_u8(), true))
+            v.on_key(.Up, ui.Mods {}, .Tune(dial, up.to_u8(), true))
+            v.on_key(.Home, ui.Mods {}, .Tune(dial, 0, true))
+            v.on_key(.End, ui.Mods {}, .Tune(dial, max.to_u8(), true))
+            v.stack("visual", ui.Box.fill()) { mut v =>
+                v.decorative()
+                v.row("line", ui.Box { w: .Fill, h: .Fill, align: .Center }) { mut v =>
+                    let track = v.style(ui.Style { corners: .Capsule, clip_children: true })
+                    v.row("track", ui.Box { w: .Fill, h: .Fixed(8.0), style: track }) { mut v =>
+                        for i in 0..24 {
+                            let part = v.style(ui.Style { bg: .Some(colours[i]) })
+                            v.rect("c$i", ui.Box { w: .Fixed(TRACK / 24.0), h: .Fill, style: part })
+                        }
+                    }
+                }
+                let x = (TRACK - KNOB_SIZE) * value.to_f32() / max.to_f32()
+                let place = v.style(ui.Style { pad: ui.Insets { left: x, top: 0.0, right: TRACK - KNOB_SIZE - x, bottom: 0.0 } })
+                v.row("place", ui.Box { w: .Fill, h: .Fill, align: .Center, style: place }) { mut v =>
+                    let knob = v.style(ui.Style { bg: .Some(rgb(0xffffff)), corners: .Circle, border_w: 1.0, border: .Some(rgb(0x8e8e93)), focus_for: owner })
+                    v.rect("knob", ui.Box { w: .Fixed(KNOB_SIZE), h: .Fixed(KNOB_SIZE), style: knob })
+                }
+            }
+        }
+        let shown = if max == 100 { "$value%" } else if dial == .KeyHue || dial == .GlowHue { "${value * 360 / 256}°" } else { "${value * 100 / 255}%" }
+        v.text_box("value", shown, .Fixed(44.0), .Hug, l.muted)
+    }
+}
+
+// One lighting group: colour presets, hue, strength and brightness.
+fn light_card(mut v: ui.View<Msg>, l: Look, keys: bool, detail: str, on: bool, colour: u32, level: u8) {
+    let name = if keys { "Keys" } else { "Backlight" }
+    let inside = v.style(ui.Style { bg: .Some(rgb(CARD)), radius: 12.0, corners: .Squircle, pad: ui.Insets.xy(16.0, 12.0) })
+    v.col(name, ui.Box { gap: 8.0, style: inside }) { mut v =>
+        v.row("top", ui.Box { h: .Fixed(28.0), gap: 10.0, align: .Center }) { mut v =>
+            v.text_box("name", name, .Hug, .Hug, l.heading)
+            v.text_box("detail", detail, .Fill, .Hug, l.muted)
+            switch(mut v, "switch", "$name lighting", on, if keys { .KeysOn } else { .GlowOn })
+        }
+        if !on {
+            v.text("off", "Turn this on to choose a colour and brightness.", l.muted)
+            return
+        }
+        v.row("presets", ui.Box { h: .Fixed(28.0), gap: 8.0, align: .Center }) { mut v =>
+            for i in 0..PRESETS.len() {
+                let chosen = PRESETS[i] == colour
+                let fill = if value_of(PRESETS[i]) == 0 { rgb(0x000000) } else { on_screen(PRESETS[i]) }
+                let dot = v.style(ui.Style { bg: .Some(fill), corners: .Circle, border_w: if chosen { 3.0 } else { 1.0 }, border: .Some(rgb(if chosen { TEXT } else { 0x636366 })), pad: ui.Insets.zero() })
+                v.button_box("p$i", "", .Fixed(26.0), .Fixed(26.0), dot, if keys { .Paint(PRESETS[i]) } else { .GlowPaint(PRESETS[i]) })
+                v.describe_label("$name ${PRESET_NAMES[i]}")
+                v.describe(if chosen { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
+            }
+        }
+        let hues = [rgb(0); 24]
+        let sats = hues
+        let levels = hues
+        for i in 0..24 {
+            let at = i.to_u32() * 255 / 23
+            hues[i] = hsv(at, 255, 255)
+            sats[i] = hsv(hue_of(colour), at, 255)
+            levels[i] = hsv(hue_of(colour), sat_of(colour), 40 + at * 215 / 255)
+        }
+        slider(mut v, l, "Colour", "$name colour", if keys { .KeyHue } else { .GlowHue }, hue_of(colour).to_u64(), 255, hues)
+        slider(mut v, l, "Strength", "$name colour strength", if keys { .KeySat } else { .GlowSat }, sat_of(colour).to_u64(), 255, sats)
+        slider(mut v, l, "Brightness", "$name brightness", if keys { .KeyLevel } else { .GlowLevel }, level.to_u64(), 100, levels)
+    }
+}

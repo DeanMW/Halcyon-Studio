@@ -27,7 +27,7 @@ fn assign_code(mut s: State, code: u64) {
 }
 
 fn key_picker(s: State, mut v: ui.View<Msg>) {
-    let on = v.style(tile(1, false))
+    let on = v.style(button_style(0x0071e3, ACCENT, .Center, 0))
     let off = ui.StyleId.none()
     v.col("picker", ui.Box { gap: 6.0 }) { mut v =>
         v.row("groups", ui.Box { gap: 6.0 }) { mut v =>

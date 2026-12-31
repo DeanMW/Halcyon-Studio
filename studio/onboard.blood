@@ -1,11 +1,40 @@
 namespace studio
 
-fn pack_lighting(colors: Palette, map: LedMap, mut packet: [u8]) {
-    for i in 0..68 { packet[648 + i] = colors.glow }
-    for i in 0..58 {
-        packet[648 + map.keys[i].to_u64()] = colors.base[i] + 16 * colors.layer[i]
+// Installed firmware knows four colours, off, and one brightness in quarter steps.
+fn tone_code(colour: u32) -> Option<u8> {
+    if value_of(colour) == 0 { return .Some(4) }
+    if colour == SLATE { return .Some(0) }
+    if colour == OCEAN { return .Some(1) }
+    if colour == IRIS { return .Some(2) }
+    if colour == ROSE { return .Some(3) }
+    .None
+}
+
+// False means the keyboard cannot store this lighting exactly, so nothing is sent.
+fn pack_lighting(colors: Palette, map: LedMap, mut packet: [u8]) -> bool {
+    let glow = 4u8
+    if colors.glow_on {
+        let .Some(code) = tone_code(colors.glow) else { return false }
+        glow = code
     }
-    packet[716] = colors.level
+    let level = if colors.keys_on { colors.level } else if glow < 4 { colors.glow_level } else { 100 }
+    if level % 25 != 0 || level == 0 || (glow < 4 && colors.glow_level != level) { return false }
+    for i in 0..68 { packet[648 + i] = glow }
+    for i in 0..58 {
+        let code = 4u8
+        if colors.keys_on {
+            let .Some(base) = tone_code(colors.base[i]) else { return false }
+            code = base
+            if colors.layer[i] != 0 {
+                let .Some(layer) = tone_code(colors.layer[i] - SET) else { return false }
+                if layer == 4 { return false }
+                code += 16 * (layer + 1)
+            }
+        }
+        packet[648 + map.keys[i].to_u64()] = code
+    }
+    packet[716] = level / 25
+    true
 }
 
 @derive(Copy, Eq) enum LightingSave { Idle, Mapping, Comparing, Confirm, Writing, Locked, Unlocking }
@@ -15,6 +44,8 @@ fn save_result(phase: LightingSave, status: i32) -> LightingSave {
     if phase == .Writing && status == -3 { return .Locked }
     .Idle
 }
+
+const NEEDS_UPDATE: str = "Nothing saved. Custom colours need a keyboard firmware update. Live preview works now."
 
 fn onboard_status(status: i32) -> str {
     match status {
@@ -77,7 +108,12 @@ fn save_lighting(mut s: State, msg: Msg, mut cmds: ui.Cmds<Msg>) needs { Discove
             if packet[6] == 68 && packet[7] == 0 {
                 if led_map(packet) is .Some(map) {
                     if map.underglow == 10 {
-                        pack_lighting(s.colors, map, mut packet)
+                        if !pack_lighting(s.colors, map, mut packet) {
+                            s.saving = .Idle
+                            s.unlocked = false
+                            s.notice = NEEDS_UPDATE
+                            return
+                        }
                         s.saving = .Comparing
                         action = 2
                         continue
@@ -119,10 +155,10 @@ fn unlock_progress(left: u64, mut v: ui.View<Msg>, plain: ui.StyleId) {
 
 fn lighting_dialog(s: State, mut v: ui.View<Msg>, plain: ui.StyleId) {
     if s.saving == .Confirm {
-        let level = s.colors.level.to_u64() * 25
-        let glow = if s.colors.glow == 4 { "Off" } else { TONES[s.colors.glow.to_u64()] }
+        let keys = if s.colors.keys_on { "${s.colors.level}%" } else { "off" }
+        let glow = if s.colors.glow_on { "${s.colors.glow_level}%" } else { "off" }
         v.text("question", "Save startup lighting to the USB controller?", plain)
-        v.text("details", "Base and Layer 1    /    Brightness $level%    /    Underglow $glow", plain)
+        v.text("details", "Base and Layer 1    /    Keys $keys    /    Backlight $glow", plain)
         v.text("scope", "This replaces startup lighting. Your key bindings and PC files stay unchanged.", plain)
         v.text("unlock", "Use left USB and close Vial. Studio will ask you to unlock the keyboard if needed.", plain)
         v.row("choices", ui.Box { gap: 12.0 }) { mut v =>
@@ -172,7 +208,10 @@ fn onboard(path: str, save: bool) -> u8 needs { Discovery, std.sys.Fs, std.sys.S
             if map.underglow == 10 {
                 let packet: [u8; 717] = [0; 717]
                 for i in 0..648 { packet[i] = data[i] }
-                pack_lighting(s.colors, map, mut packet)
+                if !pack_lighting(s.colors, map, mut packet) {
+                    std.sys.Stdio.write_out("$NEEDS_UPDATE\n") catch { _ => return 1u8 }
+                    return 1u8
+                }
                 status = Discovery.onboard(if save { 1 } else { 0 }, mut packet)
             }
         }
@@ -182,15 +221,33 @@ fn onboard(path: str, save: bool) -> u8 needs { Discovery, std.sys.Fs, std.sys.S
     if status == 0 { 0u8 } else { 1u8 }
 }
 
-test "lighting payload preserves layer inheritance, LED order, brightness and underglow" {
+test "lighting payload preserves layer inheritance, LED order, brightness and backlight" {
     let packet: [u8; 717] = [0; 717]
     let map = LedMap {}
     for i in 0..58 { map.keys[i] = (67 - i).to_u8() }
-    let colors = Palette { glow: 4, level: 2 }
-    colors.base[0] = 1
-    colors.layer[0] = 4
-    colors.base[57] = 3
-    pack_lighting(colors, map, mut packet)
+    let colors = Palette { glow_on: false, level: 50 }
+    colors.base[0] = OCEAN
+    colors.layer[0] = SET + ROSE
+    colors.base[57] = ROSE
+    assert pack_lighting(colors, map, mut packet)
     assert packet[715] == 65 && packet[658] == 3 && packet[716] == 2
     for i in 648..658 { assert packet[i] == 4 }
+    colors.keys_on = false
+    assert pack_lighting(colors, map, mut packet) && packet[715] == 4 && packet[716] == 4
+}
+
+test "lighting the keyboard cannot store exactly is refused" {
+    let packet: [u8; 717] = [0; 717]
+    let map = LedMap {}
+    for i in 0..58 { map.keys[i] = i.to_u8() }
+    assert pack_lighting(Palette {}, map, mut packet)
+    assert !pack_lighting(Palette { level: 60 }, map, mut packet)
+    assert !pack_lighting(Palette { level: 50 }, map, mut packet)
+    assert !pack_lighting(Palette { glow: 0x55ff73 }, map, mut packet)
+    let colors = Palette {}
+    colors.layer[9] = SET
+    assert !pack_lighting(colors, map, mut packet)
+    colors.layer[9] = 0
+    colors.base[9] = 0x55ff73
+    assert !pack_lighting(colors, map, mut packet)
 }

@@ -103,7 +103,7 @@ test "RGB565 channel boundaries and truncation" {
 test "display layer changes leave lighting and artwork intact" {
     let s = State {}
     edit(mut s, .Key(0))
-    edit(mut s, .Paint(2))
+    edit(mut s, .Paint(IRIS))
     edit(mut s, .Go(.Display))
     edit(mut s, .Rotate)
     assert s.landscape && s.section == .Display
@@ -120,5 +120,5 @@ test "display layer changes leave lighting and artwork intact" {
     }
     assert s.display_layer == 0
     edit(mut s, .Go(.Lighting))
-    assert s.section == .Lighting && s.selected[0] && effective(s, 0) == 2
+    assert s.section == .Lighting && s.selected[0] && effective(s, 0) == IRIS
 }

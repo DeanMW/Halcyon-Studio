@@ -39,14 +39,15 @@ test "layout uses each profile ID once and keeps the inner and thumb keys in ord
     }
 }
 
-const TONES: [str; 4] = ["Slate", "Ocean", "Iris", "Rose"]
-
-@derive(Copy, Eq) pub enum Msg { Key(u64), Paint(u8), Layer, SelectAll, Clear, Undo, Inherit, SaveLighting, ConfirmLighting, CancelLighting, UnlockKeyboard, LightingPoll, Save, Load, Go(Section), Rotate, Ink(u8), Dot(u64, u64), Lily, Blank, UndoArt, SendArt, ArtPoll, Refresh, Preview, PerKey, Brightness, Glow, Poll, Export, Page, CopyKey, PasteKey, UndoKey, Assign(u64), Group(u64), Mod(u64), SaveKeys, ConfirmKeys, CancelKeys, KeysPoll, ReadKeys, ReadPoll, TestKeys, StartTest, StopTest, TestPoll, CloseSnapshot, EditSnapshot, Difference }
+@derive(Copy, Eq) pub enum Msg { Key(u64), Paint(u32), GlowPaint(u32), Tune(Dial, u8, bool), KeysOn, GlowOn, Overlay(bool), Layer, SelectAll, Clear, Undo, Inherit, SaveLighting, ConfirmLighting, CancelLighting, UnlockKeyboard, LightingPoll, Save, Load, Go(Section), Rotate, Ink(u8), Dot(u64, u64), Lily, Blank, UndoArt, SendArt, ArtPoll, Refresh, Preview, Poll, Export, Page, CopyKey, PasteKey, UndoKey, Assign(u64), Group(u64), Mod(u64), SaveKeys, ConfirmKeys, CancelKeys, KeysPoll, ReadKeys, ReadPoll, TestKeys, StartTest, StopTest, TestPoll, CloseSnapshot, EditSnapshot, Difference }
 @derive(Copy, Eq) struct Palette {
-    level: u8 = 4
-    glow: u8 = 0
-    base: [u8; 58] = [0; 58]
-    layer: [u8; 58] = [0; 58]
+    keys_on: bool = true
+    glow_on: bool = true
+    level: u8 = 100
+    glow_level: u8 = 100
+    glow: u32 = SLATE
+    base: [u32; 58] = [SLATE; 58]
+    layer: [u32; 58] = [0; 58]
 }
 @derive(Copy, Eq) pub enum Section { Keys, Lighting, Display, Device }
 struct State {
@@ -63,6 +64,7 @@ struct State {
     preview: Preview = Preview {}
     colors: Palette = Palette {}
     previous: Option<Palette> = .None
+    anchor: Palette = Palette {}
     selected: [bool; 58] = [false; 58]
     matches: i32 = 0
     notice: str = "Changes stay on this PC until you save to the keyboard."
@@ -73,34 +75,65 @@ struct State {
     overlay: bool = false
 }
 
-fn effective(s: State, i: u64) -> u8 {
-    tone_at(s.colors, s.overlay, i)
+fn effective(s: State, i: u64) -> u32 { colour_at(s.colors, s.overlay, i) }
+
+fn colour_at(colors: Palette, overlay: bool, i: u64) -> u32 {
+    if overlay && colors.layer[i] != 0 { colors.layer[i] - SET } else { colors.base[i] }
 }
 
-fn tone_at(colors: Palette, overlay: bool, i: u64) -> u8 {
-    let code = colors.layer[i]
-    if overlay && code > 0 { code - 1 } else { colors.base[i] }
+fn count_selected(s: State) -> u64 {
+    let count = 0u64
+    for picked in s.selected { if picked { count += 1 } }
+    count
 }
 
-fn paint(mut s: State, tone: u8, inherit: bool) {
-    if inherit && !s.overlay { return }
-    let before = s.colors
-    let changed = false
-    let picked = false
+// The colour shown in the inspector: the first selected key, or the first key.
+fn current_colour(s: State) -> u32 {
+    for i in 0..58 { if s.selected[i] { return effective(s, i) } }
+    effective(s, 0)
+}
+
+// Colour the selection, or every key when nothing is selected.
+fn paint(mut s: State, colour: u32, inherit: bool) {
+    let all = count_selected(s) == 0
     for i in 0..58 {
-        if !s.selected[i] { continue }
-        picked = true
-        if s.overlay {
-            let code = if inherit { 0u8 } else { tone + 1 }
-            if code != s.colors.layer[i] { changed = true }
-            s.colors.layer[i] = code
-        } else {
-            if tone != s.colors.base[i] { changed = true }
-            s.colors.base[i] = tone
+        if !all && !s.selected[i] { continue }
+        if s.overlay { s.colors.layer[i] = if inherit { 0 } else { SET + colour } }
+        else if !inherit { s.colors.base[i] = colour }
+    }
+}
+
+fn tune(mut s: State, dial: Dial, value: u8) {
+    let level = if value == 0 { 1u8 } else { value }
+    match dial {
+        .KeyLevel => s.colors.level = level
+        .GlowLevel => s.colors.glow_level = level
+        .GlowHue | .GlowSat => s.colors.glow = dialled(s.colors.glow, dial == .GlowHue, value)
+        .KeyHue | .KeySat => {
+            let colour = dialled(current_colour(s), dial == .KeyHue, value)
+            paint(mut s, colour, false)
         }
     }
-    if !picked { s.notice = "Select a key first" }
-    if changed { s.notice = "Unsaved changes"; s.previous = .Some(before) }
+}
+
+// Every lighting edit goes through here so a whole drag is one undo step.
+fn edit_light(mut s: State, msg: Msg) {
+    let before = s.colors
+    if msg is .Tune(dial, value, fresh) {
+        if fresh { s.anchor = before }
+        tune(mut s, dial, value)
+    } else {
+        s.anchor = before
+        match msg {
+            .Paint(colour) => paint(mut s, colour, false)
+            .Inherit => paint(mut s, 0, true)
+            .GlowPaint(colour) => s.colors.glow = colour
+            .KeysOn => s.colors.keys_on = !s.colors.keys_on
+            .GlowOn => s.colors.glow_on = !s.colors.glow_on
+            _ => {}
+        }
+    }
+    if before != s.colors { s.previous = .Some(s.anchor); s.notice = "Unsaved changes" }
 }
 
 fn edit(mut s: State, move msg: Msg) {
@@ -127,27 +160,19 @@ fn edit(mut s: State, move msg: Msg) {
         .Page => {
             if s.snapshot.visible { s.snapshot.page = (s.snapshot.page + 1) % 8 }
             else if s.layout.layers > 0 { s.page = (s.page + 1) % s.layout.layers } }
-        .SaveLighting | .ConfirmLighting | .CancelLighting | .UnlockKeyboard | .LightingPoll | .Save | .Load | .Export | .Refresh | .Preview | .PerKey | .Poll => {}
-        .Brightness | .Glow => {
-            s.previous = .Some(s.colors)
-            if msg == .Brightness { s.colors.level = if s.colors.level == 1 { 4 } else { s.colors.level - 1 } }
-            else { s.colors.glow = (s.colors.glow + 1) % 5 }
-            s.notice = "Unsaved changes"
-        }
+        .SaveLighting | .ConfirmLighting | .CancelLighting | .UnlockKeyboard | .LightingPoll | .Save | .Load | .Export | .Refresh | .Preview | .Poll => {}
+        .Paint(_) | .GlowPaint(_) | .Tune(_, _, _) | .KeysOn | .GlowOn | .Inherit => edit_light(mut s, msg)
+        .Overlay(on) => s.overlay = on
         .Key(i) => {
             if s.snapshot.visible { s.snapshot.target = i }
             else if s.section == .Keys { s.editor.target = i }
             else if i < 58 { s.selected[i] = !s.selected[i] }
         }
-        .Paint(tone) => paint(mut s, tone, false)
         .Rotate => s.landscape = !s.landscape
         .Ink(i) => s.art.ink = i
         .Dot(_, _) | .Lily | .Blank | .UndoArt => draw_art(mut s, msg)
         .SendArt | .ArtPoll => {}
-        .Layer => {
-            if s.section == .Display { s.display_layer = (s.display_layer + 1) % 8 }
-            else { s.overlay = !s.overlay }
-        }
+        .Layer => s.display_layer = (s.display_layer + 1) % 8
         .SelectAll => {
             if s.section == .Lighting { for i in 0..58 { s.selected[i] = true } }
         }
@@ -156,19 +181,13 @@ fn edit(mut s: State, move msg: Msg) {
             if s.previous is .Some(old) { s.colors = old; s.notice = "Undo applied" }
             s.previous = .None
         }
-        .Inherit => paint(mut s, 0, true)
     }
 }
 
-fn tile(tone: u8, selected: bool) -> ui.Style {
-    let bg = match tone {
-        1 => ui.Color { r: 0.0030, g: 0.1329, b: 0.2747, a: 1.0 }
-        2 => ui.Color { r: 0.1248, g: 0.0666, b: 0.4342, a: 1.0 }
-        3 => ui.Color { r: 0.3712, g: 0.0343, b: 0.1119, a: 1.0 }
-        _ => ui.Color { r: 0.0296, g: 0.0369, b: 0.0578, a: 1.0 }
-    }
-    ui.Style { bg: .Some(bg), radius: 9.0, border_w: if selected { 2.0 } else { 0.0 },
-        border: .Some(ui.Color { r: 0.7157, g: 0.9047, b: 1.0000, a: 1.0 }), color: .Some(ui.Color { r: 1.0000, g: 1.0000, b: 1.0000, a: 1.0 }) }
+// A key cap filled with one colour. Selection adds a bright outline.
+fn cap(fill: ui.Color, selected: bool) -> ui.Style {
+    ui.Style { bg: .Some(fill), radius: 9.0, corners: .Squircle, border_w: if selected { 3.0 } else { 0.0 },
+        border: .Some(rgb(if selected { 0xffffff } else { FILL })), color: .Some(ink_on(fill)), font: ui.Font.aligned(12.0, 0, .Center) }
 }
 
 // Lighting shows the key names of the layer being coloured.
@@ -177,40 +196,41 @@ fn label_layer(s: State) -> u64 {
     if s.overlay && s.layout.layers > 1 { 1 } else { 0 }
 }
 
-fn key(s: State, mut v: ui.View<Msg>, i: u64, styles: [ui.StyleId; 8]) {
+fn key(s: State, mut v: ui.View<Msg>, i: u64) {
+    let height = if i == 53 || i == 54 { 70.0f32 } else { 46.0f32 }
     if s.check.phase != .Idle {
-        let tone = if s.check.now[i] { 3u64 } else if s.check.seen[i] { 1u64 } else { 0u64 }
-        v.button_box("k$i", KEYS[i], .Fixed(52.0), .Fixed(if i == 53 || i == 54 { 70.0 } else { 46.0 }), styles[tone], .Key(i))
+        let fill = rgb(if s.check.now[i] { 0xbf2f63 } else if s.check.seen[i] { 0x0071e3 } else { FILL })
+        v.button_box("k$i", KEYS[i], .Fixed(52.0), .Fixed(height), v.style(cap(fill, false)), .Key(i))
         return
     }
-    let selected = if s.preview.phase != .Local && !s.preview.direct { false } else if s.snapshot.visible { s.snapshot.target == i } else if s.section == .Keys { s.editor.target == i } else { s.selected[i] }
     let index = s.snapshot.page * 58 + i
-    let tone = if s.preview.phase != .Local && !s.preview.direct { s.preview.tone.to_u64() } else if s.snapshot.visible {
-        if s.layout.layers == 8 && s.snapshot.labels[index] != s.layout.labels[index] { 3u64 } else { 0u64 }
-    } else if s.section == .Keys { 0u64 } else { effective(s, i).to_u64() }
-    let style = styles[tone + if selected { 4u64 } else { 0u64 }]
-    let height = if i == 53 || i == 54 { 70.0f32 } else { 46.0f32 }
+    let fill = rgb(FILL)
+    let selected = s.selected[i]
+    if s.snapshot.visible {
+        selected = s.snapshot.target == i
+        if s.layout.layers == 8 && s.snapshot.labels[index] != s.layout.labels[index] { fill = rgb(0xbf2f63) }
+    } else if s.section == .Keys { selected = s.editor.target == i }
+    else {
+        let colour = effective(s, i)
+        if s.colors.keys_on && value_of(colour) > 0 { fill = on_screen(colour) }
+    }
     let label = KEYS[i].clone()
     if s.snapshot.visible || s.layout.layers > 0 {
         let code = if s.snapshot.visible { s.snapshot.labels[index].clone() } else { s.layout.labels[label_layer(s) * 58 + i].clone() }
         label = friendly(code)
         if label.len > 12 { label = "..." }
     }
-    v.button_box("k$i", label, .Fixed(52.0), .Fixed(height), style, .Key(i))
+    v.button_box("k$i", label, .Fixed(52.0), .Fixed(height), v.style(cap(fill, selected)), .Key(i))
 }
 
-// Style IDs are frame-local. Share four swatches and their selected variants.
-fn key_styles(mut v: ui.View<Msg>, plain: ui.StyleId) -> [ui.StyleId; 8] {
-    let styles = [plain; 8]
-    for i in 0..4 {
-        styles[i] = v.style(tile(i.to_u8(), false))
-        styles[i + 4] = v.style(tile(i.to_u8(), true))
+fn board(s: State, mut v: ui.View<Msg>) {
+    // The case picks up the backlight colour on the Lighting page.
+    let shell = rgb(0x242426)
+    if s.section == .Lighting && s.check.phase == .Idle && s.colors.glow_on && value_of(s.colors.glow) > 0 {
+        shell = ui.Color.mix_srgb(shell, on_screen(s.colors.glow), 0.12 + 0.22 * s.colors.glow_level.to_f32() / 100.0)
     }
-    styles
-}
-
-fn board(s: State, mut v: ui.View<Msg>, styles: [ui.StyleId; 8]) {
-    v.row("keyboard", ui.Box { gap: 6.0 }) { mut v =>
+    let tray = v.style(ui.Style { bg: .Some(shell), radius: 16.0, corners: .Squircle, pad: ui.Insets.xy(18.0, 16.0) })
+    v.row("keyboard", ui.Box { w: .Hug, gap: 6.0, style: tray }) { mut v =>
         for col in 0..14 {
             if col == 7 { v.rect("split", ui.Box { w: .Fixed(64.0) }) }
             v.col("col$col", ui.Box { w: .Fixed(52.0), gap: 6.0 }) { mut v =>
@@ -219,41 +239,30 @@ fn board(s: State, mut v: ui.View<Msg>, styles: [ui.StyleId; 8]) {
                 for id in COLUMNS[col] {
                     if id == 58 { continue }
                     if id == 53 || id == 54 { v.rect("spacer", ui.Box { h: .Fixed(16.0) }) }
-                    key(s, mut v, id, styles)
+                    key(s, mut v, id)
                 }
             }
         }
     }
 }
 
-// The shortcut exists only while these buttons are on screen.
-fn select_buttons(mut v: ui.View<Msg>) {
-    v.button("selectAll", "Select all", .SelectAll)
-    v.button("clear", "Clear selection", .Clear)
-    // Blood reports the Windows Ctrl key as cmd.
-    v.key(.Char('a'), ui.Mods { cmd: true }, .SelectAll)
-}
-
 const PAGES: [Section; 4] = [.Keys, .Lighting, .Display, .Device]
 const PAGE_TITLES: [str; 4] = ["Keys", "Lighting", "Display", "Device"]
 
-fn sidebar(s: State, mut v: ui.View<Msg>, plain: ui.StyleId) {
-    let brand = v.style(ui.Style { font: ui.Font { size_pt: 16.0 } })
-    let on = v.style(tile(1, false))
+fn sidebar(s: State, mut v: ui.View<Msg>, l: Look) {
     // Page and file changes wait until the keyboard is idle.
     let idle = s.preview.phase == .Local && !s.snapshot.reading && !s.sending_art
-    v.col("sidebar", ui.Box { w: .Fixed(150.0), gap: 8.0 }) { mut v =>
-        v.text("brand", "Halcyon Studio", brand)
-        v.rect("below", ui.Box { h: .Fixed(12.0) })
+    v.col("sidebar", ui.Box { w: .Fixed(176.0), h: .Fill, gap: 4.0, style: l.sidebar }.with_pad_all(14.0)) { mut v =>
+        v.text_box("brand", "Halcyon Studio", .Fill, .Fixed(34.0), l.heading)
         for i in 0..4 {
-            let style = if s.section == PAGES[i] { on } else { plain }
-            if idle { v.button_box("page$i", PAGE_TITLES[i], .Fixed(150.0), .Fixed(36.0), style, .Go(PAGES[i])) }
-            else { v.text_box("page$i", PAGE_TITLES[i], .Fixed(150.0), .Fixed(36.0), style) }
+            let style = if s.section == PAGES[i] { l.nav_on } else { l.nav }
+            if idle { v.button_box("page$i", PAGE_TITLES[i], .Fill, .Fixed(32.0), style, .Go(PAGES[i])) }
+            else { v.text_box("page$i", PAGE_TITLES[i], .Fill, .Fixed(32.0), style) }
         }
-        v.rect("above", ui.Box { h: .Fixed(12.0) })
+        v.spacer("push", .Fill, .Fill)
         if idle {
-            v.button_box("load", "Open...", .Fixed(150.0), .Hug, plain, .Load)
-            v.button_box("save", "Save as...", .Fixed(150.0), .Hug, plain, .Save)
+            v.button_box("load", "Open...", .Fill, .Fixed(30.0), l.plain, .Load)
+            v.button_box("save", "Save as...", .Fill, .Fixed(30.0), l.plain, .Save)
         }
     }
 }
@@ -270,12 +279,13 @@ fn draw(s: State, mut v: ui.View<Msg>) {
         }
         return
     }
-    v.row("studio", ui.Box { gap: 28.0 }.with_pad_all(28.0)) { mut v =>
-        sidebar(s, mut v, plain)
-        v.col("content", ui.Box { gap: 20.0 }) { mut v =>
+    let l = look(mut v)
+    v.row("studio", ui.Box { h: .Fill, style: l.window }) { mut v =>
+        sidebar(s, mut v, l)
+        v.col("content", ui.Box { h: .Fill, gap: 14.0 }.with_pad_all(22.0)) { mut v =>
             match s.section {
                 .Keys => keys_page(s, mut v, title, plain)
-                .Lighting => lighting_page(s, mut v, title, plain)
+                .Lighting => lighting_page(s, mut v, l)
                 .Display => {
                     v.text("title", "Display", title)
                     v.text("status", s.notice, plain)
@@ -300,8 +310,7 @@ fn keys_page(s: State, mut v: ui.View<Msg>, title: ui.StyleId, plain: ui.StyleId
     }
     if s.snapshot.visible {
         snapshot_controls(s, mut v, plain)
-        let styles = key_styles(mut v, plain)
-        board(s, mut v, styles)
+        board(s, mut v)
         snapshot_details(s, mut v, plain)
         return
     }
@@ -316,53 +325,35 @@ fn keys_page(s: State, mut v: ui.View<Msg>, title: ui.StyleId, plain: ui.StyleId
         if s.matches == 1 && !s.snapshot.reading { v.button("read", "Compare with keyboard", .ReadKeys) }
         if !s.layout.keys_only { v.button("export", "Export Vial copy...", .Export) }
     }
-    let styles = key_styles(mut v, plain)
-    board(s, mut v, styles)
+    board(s, mut v)
     key_actions(s, mut v, plain)
 }
 
-fn lighting_page(s: State, mut v: ui.View<Msg>, title: ui.StyleId, plain: ui.StyleId) {
+fn lighting_page(s: State, mut v: ui.View<Msg>, l: Look) {
     let local = s.preview.phase == .Local
-    let solid = !local && !s.preview.direct
-    v.row("header", ui.Box { gap: 24.0 }) { mut v =>
-        v.text("title", "Lighting", title)
-        if local && s.matches == 1 { v.button("saveLighting", "Save to keyboard", .SaveLighting) }
-        if !local { v.button("preview", preview_label(s.preview), .Preview) }
-        let busy = s.preview.phase != .Live
-        v.text("status", if local { s.notice.clone() }
-            else if solid { "${if busy { "Updating" } else { "Whole keyboard" }}    /    ${TONES[s.preview.tone.to_u64()]}" }
-            else if busy { "Updating per-key preview..." } else { "Per-key preview" }, plain)
-    }
-    if solid { v.text("scope", "Choose a swatch for both halves. Stop preview to edit individual keys.", plain) }
-    else {
-        v.row("tools", ui.Box { gap: 12.0 }) { mut v =>
-            v.button("layer", if s.overlay { "Layer 1" } else { "Base layer" }, .Layer)
-            select_buttons(mut v)
-            v.button("undo", "Undo", .Undo)
-            if s.overlay { v.button("inherit", "Use base colour", .Inherit) }
-            if local && s.matches == 1 {
-                v.button("perkey", "Preview per key", .PerKey)
-                v.button("preview", preview_label(s.preview), .Preview)
-            }
+    let status = if local { s.notice.clone() } else if s.preview.phase == .Live { "Live on the keyboard. Nothing is saved yet." } else { "Updating the keyboard..." }
+    header(mut v, l, "Lighting", status, if local && s.matches == 1 { "Save to keyboard" } else { "" }, .SaveLighting)
+    v.row("tools", ui.Box { gap: 8.0, h: .Fixed(30.0), align: .Center }) { mut v =>
+        segments(mut v, "layers", ["Base layer", "Layer 1"], if s.overlay { 1 } else { 0 }, 190.0, |i| .Overlay(i == 1))
+        push(mut v, "selectAll", "Select all", l.plain, .SelectAll)
+        push(mut v, "clear", "Clear selection", l.plain, .Clear)
+        if s.previous is .Some(_) { push(mut v, "undo", "Undo", l.plain, .Undo) }
+        if s.overlay { push(mut v, "inherit", "Use base colour", l.plain, .Inherit) }
+        // Blood reports the Windows Ctrl key as cmd.
+        v.key(.Char('a'), ui.Mods { cmd: true }, .SelectAll)
+        v.key(.Char('z'), ui.Mods { cmd: true }, .Undo)
+        v.spacer("push", .Fill, .Fixed(1.0))
+        if s.matches == 1 {
+            v.text_box("liveLabel", "Live preview", .Hug, .Hug, l.body)
+            switch(mut v, "live", "Live preview", !local, .Preview)
         }
     }
-    let styles = key_styles(mut v, plain)
-    board(s, mut v, styles)
-    let count = 0u64
-    for picked in s.selected { if picked { count += 1 } }
-    v.text("hint", if solid { "Temporary solid colour. Your per-key profile stays unchanged." }
-        else { "$count selected    /    Click keys to toggle, then choose a colour." }, plain)
-    v.row("palette", ui.Box { gap: 10.0 }) { mut v =>
-        for i in 0..4 {
-            let style = styles[if solid && s.preview.tone.to_u64() == i { i + 4 } else { i }]
-            v.button_box("tone$i", TONES[i], .Fixed(114.0), .Fixed(40.0), style, .Paint(i.to_u8()))
-        }
-        if !solid {
-            let level = s.colors.level.to_u64() * 25
-            let glow = if s.colors.glow == 4 { "Off" } else { TONES[s.colors.glow.to_u64()] }
-            v.button("brightness", "Brightness $level%", .Brightness)
-            v.button("glow", "Underglow $glow", .Glow)
-        }
+    board(s, mut v)
+    let count = count_selected(s)
+    let scope = if count == 0 || count == 58 { "All keys" } else if count == 1 { "1 key selected" } else { "$count keys selected" }
+    v.row("groups", ui.Box { w: .Fixed(912.0), gap: 14.0 }) { mut v =>
+        light_card(mut v, l, true, scope, s.colors.keys_on, current_colour(s), s.colors.level)
+        light_card(mut v, l, false, "Underside glow", s.colors.glow_on, s.colors.glow, s.colors.glow_level)
     }
 }
 
@@ -397,7 +388,7 @@ pub fn main() -> u8 {
             if arg == "--inspect" { return inspect() }
         }
         if !gpu { let _ = Files.prepare_window() }
-        let exit_code = ui.app.run("Halcyon Studio", 1140.0, 680.0, State { matches: Discovery.scan() }, draw,
+        let exit_code = ui.app.run("Halcyon Studio", 1140.0, 740.0, State { matches: Discovery.scan() }, draw,
             |mut s, move msg, mut cmds| {
                 if s.sending_art || msg == .SendArt || msg == .ArtPoll {
                     send_artwork(mut s, msg, mut cmds)
@@ -409,7 +400,7 @@ pub fn main() -> u8 {
                     save_lighting(mut s, msg, mut cmds)
                 } else if msg == .ReadKeys || msg == .ReadPoll { read_snapshot(mut s, msg == .ReadKeys, mut cmds) }
                 else if msg == .Refresh { s.matches = Discovery.scan() }
-                else if msg == .Poll || msg == .PerKey || msg == .Preview || s.preview.phase != .Local {
+                else if msg == .Poll || msg == .Preview || s.preview.phase != .Local {
                     preview_step(mut s, msg, mut cmds)
                 } else { handle(mut s, move msg) }
             })
@@ -430,64 +421,82 @@ test "one gesture spans both halves and undo restores both" {
     let s = State {}
     edit(mut s, .Key(0))
     edit(mut s, .Key(57))
-    edit(mut s, .Paint(2))
-    assert effective(s, 0) == 2 && effective(s, 57) == 2
-    assert effective(s, 1) == 0
-    edit(mut s, .Clear)
-    edit(mut s, .Paint(1))
+    edit(mut s, .Paint(IRIS))
+    assert effective(s, 0) == IRIS && effective(s, 57) == IRIS
+    assert effective(s, 1) == SLATE
     edit(mut s, .Undo)
-    assert effective(s, 0) == 0 && effective(s, 57) == 0
+    assert effective(s, 0) == SLATE && effective(s, 57) == SLATE
 }
 
 test "layer inherits until overridden and reset follows base" {
     let s = State {}
     edit(mut s, .Key(48))
-    edit(mut s, .Paint(3))
-    edit(mut s, .Layer)
-    assert effective(s, 48) == 3
+    edit(mut s, .Paint(ROSE))
+    edit(mut s, .Overlay(true))
+    assert effective(s, 48) == ROSE
     edit(mut s, .Paint(0))
-    assert effective(s, 48) == 0
-    edit(mut s, .Layer)
-    edit(mut s, .Paint(1))
-    edit(mut s, .Layer)
+    assert effective(s, 48) == 0 && s.colors.base[48] == ROSE
+    edit(mut s, .Overlay(false))
+    edit(mut s, .Paint(OCEAN))
+    edit(mut s, .Overlay(true))
     assert effective(s, 48) == 0
     edit(mut s, .Inherit)
-    assert effective(s, 48) == 1
+    assert effective(s, 48) == OCEAN
     edit(mut s, .Undo)
     assert effective(s, 48) == 0
 }
 
-test "select all colours every key, spares underglow and undoes in one step" {
+test "colouring with nothing or everything selected spares the backlight and undoes once" {
     let s = State {}
-    edit(mut s, .Key(3))
-    edit(mut s, .Paint(3))
-    edit(mut s, .Glow)
+    edit(mut s, .GlowPaint(OCEAN))
     let before = s.colors
+    edit(mut s, .Paint(IRIS))
+    for i in 0..58 { assert s.colors.base[i] == IRIS }
+    edit(mut s, .Undo)
+    assert s.colors == before
     edit(mut s, .SelectAll)
-    edit(mut s, .Paint(2))
-    for i in 0..58 { assert s.selected[i] && s.colors.base[i] == 2 }
-    assert s.colors.glow == before.glow && s.colors.level == before.level
+    edit(mut s, .Paint(ROSE))
+    for i in 0..58 { assert s.selected[i] && s.colors.base[i] == ROSE }
+    assert s.colors.glow == OCEAN
     edit(mut s, .Undo)
     assert s.colors == before
     edit(mut s, .Clear)
     edit(mut s, .Go(.Keys))
     edit(mut s, .SelectAll)
-    for picked in s.selected { assert !picked }
+    assert count_selected(s) == 0
 }
 
-test "selection toggles and palette covers all keys" {
+test "a slider drag is one undo step even when it starts in place" {
     let s = State {}
-    for i in 0..58 { edit(mut s, .Key(i)) }
-    edit(mut s, .Key(13))
-    edit(mut s, .Paint(1))
-    for i in 0..58 { assert effective(s, i) == if i == 13 { 0u8 } else { 1u8 } }
+    edit(mut s, .Key(3))
+    edit(mut s, .Paint(OCEAN))
+    edit(mut s, .Tune(.KeySat, 255, true))
+    let before = s.colors
+    edit(mut s, .Tune(.KeyHue, 141, true))
+    edit(mut s, .Tune(.KeyHue, 20, false))
+    edit(mut s, .Tune(.KeyHue, 85, false))
+    assert effective(s, 3) == 0x55ff73 && effective(s, 4) == SLATE
+    edit(mut s, .Undo)
+    assert s.colors == before
+    edit(mut s, .Tune(.GlowLevel, 0, true))
+    assert s.colors.glow_level == 1 && s.colors.level == 100
+}
+
+test "switching a light off keeps its colour" {
+    let s = State {}
+    edit(mut s, .GlowPaint(ROSE))
+    edit(mut s, .GlowOn)
+    edit(mut s, .KeysOn)
+    assert !s.colors.glow_on && !s.colors.keys_on && s.colors.glow == ROSE
+    edit(mut s, .GlowOn)
+    assert s.colors.glow_on && s.colors.glow == ROSE
 }
 
 test "pages keep their drafts and leaving a comparison closes it" {
     let s = State {}
     let _ = open_document(mut s, sample_encoder())
     edit(mut s, .Key(5))
-    edit(mut s, .Paint(2))
+    edit(mut s, .Paint(IRIS))
     edit(mut s, .Go(.Keys))
     edit(mut s, .Key(1))
     edit(mut s, .Assign(4))
@@ -498,7 +507,7 @@ test "pages keep their drafts and leaving a comparison closes it" {
     edit(mut s, .Layer)
     assert s.display_layer == 1 && !s.overlay
     edit(mut s, .Go(.Lighting))
-    assert effective(s, 5) == 2 && s.layout.labels[1] == "KC_A" && label_layer(s) == 0
+    assert effective(s, 5) == IRIS && s.layout.labels[1] == "KC_A" && label_layer(s) == 0
     edit(mut s, .Go(.Keys))
     assert s.editor.target == 1 && binding(s) == "KC_A"
 }

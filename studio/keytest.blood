@@ -83,8 +83,7 @@ fn test_view(s: State, mut v: ui.View<Msg>, plain: ui.StyleId) {
     for found in s.check.seen { if found { count += 1 } }
     v.text("count", if count == 58 { "All 58 keys detected" } else { "$count of 58 keys detected" }, plain)
     v.text("legend", "Pink is held now. Blue has been detected. Keys still type and open menus while testing.", plain)
-    let styles = key_styles(mut v, plain)
-    board(s, mut v, styles)
+    board(s, mut v)
     let knob = if s.check.knob { "held now" } else if s.check.knob_seen { "detected" } else { "not detected yet" }
     v.text("knob", "Right encoder press    /    $knob", plain)
     v.button("stopTest", "Finish and lock", .StopTest)

@@ -27,7 +27,16 @@ function Wait-Name($name) {
     }
     throw "Missing: $name"
 }
-function Invoke-Name($name) { (Wait-Name $name).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
+# Switches and text can share a name with a button, so press the first one that can be pressed.
+function Invoke-Name($name) {
+    [void](Wait-Name $name)
+    foreach ($found in $script:root.FindAll('Descendants', $condition::new($element::NameProperty, $name))) {
+        $pattern = $null
+        if ($found.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern, [ref]$pattern)) { $pattern.Invoke(); return }
+        if ($found.TryGetCurrentPattern([Windows.Automation.TogglePattern]::Pattern, [ref]$pattern)) { $pattern.Toggle(); return }
+    }
+    throw "Cannot press: $name"
+}
 function Assert-Name($name) { [void](Wait-Name $name) }
 # Every button must fit inside the window.
 function Test-Page($label) {
@@ -57,13 +66,17 @@ try {
         $app.Refresh()
     }
     $root = $element::FromHandle($app.MainWindowHandle)
-    $hint = 'selected    /    Click keys to toggle, then choose a colour.'
-    Assert-Name "0 $hint"
-    Invoke-Name 'Select all'; Assert-Name "58 $hint"
-    Invoke-Name 'Iris'; Invoke-Name 'Undo'; Assert-Name 'Undo applied'
-    Invoke-Name 'Base layer'; Assert-Name 'Use base colour'
+    Assert-Name 'All keys'
     Test-Page 'lighting'
-    Invoke-Name 'Layer 1'; Invoke-Name 'Clear selection'; Assert-Name "0 $hint"
+    Invoke-Name 'Esc'; Assert-Name '1 key selected'
+    Invoke-Name 'Keys Green'; Assert-Name 'Unsaved changes'
+    Invoke-Name 'Undo'; Assert-Name 'Undo applied'
+    Invoke-Name 'Select all'; Assert-Name 'All keys'
+    Invoke-Name 'Keys Red'; Invoke-Name 'Keys colour'; Invoke-Name 'Backlight Ocean'
+    Invoke-Name 'Layer 1'; Assert-Name 'Use base colour'
+    Invoke-Name 'Clear selection'; Invoke-Name 'Backlight lighting'; Assert-Name 'Turn this on to choose a colour and brightness.'
+    Test-Page 'lighting-edited'
+    Invoke-Name 'Base layer'
     Invoke-Name 'Display'; Invoke-Name 'Cream'; Invoke-Name 'Row 1, column 1, Navy'; Assert-Name 'Row 1, column 1, Cream'
     Test-Page 'display'
     Invoke-Name 'Undo'; Assert-Name 'Row 1, column 1, Navy'
@@ -84,7 +97,7 @@ try {
         Invoke-Name 'Device'; Invoke-Name 'Test keys'; Assert-Name 'Unlock and test'
         Invoke-Name 'Cancel'; Assert-Name 'Key test cancelled'
     }
-    Invoke-Name 'Lighting'; Assert-Name "0 $hint"
+    Invoke-Name 'Lighting'; Assert-Name 'All keys'
     Write-Output "PASS window pages$(if ($Keyboard) { ' and read-only keyboard flows' })"
 } finally {
     if (!$app.HasExited) { [void]$app.CloseMainWindow(); [void]$app.WaitForExit(3000) }
