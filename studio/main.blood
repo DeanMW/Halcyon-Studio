@@ -193,8 +193,8 @@ fn key(s: State, mut v: ui.View<Msg>, i: u64, styles: [ui.StyleId; 8]) {
     let label = KEYS[i].clone()
     if s.snapshot.visible || s.layout.layers > 0 {
         let code = if s.snapshot.visible { s.snapshot.labels[index].clone() } else { s.layout.labels[label_layer(s) * 58 + i].clone() }
-        label = std.text.strip_prefix(code, "KC_") catch { _ => code.clone() }
-        if label.len > 6 { label = "..." }
+        label = friendly(code)
+        if label.len > 12 { label = "..." }
     }
     v.button_box("k$i", label, .Fixed(52.0), .Fixed(height), style, .Key(i))
 }

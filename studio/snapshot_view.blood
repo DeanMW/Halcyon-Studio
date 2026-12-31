@@ -75,14 +75,14 @@ fn snapshot_details(s: State, mut v: ui.View<Msg>, plain: ui.StyleId) {
         for i in 0..3 {
             let at = s.snapshot.page * 3 + i
             if s.snapshot.knob[at] != s.layout.knob[at] {
-                v.text("knob$i", "Encoder ${KNOB[i]}    /    Keyboard ${s.snapshot.knob[at]}    /    Draft ${s.layout.knob[at]}", plain)
+                v.text("knob$i", "Encoder ${KNOB[i]}    /    Keyboard ${friendly(s.snapshot.knob[at])}    /    Draft ${friendly(s.layout.knob[at])}", plain)
             }
         }
     }
     if s.snapshot.target == 58 { v.text("pick", "Select a key to inspect its binding.", plain); return }
     let i = s.snapshot.page * 58 + s.snapshot.target
-    v.text("device-code", "Keyboard    ${s.snapshot.labels[i]}", plain)
-    if s.layout.layers == 8 { v.text("draft-code", "Draft    ${s.layout.labels[i]}", plain) }
+    v.text("device-code", "Keyboard    ${described(s.snapshot.labels[i])}", plain)
+    if s.layout.layers == 8 { v.text("draft-code", "Draft    ${described(s.layout.labels[i])}", plain) }
 }
 
 // Build a readable draft from a snapshot. It is marked so it never passes for a full Vial backup.

@@ -21,7 +21,7 @@ The following capabilities work with the owner's keyboard.
 | 1. Display | Send artwork and layer labels to the left TFT and verify rotation, refresh and offline behaviour |
 | 2. Key and encoder programming | Write changes safely from Studio, read back and restore a backup without Vial |
 | 3. Advanced controls | Cover relied-on settings, unlock and diagnostics. The owner's backup uses no macros, combos, tap dance or overrides, so their editors are low priority |
-| 4. Interface and performance | Finish the visual keyboard and Apple-inspired workflows, accessibility, scaling and resource checks |
+| 4. Interface and performance | Sidebar pages and readable key names are done. Finish unsaved-change status, keyboard use, scaling and contrast |
 | 5. Release and recovery | Validate installation, rollback, disconnects and one week of Studio-only use |
 
 Optional features below are excluded.

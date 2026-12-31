@@ -282,3 +282,9 @@ Blood check, 50 tests and build passed, along with all five host simulations. Wi
 Replaced the mixed toolbars with Keys, Lighting, Display and Device pages. Each page shows only its own controls and has one Save to keyboard action. Drafts persist between pages. Navigation pauses during a live preview or keyboard read. Reading the keyboard with no layout open now starts a draft directly. The window opens at 1140 by 680. Keyboard write code did not change.
 
 Added tests/ui.ps1, which drives every page and checks that no button is cut off. With -Keyboard it also reads the attached board, prepares one encoder change and cancels. It never confirms a write. Its screenshots showed that comparison ignored encoder changes, so the view now reports keys and encoder actions separately.
+
+## Readable key names
+
+The keyboard, encoder, picker, comparison and save review now use names such as Vol +, Layer 1 and Ctrl+Home. The selected key also shows its exact Vial name. Files and keyboard writes keep the Vial names. Shifted symbols follow the US layout. Unfamiliar values are shown unchanged. Media keys use three picker rows.
+
+Blood check, 52 tests and build passed, including a check that names stay distinct. All five host simulations and tests/ui.ps1 with -Keyboard passed. One measure.ps1 run recorded 6.73 ms selection p95, 112 MiB working set and no idle CPU over five seconds.

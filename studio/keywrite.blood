@@ -67,7 +67,7 @@ fn plan_keys(mut s: State, bytes: [u8]) -> str {
                     let at = 1008 + page * 120 + r * 12 + c * 2
                     s.key_save.packet[at] = (code / 256).to_u8()
                     s.key_save.packet[at + 1] = (code % 256).to_u8()
-                    s.key_save.lines.push("Layer $page    /    ${KEYS[id]}    /    ${labels[i]}  to  ${s.layout.labels[i]}")
+                    s.key_save.lines.push("Layer $page    /    ${KEYS[id]}    /    ${friendly(labels[i])}  to  ${friendly(s.layout.labels[i])}")
                 } else { unsupported += 1 }
             }
         }
@@ -80,7 +80,7 @@ fn plan_keys(mut s: State, bytes: [u8]) -> str {
             if known {
                 s.key_save.packet[1968 + i * 2] = (code / 256).to_u8()
                 s.key_save.packet[1969 + i * 2] = (code % 256).to_u8()
-                s.key_save.lines.push("Layer ${i / 3}    /    Encoder ${KNOB[i % 3]}    /    ${knob[i]}  to  ${s.layout.knob[i]}")
+                s.key_save.lines.push("Layer ${i / 3}    /    Encoder ${KNOB[i % 3]}    /    ${friendly(knob[i])}  to  ${friendly(s.layout.knob[i])}")
             } else { unsupported += 1 }
         } else { unsupported += 1 }
     }

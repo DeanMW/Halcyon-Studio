@@ -73,14 +73,14 @@ try {
     Test-Page 'keys-empty'
     if ($Keyboard) {
         Invoke-Name 'Read keyboard'; Assert-Name 'Keyboard keys loaded. Use Save as to keep a backup.'
-        Invoke-Name 'Turn right    KC_VOLU'; Invoke-Name 'Navigation'; Invoke-Name 'With Ctrl'; Invoke-Name 'Home'
-        Assert-Name 'Encoder Turn right    LCTL(KC_HOME)'
+        Invoke-Name 'Turn right    Vol +'; Invoke-Name 'Navigation'; Invoke-Name 'With Ctrl'; Invoke-Name 'Home'
+        Assert-Name 'Encoder Turn right    Ctrl+Home    (LCTL(KC_HOME))'
         foreach ($group in 'Letters', 'Numbers', 'Function', 'Numpad', 'Layers', 'Mouse', 'Common', 'Media') { Invoke-Name $group; Test-Page "keys-$($group.ToLower())" }
-        Invoke-Name 'Save to keyboard'; Assert-Name 'Layer 0    /    Encoder Turn right    /    KC_VOLU  to  LCTL(KC_HOME)'
+        Invoke-Name 'Save to keyboard'; Assert-Name 'Layer 0    /    Encoder Turn right    /    Vol +  to  Ctrl+Home'
         Invoke-Name 'Cancel'; Assert-Name 'Key save cancelled'
         Invoke-Name 'Compare with keyboard'; Assert-Name 'Keyboard compared with your draft    /    0 key differences    /    1 encoder difference'
         Test-Page 'compare'
-        Invoke-Name 'Back to editing'; Invoke-Name 'Undo binding'; Assert-Name 'Turn right    KC_VOLU'
+        Invoke-Name 'Back to editing'; Invoke-Name 'Undo binding'; Assert-Name 'Turn right    Vol +'
         Invoke-Name 'Device'; Invoke-Name 'Test keys'; Assert-Name 'Unlock and test'
         Invoke-Name 'Cancel'; Assert-Name 'Key test cancelled'
     }

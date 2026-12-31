@@ -1,0 +1,81 @@
+namespace studio
+
+// Short names for people. Files and the keyboard keep the Vial names.
+const NAMES: [[str; 2]; 86] = [
+    ["KC_NO", "None"], ["KC_TRNS", "Lower layer"], ["KC_ESCAPE", "Esc"], ["KC_ENTER", "Enter"], ["KC_TAB", "Tab"],
+    ["KC_SPACE", "Space"], ["KC_BSPACE", "Bksp"], ["KC_DELETE", "Del"], ["KC_CAPSLOCK", "Caps"], ["KC_MINUS", "-"],
+    ["KC_EQUAL", "="], ["KC_LBRACKET", "["], ["KC_RBRACKET", "]"], ["KC_BSLASH", "\\"], ["KC_SCOLON", ";"],
+    ["KC_QUOTE", "'"], ["KC_GRAVE", "`"], ["KC_COMMA", ","], ["KC_DOT", "."], ["KC_SLASH", "/"],
+    ["KC_NONUS_HASH", "ISO #"], ["KC_NONUS_BSLASH", "ISO \\"], ["KC_LCTRL", "L Ctrl"], ["KC_LSHIFT", "L Shift"], ["KC_LALT", "L Alt"],
+    ["KC_LGUI", "L Win"], ["KC_RCTRL", "R Ctrl"], ["KC_RSHIFT", "R Shift"], ["KC_RALT", "R Alt"], ["KC_RGUI", "R Win"],
+    ["KC_PSCREEN", "Print Screen"], ["KC_SCROLLLOCK", "Scroll Lock"], ["KC_PAUSE", "Pause"], ["KC_INSERT", "Ins"], ["KC_HOME", "Home"],
+    ["KC_END", "End"], ["KC_PGUP", "Page up"], ["KC_PGDOWN", "Page down"], ["KC_LEFT", "Left"], ["KC_RIGHT", "Right"],
+    ["KC_UP", "Up"], ["KC_DOWN", "Down"], ["KC_APPLICATION", "Menu"], ["KC_NUMLOCK", "Num Lock"], ["KC_KP_SLASH", "Num /"],
+    ["KC_KP_ASTERISK", "Num *"], ["KC_KP_MINUS", "Num -"], ["KC_KP_PLUS", "Num +"], ["KC_KP_ENTER", "Num Enter"], ["KC_KP_DOT", "Num ."],
+    ["KC_PWR", "Power"], ["KC_SLEP", "Sleep"], ["KC_WAKE", "Wake"], ["KC_MUTE", "Mute"], ["KC_VOLU", "Vol +"],
+    ["KC_VOLD", "Vol -"], ["KC_MNXT", "Next track"], ["KC_MPRV", "Prev track"], ["KC_MSTP", "Stop"], ["KC_MPLY", "Play / pause"],
+    ["KC_MSEL", "Media player"], ["KC_EJCT", "Eject"], ["KC_MAIL", "Mail"], ["KC_CALC", "Calculator"], ["KC_MYCM", "My computer"],
+    ["KC_WSCH", "Web search"], ["KC_WHOM", "Web home"], ["KC_WBAK", "Web back"], ["KC_WFWD", "Web forward"], ["KC_WSTP", "Web stop"],
+    ["KC_WREF", "Web refresh"], ["KC_WFAV", "Favourites"], ["KC_MFFD", "Fast forward"], ["KC_MRWD", "Rewind"], ["KC_BRIU", "Screen +"],
+    ["KC_BRID", "Screen -"], ["KC_MS_U", "Mouse up"], ["KC_MS_D", "Mouse down"], ["KC_MS_L", "Mouse left"], ["KC_MS_R", "Mouse right"],
+    ["KC_WH_U", "Wheel up"], ["KC_WH_D", "Wheel down"], ["KC_WH_L", "Wheel left"], ["KC_WH_R", "Wheel right"], ["RM_TOGG", "Lights"],
+    ["RM_ON", "Lights on"]
+]
+const LIGHTS: [[str; 2]; 11] = [
+    ["RM_OFF", "Lights off"], ["RM_NEXT", "Effect +"], ["RM_PREV", "Effect -"], ["RM_HUEU", "Hue +"], ["RM_HUED", "Hue -"],
+    ["RM_SATU", "Colour +"], ["RM_SATD", "Colour -"], ["RM_VALU", "Bright +"], ["RM_VALD", "Bright -"], ["RM_SPDU", "Speed +"], ["RM_SPDD", "Speed -"]
+]
+// US shifted characters, matching the unshifted names above.
+const SHIFTED: [[str; 2]; 21] = [
+    ["1", "!"], ["2", "@"], ["3", "#"], ["4", "$$"], ["5", "%"], ["6", "^"], ["7", "&"], ["8", "*"], ["9", "("], ["0", ")"],
+    ["-", "_"], ["=", "+"], ["[", "{"], ["]", "}"], ["\\", "|"], [";", ":"], ["'", "\""], ["`", "~"], [",", "<"], [".", ">"], ["/", "?"]
+]
+// Longer modifier names come first only where one is a prefix of another.
+const PREFIXES: [[str; 2]; 20] = [
+    ["KC_KP_", "Num "], ["KC_BTN", "Mouse "], ["KC_", ""], ["MO(", "Layer "], ["TG(", "Toggle "], ["OSL(", "Next key "], ["TO(", "Go to "],
+    ["LSFT(", "Shift+"], ["LCTL(", "Ctrl+"], ["LALT(", "Alt+"], ["LGUI(", "Win+"], ["C_S(", "Ctrl+Shift+"], ["LCA(", "Ctrl+Alt+"],
+    ["LSA(", "Shift+Alt+"], ["MEH(", "Ctrl+Shift+Alt+"], ["LCG(", "Ctrl+Win+"], ["SGUI(", "Shift+Win+"], ["LAG(", "Alt+Win+"],
+    ["LCAG(", "Ctrl+Alt+Win+"], ["HYPR(", "Ctrl+Shift+Alt+Win+"]
+]
+
+fn friendly(name: str) -> str {
+    for pair in NAMES { if pair[0] == name { return pair[1].clone() } }
+    for pair in LIGHTS { if pair[0] == name { return pair[1].clone() } }
+    for pair in PREFIXES {
+        if !std.text.starts_with(name, pair[0]) { continue }
+        let rest = std.text.strip_prefix(name, pair[0]) catch { _ => return name.clone() }
+        if !std.text.ends_with(pair[0], "(") { return "${pair[1]}$rest" }
+        let inner = std.text.strip_suffix(rest, ")") catch { _ => return name.clone() }
+        let label = friendly(inner)
+        if pair[0] == "LSFT(" {
+            for shifted in SHIFTED { if shifted[0] == label { return shifted[1].clone() } }
+        }
+        return "${pair[1]}$label"
+    }
+    name.clone()
+}
+
+// Show the exact Vial name beside the friendly one where a key is inspected.
+fn described(name: str) -> str {
+    let label = friendly(name)
+    if label == name { label } else { "$label    ($name)" }
+}
+
+test "friendly names stay distinct for every writable key" {
+    let seen: Vec<str> = Vec.new()
+    for code in 0..0x784d {
+        // One full modifier page is enough. The others only change the prefix.
+        if code >= 0x0300 && code < 0x5200 { continue }
+        let name = key_name(code)
+        if std.text.starts_with(name, "Raw ") || key_code(name) == .None { continue }
+        let label = friendly(name)
+        assert label.len > 0
+        for old in seen { assert old != label }
+        seen.push(label)
+    }
+    assert friendly("LSFT(KC_4)") == "$$" && friendly("LSFT(KC_A)") == "Shift+A" && friendly("C_S(KC_ESCAPE)") == "Ctrl+Shift+Esc"
+    assert friendly("KC_KP_7") == "Num 7" && friendly("MO(2)") == "Layer 2" && friendly("KC_F12") == "F12" && friendly("KC_BTN1") == "Mouse 1"
+    assert described("KC_VOLU") == "Vol +    (KC_VOLU)"
+    // Unfamiliar values are shown unchanged.
+    for name in ["Raw 30721", "TD(0)", "LT1(KC_A)", "0-1"] { assert friendly(name) == name && described(name) == name }
+}
