@@ -13,7 +13,7 @@ The following capabilities work with the owner's keyboard.
 - Windows detection, capability checks and live binding comparisons
 - Firmware on both controllers with split RGB synchronization and recovery images
 - Private profile files, offline binding edits and verified migration between Vial layout shapes
-- Live per-key colour, layer selection, brightness and underglow previews
+- Live previews of any per-key and backlight colour, layer selection and separate brightness
 - Onboard lighting with USB on the left, verified after a power cycle with automatic Layer 1 colours
 
 | Remaining milestone | Completion check |
@@ -21,7 +21,7 @@ The following capabilities work with the owner's keyboard.
 | 1. Display | Send artwork and layer labels to the left TFT and verify rotation, refresh and offline behaviour |
 | 2. Key and encoder programming | Write changes safely from Studio, read back and restore a backup without Vial |
 | 3. Advanced controls | Cover relied-on settings, unlock and diagnostics. The owner's backup uses no macros, combos, tap dance or overrides, so their editors are low priority |
-| 4. Interface and performance | Sidebar pages and readable key names are done. Finish unsaved-change status, keyboard use, scaling and contrast |
+| 4. Interface and performance | Sidebar pages, readable key names and the dark visual redesign are done. Finish unsaved-change status, keyboard use, scaling and contrast |
 | 5. Release and recovery | Validate installation, rollback, disconnects and one week of Studio-only use |
 
 Optional features below are excluded.
@@ -86,7 +86,8 @@ Optional features below are excluded.
 ## 06 · Ship the first usable customization tools
 
 - [x] **Select all keys** in Lighting and live per-key preview. Put it beside Clear selection, support Ctrl+A in the lighting editor, select all 58 keys without changing underglow and let Undo reverse a bulk colour change in one step.
-- [x] Lighting editor with multi-select, colour swatches, brightness, layer overrides and separate underglow.
+- [x] Lighting editor with multi-select, layer overrides, any colour, and separate switches and brightness for keys and backlight.
+- [ ] Save any colour onto the keyboard. The installed firmware stores four fixed colours, so this needs a firmware update.
 - [ ] Display editor with a device-sized preview and supported text or layer widgets. Enable image transfer only after validating storage and upload support. Expose supported formats and size limits.
 - [ ] Provide named profiles, duplicate, export, validated import and restore. Mark what lives on the PC.
 

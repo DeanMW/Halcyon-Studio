@@ -56,29 +56,27 @@ fn undo_binding(mut s: State) {
     }
 }
 
-fn key_actions(s: State, mut v: ui.View<Msg>, plain: ui.StyleId) {
+fn key_actions(s: State, mut v: ui.View<Msg>, l: Look) {
     if s.layout.knob.len() > 0 {
-        v.row("knob", ui.Box { gap: 12.0 }) { mut v =>
-            v.text("encoder", "Right encoder", plain)
+        v.row("knob", ui.Box { gap: 8.0, h: .Fixed(30.0), align: .Center }) { mut v =>
+            v.text_box("encoder", "Right encoder", .Hug, .Hug, l.body)
             for i in 0..3 {
-                v.button("knob$i", "${KNOB[i]}    ${friendly(s.layout.knob[s.page * 3 + i])}", .Key(59 + i))
+                push(mut v, "knob$i", "${KNOB[i]}    ${friendly(s.layout.knob[s.page * 3 + i])}", if s.editor.target == 59 + i { l.primary } else { l.plain }, .Key(59 + i))
             }
         }
     }
-    let current = if s.editor.target == 58 { "Select a key" }
-        else if s.editor.target > 58 { "Encoder ${KNOB[s.editor.target - 59]}    ${described(binding(s))}" }
+    if s.editor.target == 58 { v.text("pick", "Select a key or encoder action to change it.", l.muted); return }
+    let current = if s.editor.target > 58 { "Encoder ${KNOB[s.editor.target - 59]}    ${described(binding(s))}" }
         else { described(binding(s)) }
-    v.row("assignment", ui.Box { gap: 12.0 }) { mut v =>
-        v.text("current", current, plain)
-        if s.editor.target != 58 {
-            v.button("copy", "Copy binding", .CopyKey)
-            if s.editor.copied.len > 0 {
-                v.button("paste", "Assign ${friendly(s.editor.copied)}", .PasteKey)
-            }
+    v.col("inspector", ui.Box { w: .Fixed(912.0), gap: 6.0, style: l.card }) { mut v =>
+        v.row("assignment", ui.Box { gap: 8.0, h: .Fixed(28.0), align: .Center }) { mut v =>
+            v.text_box("current", current, .Fill, .Hug, l.heading)
+            push(mut v, "copy", "Copy binding", l.plain, .CopyKey)
+            if s.editor.copied.len > 0 { push(mut v, "paste", "Assign ${friendly(s.editor.copied)}", l.plain, .PasteKey) }
+            if s.editor.undo.len > 0 { push(mut v, "undo-key", "Undo binding", l.plain, .UndoKey) }
         }
-        if s.editor.undo.len > 0 { v.button("undo-key", "Undo binding", .UndoKey) }
+        key_picker(s, mut v, l)
     }
-    if s.editor.target != 58 { key_picker(s, mut v) }
 }
 
 test "copy across keys, guard layer access and undo separately from lighting" {

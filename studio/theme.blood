@@ -28,10 +28,12 @@ fn text_style(size: f32, face: u8, ink: u32) -> ui.Style {
 fn look(mut v: ui.View<Msg>) -> Look {
     let primary = button_style(0x0071e3, ACCENT, .Center, ui.FACE_MEDIUM)
     primary.pressed_bg = .Some(rgb(0x005bb5))
+    let selected = primary
+    selected.font = ui.Font.aligned(13.0, ui.FACE_MEDIUM, .Left)
     Look {
         window: v.style(ui.Style { bg: .Some(rgb(0x1c1c1e)) })
         sidebar: v.style(ui.Style { bg: .Some(rgb(0x252527)) })
-        card: v.style(ui.Style { bg: .Some(rgb(CARD)), radius: 12.0, corners: .Squircle })
+        card: v.style(ui.Style { bg: .Some(rgb(CARD)), radius: 12.0, corners: .Squircle, pad: ui.Insets.xy(16.0, 12.0) })
         title: v.style(text_style(22.0, ui.FACE_MEDIUM, TEXT))
         heading: v.style(text_style(14.0, ui.FACE_MEDIUM, TEXT))
         body: v.style(text_style(13.0, 0, TEXT))
@@ -39,7 +41,7 @@ fn look(mut v: ui.View<Msg>) -> Look {
         plain: v.style(button_style(FILL, LINE, .Center, 0))
         primary: v.style(primary)
         nav: v.style(button_style(0x252527, FILL, .Left, 0))
-        nav_on: v.style(button_style(0x0071e3, ACCENT, .Left, ui.FACE_MEDIUM))
+        nav_on: v.style(selected)
     }
 }
 
@@ -57,7 +59,30 @@ fn header(mut v: ui.View<Msg>, l: Look, title: str, status: str, action: str, ms
     }
 }
 
-fn segments(mut v: ui.View<Msg>, key: str, labels: [str], choice: u64, width: f32, pick: |u64| -> Msg) {
+// A centred panel for confirmations and progress.
+fn sheet(s: State, mut v: ui.View<Msg>, l: Look, body: |mut ui.View<Msg>| -> ()) {
+    let panel = v.style(ui.Style { bg: .Some(rgb(CARD)), radius: 16.0, corners: .Squircle, pad: ui.Insets.xy(28.0, 24.0) })
+    v.col("sheet", ui.Box { h: .Fill, align: .Center, justify: .Center, style: l.window }) { mut v =>
+        v.col("panel", ui.Box { w: .Fixed(560.0), gap: 12.0, style: panel }) { mut v => body(mut v) }
+    }
+}
+
+fn choices(mut v: ui.View<Msg>, l: Look, cancel: Msg, action: str, msg: Msg) {
+    v.row("choices", ui.Box { gap: 10.0, justify: .End, pad: ui.Insets { left: 0.0, top: 8.0, right: 0.0, bottom: 0.0 } }) { mut v =>
+        push(mut v, "cancel", "Cancel", l.plain, cancel)
+        push(mut v, "confirm", action, l.primary, msg)
+    }
+}
+
+const LAYERS: [str; 8] = ["0", "1", "2", "3", "4", "5", "6", "7"]
+
+fn layer_picker(mut v: ui.View<Msg>, l: Look, count: u64, choice: u64, pick: |u64| -> Msg) {
+    v.text_box("layerLabel", "Layer", .Hug, .Hug, l.body)
+    segments(mut v, "layers", "Show layer ", LAYERS[..count], choice, count.to_f32() * 34.0 + 4.0, pick)
+}
+
+// `prefix` names each part for screen readers when its label is too short to stand alone.
+fn segments(mut v: ui.View<Msg>, key: str, prefix: str, labels: [str], choice: u64, width: f32, pick: |u64| -> Msg) {
     let well = v.style(ui.Style { bg: .Some(rgb(CARD)), radius: 8.0, pad: ui.Insets.xy(2.0, 2.0) })
     let each = (width - 4.0) / labels.len().to_f32()
     v.row(key, ui.Box { w: .Fixed(width), h: .Fixed(30.0), style: well }) { mut v =>
@@ -66,6 +91,7 @@ fn segments(mut v: ui.View<Msg>, key: str, labels: [str], choice: u64, width: f3
             let style = v.style(ui.Style { bg: .Some(rgb(if on { 0x636366 } else { CARD })), hover_bg: .Some(rgb(if on { 0x636366 } else { FILL })),
                 color: .Some(rgb(TEXT)), radius: 6.0, font: ui.Font.aligned(12.0, if on { ui.FACE_MEDIUM } else { 0u8 }, .Center) })
             v.button_box("part$i", labels[i], .Fixed(each), .Fill, style, pick(i))
+            if prefix.len > 0 { v.describe_label("$prefix${labels[i]}") }
             v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
         }
     }
@@ -92,7 +118,7 @@ const TRACK: f32 = 240.0
 const KNOB_SIZE: f32 = 20.0
 
 // The first event of a drag, or any key press, starts one undo step.
-fn slider(mut v: ui.View<Msg>, l: Look, label: str, name: str, dial: Dial, value: u64, max: u64, colours: [ui.Color; 24]) {
+fn slider(mut v: ui.View<Msg>, l: Look, label: str, name: str, dial: Dial, value: u64, max: u64, colours: [ui.Color; 48]) {
     v.row(label, ui.Box { h: .Fixed(24.0), gap: 10.0, align: .Center }) { mut v =>
         v.text_box("label", label, .Fixed(76.0), .Hug, l.body)
         v.stack("bar", ui.Box { w: .Fixed(TRACK), h: .Fill }) { mut v =>
@@ -120,9 +146,9 @@ fn slider(mut v: ui.View<Msg>, l: Look, label: str, name: str, dial: Dial, value
                 v.row("line", ui.Box { w: .Fill, h: .Fill, align: .Center }) { mut v =>
                     let track = v.style(ui.Style { corners: .Capsule, clip_children: true })
                     v.row("track", ui.Box { w: .Fill, h: .Fixed(8.0), style: track }) { mut v =>
-                        for i in 0..24 {
+                        for i in 0..48 {
                             let part = v.style(ui.Style { bg: .Some(colours[i]) })
-                            v.rect("c$i", ui.Box { w: .Fixed(TRACK / 24.0), h: .Fill, style: part })
+                            v.rect("c$i", ui.Box { w: .Fixed(TRACK / 48.0), h: .Fill, style: part })
                         }
                     }
                 }
@@ -142,8 +168,7 @@ fn slider(mut v: ui.View<Msg>, l: Look, label: str, name: str, dial: Dial, value
 // One lighting group: colour presets, hue, strength and brightness.
 fn light_card(mut v: ui.View<Msg>, l: Look, keys: bool, detail: str, on: bool, colour: u32, level: u8) {
     let name = if keys { "Keys" } else { "Backlight" }
-    let inside = v.style(ui.Style { bg: .Some(rgb(CARD)), radius: 12.0, corners: .Squircle, pad: ui.Insets.xy(16.0, 12.0) })
-    v.col(name, ui.Box { gap: 8.0, style: inside }) { mut v =>
+    v.col(name, ui.Box { gap: 8.0, style: l.card }) { mut v =>
         v.row("top", ui.Box { h: .Fixed(28.0), gap: 10.0, align: .Center }) { mut v =>
             v.text_box("name", name, .Hug, .Hug, l.heading)
             v.text_box("detail", detail, .Fill, .Hug, l.muted)
@@ -163,11 +188,11 @@ fn light_card(mut v: ui.View<Msg>, l: Look, keys: bool, detail: str, on: bool, c
                 v.describe(if chosen { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
             }
         }
-        let hues = [rgb(0); 24]
+        let hues = [rgb(0); 48]
         let sats = hues
         let levels = hues
-        for i in 0..24 {
-            let at = i.to_u32() * 255 / 23
+        for i in 0..48 {
+            let at = i.to_u32() * 255 / 47
             hues[i] = hsv(at, 255, 255)
             sats[i] = hsv(hue_of(colour), at, 255)
             levels[i] = hsv(hue_of(colour), sat_of(colour), 40 + at * 215 / 255)

@@ -2,9 +2,9 @@
 
 A Windows configurator for the splitkb Halcyon Lily58 rev2. The goal is to retire the Vial desktop app while keeping the keyboard usable throughout development.
 
-[Project progress and remaining milestones](docs/features.md#progress-toward-replacing-vial). [Lighting and display prototype](studio/main.blood) for Windows x64. Portable [Studio profiles](studio/profile.blood) and Windows HID detection. Studio checks for a Lily58 rev2 at launch. The sidebar has **Keys**, **Lighting**, **Display** and **Device** pages. In **Device**, choose **Refresh devices** after connecting or disconnecting. Detection reflects the last scan. Per-key edits stay local until you explicitly preview them on compatible firmware. **Preview solid colour** temporarily changes the whole keyboard. [Build and test instructions](docs/engineering.md).
+[Project progress and remaining milestones](docs/features.md#progress-toward-replacing-vial). [Lighting and display prototype](studio/main.blood) for Windows x64. Portable [Studio profiles](studio/profile.blood) and Windows HID detection. Studio checks for a Lily58 rev2 at launch. The sidebar has **Keys**, **Lighting**, **Display** and **Device** pages. In **Device**, choose **Refresh devices** after connecting or disconnecting. Detection reflects the last scan. Per-key edits stay local until you explicitly preview them on compatible firmware. [Build and test instructions](docs/engineering.md).
 
-Run the local build with `.\studio\studio.exe`. Select keys, or use **Select all** or Ctrl+A, choose a swatch, then click **Base layer** to switch to **Layer 1**. Try a different colour, **Use base colour** and **Undo**. Build first on a fresh checkout.
+Run the local build with `.\studio\studio.exe`. In **Lighting**, the **Keys** and **Backlight** cards each have a switch, colour presets, and colour, strength and brightness sliders. Key colours apply to the selected keys, or to every key when nothing is selected. Ctrl+A selects all and Ctrl+Z undoes. Choose **Layer 1** to give keys a different colour on that layer, or **Use base colour** to follow the base again. Build first on a fresh checkout.
 
 ## Read keyboard
 
@@ -17,7 +17,7 @@ From the repository root, run `.\studio\studio.exe --compare-layout "path\to\bac
 ## Layout files
 
 - **Open...** accepts a Lily58 rev2 Vial v1 backup, a Studio project or a legacy lighting JSON file. The old default is `%LOCALAPPDATA%\Halcyon Studio\lighting.json`.
-- Importing a **.vil** keeps your palette. Click **Key layer** to cycle through imported layers. Select one key to inspect its full binding. The key layer selector changes labels independently of the two lighting layers. Opening a file never programs keys or runs macros.
+- Importing a **.vil** keeps your palette. Use the **Layer** picker to switch layers. Select one key to inspect its full binding. The key layer selector changes labels independently of the two lighting layers. Opening a file never programs keys or runs macros.
 - **Save as...** writes a named **.halcyon** JSON project to your chosen folder. It includes both palettes and the exact imported Vial text when present. Save separate projects for different layouts. Opening a project replaces the current layout and colours. Use **Undo** for the palette and **Undo binding** for the most recent key edit. Opening another layout clears key undo history.
 - **Export Vial copy...** writes the current layout to a new **.vil** path. Studio colours are only in the Studio project. Keep both file types private because backups can contain macros and identifiers.
 
@@ -33,13 +33,13 @@ To back up keys without Vial, read the keyboard, then choose **Save as...**. To 
 
 Validate a file without opening the GUI with `.\studio\studio.exe --check-layout "path\to\backup.vil"`. The validator checks main-key layout structure, not every Vial setting or firmware compatibility.
 
-Open **Display** for a built-in lily with a layer indicator. Click **Preview layer** to cycle 0 through 7 independently of the lighting draft, or rotate the sample. The [left-display firmware](firmware/README.md#left-display-trial) installed on the owner’s keyboard draws the same artwork in portrait orientation and follows the active layer without Studio running. This simulates the [135 by 240 TFT](https://splitkb.com/products/halcyon-tft-lcd-display-module) using RGB565 colours. Artwork import, hardware upload and saving orientation are outside this prototype.
+Open **Display** for a built-in lily with a layer indicator. Use the **Layer** picker to show layers 0 through 7 independently of the lighting draft, or rotate the sample. The [left-display firmware](firmware/README.md#left-display-trial) installed on the owner’s keyboard draws the same artwork in portrait orientation and follows the active layer without Studio running. This simulates the [135 by 240 TFT](https://splitkb.com/products/halcyon-tft-lcd-display-module) using RGB565 colours. Artwork import, hardware upload and saving orientation are outside this prototype.
 
 ## Live keyboard lighting
 
-Close Vial and other configurators. Choose **Preview solid colour** in Lighting. Select a swatch to temporarily apply one colour across the keyboard. No key selection is needed. Studio checks the mode and HSV reported by the USB controller. **Stop preview** or normal window close restores the previous effect. Reconnect USB if the application was interrupted.
+Close Vial and other configurators, then turn on **Live preview** in Lighting. It needs Studio sync v1 on both halves. Studio checks the pair and LED map before changing anything. Every colour, slider, switch and layer change then shows on the keyboard. Turning it off, or closing the window normally, restores the previous lighting and keeps your edits in the draft. Reconnect USB if the application was interrupted.
 
-**Preview per key** is experimental and requires Studio sync v1 on both halves. Studio checks the pair and LED map before changing lighting. Stock firmware keeps its current lighting. Select keys and choose swatches to edit live. Switch between Base layer and Layer 1 manually. Undo and Use base colour work during preview. Brightness cycles through 100%, 75%, 50% and 25% of the swatch values. Underglow cycles all ten underside LEDs through Slate, Ocean, Iris, Rose and Off. Both controls are available offline and remain in the draft when preview ends. **Save as** stores them in a version 3 Studio profile on your PC. Earlier profiles open at 100% with Slate underglow. Stopping restores the previous keyboard effect and keeps your edits in the draft. Save the profile separately. Studio never flashes firmware or saves lighting to EEPROM.
+**Save as...** stores the full lighting in a version 4 Studio profile on your PC. Versions 2 and 3 and legacy lighting files still open with the same colours. Older Studio builds cannot open version 4. Live preview never writes to flash or EEPROM.
 
 ## Inspect installed firmware
 
@@ -55,7 +55,7 @@ Use USB on the left display half and close Vial. In **Device**, choose **Test ke
 
 ## Save lighting to the keyboard
 
-Use USB on the left display half. Open your intended profile or set the lighting in Studio. Stop any preview, then select **Save to keyboard** in Lighting. Studio compares the current draft with the onboard record. Matching settings skip the write. When they differ, review the brightness and underglow. Both the base palette and Layer 1 overrides will be saved.
+Use USB on the left display half. Open your intended profile or set the lighting in Studio. Stop any preview, then select **Save to keyboard** in Lighting. Studio compares the current draft with the onboard record. Matching settings skip the write. When they differ, review the summary. The installed firmware stores only Slate, Ocean, Iris, Rose and off, at one shared brightness of 25, 50, 75 or 100%. Studio refuses to save anything else instead of approximating it. Both the base palette and Layer 1 overrides will be saved.
 
 Choose **Cancel** to keep editing without writing. To proceed, close Vial and choose **Save lighting**. If the keyboard is locked, choose **Unlock and save** and hold the 5 and 6 keys for about eight seconds. Typing is paused until the unlock finishes. The firmware has no cancel command, so unplug the keyboard to stop partway. Keep USB connected until Studio confirms readback. Studio locks the keyboard again after the save. Key bindings and PC files are untouched. Use **Save as...** separately for a PC copy.
 

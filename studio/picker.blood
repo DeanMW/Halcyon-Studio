@@ -26,26 +26,22 @@ fn assign_code(mut s: State, code: u64) {
     assign(mut s, name)
 }
 
-fn key_picker(s: State, mut v: ui.View<Msg>) {
-    let on = v.style(button_style(0x0071e3, ACCENT, .Center, 0))
-    let off = ui.StyleId.none()
-    v.col("picker", ui.Box { gap: 6.0 }) { mut v =>
-        v.row("groups", ui.Box { gap: 6.0 }) { mut v =>
-            for i in 0..10 { v.button_styled("group$i", GROUPS[i], if s.editor.group == i { on } else { off }, .Group(i)) }
+fn key_picker(s: State, mut v: ui.View<Msg>, l: Look) {
+    segments(mut v, "groups", "", GROUPS, s.editor.group, 780.0, |i| .Group(i))
+    v.row("mods", ui.Box { gap: 6.0 }) { mut v =>
+        let bit = 1u64
+        for i in 0..4 {
+            let held = s.editor.mods / bit % 2 == 1
+            v.button_box("mod$i", "With ${MOD_TITLES[i]}", .Hug, .Fixed(27.0), if held { l.primary } else { l.plain }, .Mod(bit))
+            v.describe(if held { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
+            bit *= 2
         }
-        v.row("mods", ui.Box { gap: 6.0 }) { mut v =>
-            let bit = 1u64
-            for i in 0..4 {
-                let held = s.editor.mods / bit % 2 == 1
-                v.button_styled("mod$i", if held { "With ${MOD_TITLES[i]}: on" } else { "With ${MOD_TITLES[i]}" }, if held { on } else { off }, .Mod(bit))
-                bit *= 2
-            }
-        }
-        for r in 0..3 {
-            v.row("keys$r", ui.Box { gap: 6.0 }) { mut v =>
-                for range in PICKER[s.editor.group][r] {
-                    for code in range[0]..range[1] { v.button("code$code", friendly(key_name(code)), .Assign(code)) }
-                }
+    }
+    for r in 0..3 {
+        if PICKER[s.editor.group][r][0][1] == 0 { continue }
+        v.row("keys$r", ui.Box { gap: 6.0 }) { mut v =>
+            for range in PICKER[s.editor.group][r] {
+                for code in range[0]..range[1] { v.button_box("code$code", friendly(key_name(code)), .Hug, .Fixed(27.0), l.plain, .Assign(code)) }
             }
         }
     }

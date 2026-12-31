@@ -39,7 +39,7 @@ test "layout uses each profile ID once and keeps the inner and thumb keys in ord
     }
 }
 
-@derive(Copy, Eq) pub enum Msg { Key(u64), Paint(u32), GlowPaint(u32), Tune(Dial, u8, bool), KeysOn, GlowOn, Overlay(bool), Layer, SelectAll, Clear, Undo, Inherit, SaveLighting, ConfirmLighting, CancelLighting, UnlockKeyboard, LightingPoll, Save, Load, Go(Section), Rotate, Ink(u8), Dot(u64, u64), Lily, Blank, UndoArt, SendArt, ArtPoll, Refresh, Preview, Poll, Export, Page, CopyKey, PasteKey, UndoKey, Assign(u64), Group(u64), Mod(u64), SaveKeys, ConfirmKeys, CancelKeys, KeysPoll, ReadKeys, ReadPoll, TestKeys, StartTest, StopTest, TestPoll, CloseSnapshot, EditSnapshot, Difference }
+@derive(Copy, Eq) pub enum Msg { Key(u64), Paint(u32), GlowPaint(u32), Tune(Dial, u8, bool), KeysOn, GlowOn, Overlay(bool), Layer(u64), SelectAll, Clear, Undo, Inherit, SaveLighting, ConfirmLighting, CancelLighting, UnlockKeyboard, LightingPoll, Save, Load, Go(Section), Rotate, Ink(u8), Dot(u64, u64), Lily, Blank, UndoArt, SendArt, ArtPoll, Refresh, Preview, Poll, Export, Page(u64), CopyKey, PasteKey, UndoKey, Assign(u64), Group(u64), Mod(u64), SaveKeys, ConfirmKeys, CancelKeys, KeysPoll, ReadKeys, ReadPoll, TestKeys, StartTest, StopTest, TestPoll, CloseSnapshot, EditSnapshot, Difference }
 @derive(Copy, Eq) struct Palette {
     keys_on: bool = true
     glow_on: bool = true
@@ -157,9 +157,10 @@ fn edit(mut s: State, move msg: Msg) {
         .CloseSnapshot => s.snapshot = Snapshot {}
         .EditSnapshot => edit_snapshot(mut s)
         .Difference => next_difference(mut s)
-        .Page => {
-            if s.snapshot.visible { s.snapshot.page = (s.snapshot.page + 1) % 8 }
-            else if s.layout.layers > 0 { s.page = (s.page + 1) % s.layout.layers } }
+        .Page(i) => {
+            if s.snapshot.visible { s.snapshot.page = i }
+            else if i < s.layout.layers { s.page = i }
+        }
         .SaveLighting | .ConfirmLighting | .CancelLighting | .UnlockKeyboard | .LightingPoll | .Save | .Load | .Export | .Refresh | .Preview | .Poll => {}
         .Paint(_) | .GlowPaint(_) | .Tune(_, _, _) | .KeysOn | .GlowOn | .Inherit => edit_light(mut s, msg)
         .Overlay(on) => s.overlay = on
@@ -172,7 +173,7 @@ fn edit(mut s: State, move msg: Msg) {
         .Ink(i) => s.art.ink = i
         .Dot(_, _) | .Lily | .Blank | .UndoArt => draw_art(mut s, msg)
         .SendArt | .ArtPoll => {}
-        .Layer => s.display_layer = (s.display_layer + 1) % 8
+        .Layer(i) => s.display_layer = i
         .SelectAll => {
             if s.section == .Lighting { for i in 0..58 { s.selected[i] = true } }
         }
@@ -185,9 +186,9 @@ fn edit(mut s: State, move msg: Msg) {
 }
 
 // A key cap filled with one colour. Selection adds a bright outline.
-fn cap(fill: ui.Color, selected: bool) -> ui.Style {
+fn cap(fill: ui.Color, selected: bool, height: f32) -> ui.Style {
     ui.Style { bg: .Some(fill), radius: 9.0, corners: .Squircle, border_w: if selected { 3.0 } else { 0.0 },
-        border: .Some(rgb(if selected { 0xffffff } else { FILL })), color: .Some(ink_on(fill)), font: ui.Font.aligned(12.0, 0, .Center) }
+        border: .Some(rgb(if selected { 0xffffff } else { FILL })), color: .Some(ink_on(fill)), pad: ui.Insets.xy(2.0, (height - 16.0) / 2.0), font: ui.Font.aligned(12.0, 0, .Center) }
 }
 
 // Lighting shows the key names of the layer being coloured.
@@ -200,7 +201,7 @@ fn key(s: State, mut v: ui.View<Msg>, i: u64) {
     let height = if i == 53 || i == 54 { 70.0f32 } else { 46.0f32 }
     if s.check.phase != .Idle {
         let fill = rgb(if s.check.now[i] { 0xbf2f63 } else if s.check.seen[i] { 0x0071e3 } else { FILL })
-        v.button_box("k$i", KEYS[i], .Fixed(52.0), .Fixed(height), v.style(cap(fill, false)), .Key(i))
+        v.button_box("k$i", KEYS[i], .Fixed(52.0), .Fixed(height), v.style(cap(fill, false, height)), .Key(i))
         return
     }
     let index = s.snapshot.page * 58 + i
@@ -220,7 +221,7 @@ fn key(s: State, mut v: ui.View<Msg>, i: u64) {
         label = friendly(code)
         if label.len > 12 { label = "..." }
     }
-    v.button_box("k$i", label, .Fixed(52.0), .Fixed(height), v.style(cap(fill, selected)), .Key(i))
+    v.button_box("k$i", label, .Fixed(52.0), .Fixed(height), v.style(cap(fill, selected, height)), .Key(i))
 }
 
 fn board(s: State, mut v: ui.View<Msg>) {
@@ -268,65 +269,55 @@ fn sidebar(s: State, mut v: ui.View<Msg>, l: Look) {
 }
 
 fn draw(s: State, mut v: ui.View<Msg>) {
-    let title = v.style(ui.Style { font: ui.Font { size_pt: 24.0 } })
-    let plain = v.style(ui.Style {})
-    if s.saving != .Idle || s.check.phase != .Idle || s.key_save.phase != .Idle {
-        v.col("studio", ui.Box { gap: 20.0 }.with_pad_all(28.0)) { mut v =>
-            v.text("title", "Halcyon Studio", title)
-            if s.saving != .Idle { lighting_dialog(s, mut v, plain) }
-            else if s.check.phase != .Idle { test_view(s, mut v, plain) }
-            else { keys_dialog(s, mut v, plain) }
-        }
+    let l = look(mut v)
+    if s.saving != .Idle { sheet(s, mut v, l) { mut v => lighting_dialog(s, mut v, l) }; return }
+    if s.key_save.phase != .Idle { sheet(s, mut v, l) { mut v => keys_dialog(s, mut v, l) }; return }
+    if s.check.phase == .Ask || s.check.phase == .Unlocking { sheet(s, mut v, l) { mut v => test_dialog(s, mut v, l) }; return }
+    if s.check.phase != .Idle {
+        v.col("test", ui.Box { h: .Fill, gap: 14.0, align: .Center, style: l.window }.with_pad_all(22.0)) { mut v => test_view(s, mut v, l) }
         return
     }
-    let l = look(mut v)
     v.row("studio", ui.Box { h: .Fill, style: l.window }) { mut v =>
         sidebar(s, mut v, l)
         v.col("content", ui.Box { h: .Fill, gap: 14.0 }.with_pad_all(22.0)) { mut v =>
             match s.section {
-                .Keys => keys_page(s, mut v, title, plain)
+                .Keys => keys_page(s, mut v, l)
                 .Lighting => lighting_page(s, mut v, l)
-                .Display => {
-                    v.text("title", "Display", title)
-                    v.text("status", s.notice, plain)
-                    v.row("tools", ui.Box { gap: 12.0 }) { mut v =>
-                        v.button("layer", "Preview layer ${s.display_layer}", .Layer)
-                    }
-                    display_view(s, mut v)
-                }
-                .Device => device_page(s, mut v, title, plain)
+                .Display => display_view(s, mut v, l)
+                .Device => device_page(s, mut v, l)
             }
         }
     }
 }
 
-fn keys_page(s: State, mut v: ui.View<Msg>, title: ui.StyleId, plain: ui.StyleId) {
-    v.row("header", ui.Box { gap: 24.0 }) { mut v =>
-        v.text("title", "Keys", title)
-        if s.matches == 1 && s.layout.layers == 8 && !s.snapshot.reading && !s.snapshot.visible {
-            v.button("saveKeys", "Save to keyboard", .SaveKeys)
-        }
-        v.text("status", if s.snapshot.reading { "Reading the keyboard..." } else { s.notice.clone() }, plain)
-    }
+fn keys_page(s: State, mut v: ui.View<Msg>, l: Look) {
+    let ready = s.matches == 1 && !s.snapshot.reading
+    let status = if s.snapshot.reading { "Reading the keyboard..." } else { s.notice.clone() }
+    let can_save = ready && s.layout.layers == 8 && !s.snapshot.visible
+    header(mut v, l, if s.snapshot.visible { "Compare" } else { "Keys" }, status, if can_save { "Save to keyboard" } else { "" }, .SaveKeys)
     if s.snapshot.visible {
-        snapshot_controls(s, mut v, plain)
+        snapshot_controls(s, mut v, l)
         board(s, mut v)
-        snapshot_details(s, mut v, plain)
+        snapshot_details(s, mut v, l)
         return
     }
     if s.layout.layers == 0 {
-        v.text("empty", if s.matches == 1 { "Read the keyboard to edit its keys, or open a saved layout." }
-            else { "Connect the keyboard and choose Device to find it, or open a saved layout." }, plain)
-        if s.matches == 1 && !s.snapshot.reading { v.button("read", "Read keyboard", .ReadKeys) }
+        v.col("empty", ui.Box { w: .Fixed(560.0), gap: 10.0, style: l.card }) { mut v =>
+            v.text("emptyTitle", if s.matches == 1 { "Start with your keyboard" } else { "Keyboard not found" }, l.heading)
+            v.text("emptyText", if s.matches == 1 { "Read its current keys to edit them, or open a saved layout." }
+                else { "Connect it and choose Device to find it, or open a saved layout." }, l.muted)
+            if ready { push(mut v, "read", "Read keyboard", l.primary, .ReadKeys) }
+        }
         return
     }
-    v.row("tools", ui.Box { gap: 12.0 }) { mut v =>
-        v.button("next", "Key layer ${s.page} / ${s.layout.layers} layers", .Page)
-        if s.matches == 1 && !s.snapshot.reading { v.button("read", "Compare with keyboard", .ReadKeys) }
-        if !s.layout.keys_only { v.button("export", "Export Vial copy...", .Export) }
+    v.row("tools", ui.Box { gap: 8.0, h: .Fixed(30.0), align: .Center }) { mut v =>
+        layer_picker(mut v, l, s.layout.layers, s.page, |i| .Page(i))
+        v.spacer("push", .Fill, .Fixed(1.0))
+        if ready { push(mut v, "read", "Compare with keyboard", l.plain, .ReadKeys) }
+        if !s.layout.keys_only { push(mut v, "export", "Export Vial copy...", l.plain, .Export) }
     }
     board(s, mut v)
-    key_actions(s, mut v, plain)
+    key_actions(s, mut v, l)
 }
 
 fn lighting_page(s: State, mut v: ui.View<Msg>, l: Look) {
@@ -334,7 +325,7 @@ fn lighting_page(s: State, mut v: ui.View<Msg>, l: Look) {
     let status = if local { s.notice.clone() } else if s.preview.phase == .Live { "Live on the keyboard. Nothing is saved yet." } else { "Updating the keyboard..." }
     header(mut v, l, "Lighting", status, if local && s.matches == 1 { "Save to keyboard" } else { "" }, .SaveLighting)
     v.row("tools", ui.Box { gap: 8.0, h: .Fixed(30.0), align: .Center }) { mut v =>
-        segments(mut v, "layers", ["Base layer", "Layer 1"], if s.overlay { 1 } else { 0 }, 190.0, |i| .Overlay(i == 1))
+        segments(mut v, "layers", "", ["Base layer", "Layer 1"], if s.overlay { 1 } else { 0 }, 190.0, |i| .Overlay(i == 1))
         push(mut v, "selectAll", "Select all", l.plain, .SelectAll)
         push(mut v, "clear", "Clear selection", l.plain, .Clear)
         if s.previous is .Some(_) { push(mut v, "undo", "Undo", l.plain, .Undo) }
@@ -357,14 +348,20 @@ fn lighting_page(s: State, mut v: ui.View<Msg>, l: Look) {
     }
 }
 
-fn device_page(s: State, mut v: ui.View<Msg>, title: ui.StyleId, plain: ui.StyleId) {
-    v.text("title", "Device", title)
-    v.text("device", device_label(s.matches), plain)
-    v.row("tools", ui.Box { gap: 12.0 }) { mut v =>
-        v.button("refresh", "Refresh devices", .Refresh)
-        if s.matches == 1 { v.button("test", "Test keys", .TestKeys) }
+fn device_page(s: State, mut v: ui.View<Msg>, l: Look) {
+    header(mut v, l, "Device", s.notice, "", .Refresh)
+    v.col("keyboardCard", ui.Box { w: .Fixed(560.0), gap: 10.0, style: l.card }) { mut v =>
+        v.text("device", device_label(s.matches), l.heading)
+        v.text("deviceHelp", "Keep USB in the left half. Close Vial before using Studio.", l.muted)
+        push(mut v, "refresh", "Refresh devices", l.plain, .Refresh)
     }
-    v.text("status", s.notice, plain)
+    if s.matches == 1 {
+        v.col("testCard", ui.Box { w: .Fixed(560.0), gap: 10.0, style: l.card }) { mut v =>
+            v.text("testTitle", "Key test", l.heading)
+            v.text("testHelp", "Check that every key registers. Studio unlocks the keyboard for this, then locks it again.", l.muted)
+            push(mut v, "test", "Test keys", l.plain, .TestKeys)
+        }
+    }
 }
 
 pub fn main() -> u8 {
@@ -504,7 +501,7 @@ test "pages keep their drafts and leaving a comparison closes it" {
     s.snapshot.visible = true
     edit(mut s, .Go(.Display))
     assert !s.snapshot.visible && s.section == .Display
-    edit(mut s, .Layer)
+    edit(mut s, .Layer(1))
     assert s.display_layer == 1 && !s.overlay
     edit(mut s, .Go(.Lighting))
     assert effective(s, 5) == IRIS && s.layout.labels[1] == "KC_A" && label_layer(s) == 0

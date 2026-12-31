@@ -140,22 +140,19 @@ fn save_keys(mut s: State, msg: Msg, mut cmds: ui.Cmds<Msg>) needs { Discovery }
     cmds.after(std.time.millis(20), .KeysPoll)
 }
 
-fn keys_dialog(s: State, mut v: ui.View<Msg>, plain: ui.StyleId) {
+fn keys_dialog(s: State, mut v: ui.View<Msg>, l: Look) {
     if s.key_save.phase != .Confirm {
-        v.text("progress", if s.key_save.phase == .Writing { "Saving and verifying keys. Keep USB connected." } else { "Comparing with the keyboard..." }, plain)
+        v.text("progress", if s.key_save.phase == .Writing { "Saving and verifying keys. Keep USB connected." } else { "Comparing with the keyboard..." }, l.body)
         return
     }
     let count = s.key_save.lines.len()
-    v.text("question", if count == 1 { "Save 1 key change to the keyboard?" } else { "Save $count key changes to the keyboard?" }, plain)
+    v.text("question", if count == 1 { "Save 1 key change to the keyboard?" } else { "Save $count key changes to the keyboard?" }, l.title)
     for i in 0..count {
-        if i == 10 { v.text("more", "and ${count - 10} more", plain); break }
-        v.text("change$i", s.key_save.lines[i], plain)
+        if i == 10 { v.text("more", "and ${count - 10} more", l.body); break }
+        v.text("change$i", s.key_save.lines[i], l.body)
     }
-    v.text("scope", "Changes take effect immediately and stay after power loss. Macros and lighting stay unchanged.", plain)
-    v.row("choices", ui.Box { gap: 12.0 }) { mut v =>
-        v.button("cancelKeys", "Cancel", .CancelKeys)
-        v.button("confirmKeys", "Save keys", .ConfirmKeys)
-    }
+    v.text("scope", "Changes take effect immediately and stay after power loss. Macros and lighting stay unchanged.", l.muted)
+    choices(mut v, l, .CancelKeys, "Save keys", .ConfirmKeys)
 }
 
 test "every writable name maps back to its own keycode" {

@@ -12,6 +12,15 @@ using System; using System.Runtime.InteropServices;
 public class StudioWindow {
     [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr dc, uint flags);
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out Box r);
+    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+    [DllImport("user32.dll")] static extern bool ScreenToClient(IntPtr h, ref Spot p);
+    struct Spot { public int X, Y; }
+    // Post to the window directly so the real cursor stays where it is.
+    public static void Mouse(IntPtr h, uint message, bool down, double x, double y) {
+        var p = new Spot { X = (int)x, Y = (int)y };
+        ScreenToClient(h, ref p);
+        PostMessage(h, message, (IntPtr)(down ? 1 : 0), (IntPtr)((p.Y << 16) | (p.X & 0xffff)));
+    }
     public struct Box { public int L, T, R, B; }
 }
 '@
@@ -38,6 +47,18 @@ function Invoke-Name($name) {
     throw "Cannot press: $name"
 }
 function Assert-Name($name) { [void](Wait-Name $name) }
+# Drag a slider from one position to another, 0 to 1 across its width.
+function Move-Slider($name, $from, $to) {
+    $r = (Wait-Name $name).Current.BoundingRectangle
+    $y = $r.Top + $r.Height / 2
+    [StudioWindow]::Mouse($app.MainWindowHandle, 0x200, $false, $r.Left + $r.Width * $from, $y)
+    [StudioWindow]::Mouse($app.MainWindowHandle, 0x201, $true, $r.Left + $r.Width * $from, $y)
+    foreach ($i in 1..10) {
+        [StudioWindow]::Mouse($app.MainWindowHandle, 0x200, $true, $r.Left + $r.Width * ($from + ($to - $from) * $i / 10), $y)
+        Start-Sleep -Milliseconds 15
+    }
+    [StudioWindow]::Mouse($app.MainWindowHandle, 0x202, $false, $r.Left + $r.Width * $to, $y)
+}
 # Every button must fit inside the window.
 function Test-Page($label) {
     Start-Sleep -Milliseconds 250
@@ -68,6 +89,9 @@ try {
     $root = $element::FromHandle($app.MainWindowHandle)
     Assert-Name 'All keys'
     Test-Page 'lighting'
+    Move-Slider 'Keys brightness' 0.95 0.5; Assert-Name '50%'
+    Invoke-Name 'Undo'; Assert-Name 'Undo applied'
+    if (Find-Name '50%') { throw 'A slider drag took more than one undo' }
     Invoke-Name 'Esc'; Assert-Name '1 key selected'
     Invoke-Name 'Keys Green'; Assert-Name 'Unsaved changes'
     Invoke-Name 'Undo'; Assert-Name 'Undo applied'
@@ -80,7 +104,7 @@ try {
     Invoke-Name 'Display'; Invoke-Name 'Cream'; Invoke-Name 'Row 1, column 1, Navy'; Assert-Name 'Row 1, column 1, Cream'
     Test-Page 'display'
     Invoke-Name 'Undo'; Assert-Name 'Row 1, column 1, Navy'
-    Invoke-Name 'Device'; Assert-Name 'Refresh devices'
+    Invoke-Name 'Show layer 3'; Invoke-Name 'Rotate preview'; Test-Page 'display-landscape'; Invoke-Name 'Device'; Assert-Name 'Refresh devices'
     Test-Page 'device'
     Invoke-Name 'Keys'
     Test-Page 'keys-empty'
@@ -89,12 +113,12 @@ try {
         Invoke-Name 'Turn right    Vol +'; Invoke-Name 'Navigation'; Invoke-Name 'With Ctrl'; Invoke-Name 'Home'
         Assert-Name 'Encoder Turn right    Ctrl+Home    (LCTL(KC_HOME))'
         foreach ($group in 'Letters', 'Numbers', 'Function', 'Numpad', 'Layers', 'Mouse', 'Common', 'Media') { Invoke-Name $group; Test-Page "keys-$($group.ToLower())" }
-        Invoke-Name 'Save to keyboard'; Assert-Name 'Layer 0    /    Encoder Turn right    /    Vol +  to  Ctrl+Home'
+        Invoke-Name 'Save to keyboard'; Assert-Name 'Layer 0    /    Encoder Turn right    /    Vol +  to  Ctrl+Home'; Test-Page 'save-keys'
         Invoke-Name 'Cancel'; Assert-Name 'Key save cancelled'
         Invoke-Name 'Compare with keyboard'; Assert-Name 'Keyboard compared with your draft    /    0 key differences    /    1 encoder difference'
         Test-Page 'compare'
-        Invoke-Name 'Back to editing'; Invoke-Name 'Undo binding'; Assert-Name 'Turn right    Vol +'
-        Invoke-Name 'Device'; Invoke-Name 'Test keys'; Assert-Name 'Unlock and test'
+        Invoke-Name 'Back to editing'; Invoke-Name 'Undo binding'; Assert-Name 'Turn right    Vol +'; Invoke-Name 'Show layer 1'; Test-Page 'keys-layer-1'
+        Invoke-Name 'Device'; Invoke-Name 'Test keys'; Assert-Name 'Unlock and test'; Test-Page 'key-test'
         Invoke-Name 'Cancel'; Assert-Name 'Key test cancelled'
     }
     Invoke-Name 'Lighting'; Assert-Name 'All keys'

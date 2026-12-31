@@ -288,3 +288,13 @@ Added tests/ui.ps1, which drives every page and checks that no button is cut off
 The keyboard, encoder, picker, comparison and save review now use names such as Vol +, Layer 1 and Ctrl+Home. The selected key also shows its exact Vial name. Files and keyboard writes keep the Vial names. Shifted symbols follow the US layout. Unfamiliar values are shown unchanged. Media keys use three picker rows.
 
 Blood check, 52 tests and build passed, including a check that names stay distinct. All five host simulations and tests/ui.ps1 with -Keyboard passed. One measure.ps1 run recorded 6.73 ms selection p95, 112 MiB working set and no idle CPU over five seconds.
+
+## Full colour, backlight controls and visual redesign
+
+The owner asked for RGB control of the keys and backlight, a visible backlight switch and an Apple-inspired look. Lighting now has Keys and Backlight cards, each with a switch, ten presets and colour, strength and brightness sliders. Colours are stored as 24-bit HSV within the board limit. A slider drag is one undo step. Ctrl+Z undoes. The whole-keyboard solid preview is gone because Live preview covers it. Profiles moved to version 4. Older files open unchanged.
+
+The installed firmware still stores four colours and a shared quarter-step brightness. Studio saves only lighting that fits exactly and otherwise writes nothing.
+
+Every page now shares one dark theme, a header with a single primary action, layer pickers and centred confirmations. Keyboard write code did not change.
+
+Blood check, 54 tests, build and all five host simulations passed. tests/ui.ps1 with -Keyboard passed, including a mouse drag posted to the window. The attached board still matched the key backup and saved lighting profile. Selection p95 rose from 6.73 to 14.93 ms in one run because of the slider tracks, with 113 MiB working set and no idle CPU over five seconds. The new colours have not been checked by eye on the keyboard.

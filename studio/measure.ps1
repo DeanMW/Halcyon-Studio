@@ -36,7 +36,7 @@ for ($run = 1; $run -le $Runs; $run++) {
         $root = [System.Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle)
         $samples = foreach ($i in 1..100) {
             $action = (Find-StudioText $root 'Esc').GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
-            $expected = "$($i % 2) selected    /    Click keys to toggle, then choose a colour."
+            $expected = if ($i % 2) { '1 key selected' } else { 'All keys' }
             $timer.Restart()
             $action.Invoke()
             while (!(Find-StudioText $root $expected)) {

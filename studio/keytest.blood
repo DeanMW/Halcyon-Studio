@@ -67,27 +67,23 @@ fn test_keys(mut s: State, msg: Msg, mut cmds: ui.Cmds<Msg>) needs { Discovery }
     cmds.after(std.time.millis(30), .TestPoll)
 }
 
-fn test_view(s: State, mut v: ui.View<Msg>, plain: ui.StyleId) {
-    if s.check.phase == .Ask {
-        v.text("question", "Test every key and the encoder press?", plain)
-        v.text("hold", "After you click Unlock and test, hold the 5 and 6 keys for about 8 seconds.", plain)
-        v.text("pause", "The keyboard cannot type until this finishes. To stop partway, unplug it.", plain)
-        v.row("choices", ui.Box { gap: 12.0 }) { mut v =>
-            v.button("cancelTest", "Cancel", .StopTest)
-            v.button("startTest", "Unlock and test", .StartTest)
-        }
-        return
-    }
-    if s.check.phase == .Unlocking { unlock_progress(s.check.left, mut v, plain); return }
+fn test_dialog(s: State, mut v: ui.View<Msg>, l: Look) {
+    if s.check.phase == .Unlocking { unlock_progress(s.check.left, mut v, l); return }
+    v.text("question", "Test every key and the encoder press?", l.title)
+    v.text("hold", "After you click Unlock and test, hold the 5 and 6 keys for about 8 seconds.", l.body)
+    v.text("pause", "The keyboard cannot type until this finishes. To stop partway, unplug it.", l.muted)
+    choices(mut v, l, .StopTest, "Unlock and test", .StartTest)
+}
+
+fn test_view(s: State, mut v: ui.View<Msg>, l: Look) {
     let count = 0u64
     for found in s.check.seen { if found { count += 1 } }
-    v.text("count", if count == 58 { "All 58 keys detected" } else { "$count of 58 keys detected" }, plain)
-    v.text("legend", "Pink is held now. Blue has been detected. Keys still type and open menus while testing.", plain)
+    header(mut v, l, "Key test", if count == 58 { "All 58 keys detected" } else { "$count of 58 keys detected" }, "Finish and lock", .StopTest)
+    v.text("legend", "Pink is held now. Blue has been detected. Keys still type and open menus while testing.", l.muted)
     board(s, mut v)
     let knob = if s.check.knob { "held now" } else if s.check.knob_seen { "detected" } else { "not detected yet" }
-    v.text("knob", "Right encoder press    /    $knob", plain)
-    v.button("stopTest", "Finish and lock", .StopTest)
-    v.text("stop", "Click with the mouse once no keys are being pressed. Encoder turning is not tested here.", plain)
+    v.text("knob", "Right encoder press    /    $knob", l.body)
+    v.text("stop", "Click Finish and lock with the mouse once no keys are being pressed. Encoder turning is not tested here.", l.muted)
 }
 
 test "key test maps both halves, thumbs and the encoder press" {

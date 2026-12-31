@@ -54,35 +54,36 @@ fn knob_differences(s: State) -> u64 {
     count
 }
 
-fn snapshot_controls(s: State, mut v: ui.View<Msg>, plain: ui.StyleId) {
+fn snapshot_controls(s: State, mut v: ui.View<Msg>, l: Look) {
     let turns = knob_differences(s)
     let keys = if s.snapshot.changes == 1 { "1 key difference" } else { "${s.snapshot.changes} key differences" }
     let diff = if turns == 1 { "$keys    /    1 encoder difference" } else { "$keys    /    $turns encoder differences" }
     let summary = if s.layout.layers == 8 { "Keyboard compared with your draft    /    $diff" }
                   else { "Choose Edit these keys to start a draft from the keyboard." }
-    v.text("summary", summary, plain)
-    v.row("snapshot", ui.Box { gap: 12.0 }) { mut v =>
-        v.button("back", "Back to editing", .CloseSnapshot)
-        v.button("adopt", "Edit these keys", .EditSnapshot)
-        v.button("page", "Keyboard layer ${s.snapshot.page}", .Page)
-        if s.snapshot.changes > 0 { v.button("diff", "Next difference", .Difference) }
-        v.button("read", "Read again", .ReadKeys)
+    v.text("summary", summary, l.muted)
+    v.row("snapshot", ui.Box { gap: 8.0, h: .Fixed(30.0), align: .Center }) { mut v =>
+        push(mut v, "back", "Back to editing", l.primary, .CloseSnapshot)
+        layer_picker(mut v, l, 8, s.snapshot.page, |i| .Page(i))
+        if s.snapshot.changes > 0 { push(mut v, "diff", "Next difference", l.plain, .Difference) }
+        v.spacer("push", .Fill, .Fixed(1.0))
+        push(mut v, "adopt", "Edit these keys", l.plain, .EditSnapshot)
+        push(mut v, "read", "Read again", l.plain, .ReadKeys)
     }
 }
 
-fn snapshot_details(s: State, mut v: ui.View<Msg>, plain: ui.StyleId) {
+fn snapshot_details(s: State, mut v: ui.View<Msg>, l: Look) {
     if knob_differences(s) > 0 {
         for i in 0..3 {
             let at = s.snapshot.page * 3 + i
             if s.snapshot.knob[at] != s.layout.knob[at] {
-                v.text("knob$i", "Encoder ${KNOB[i]}    /    Keyboard ${friendly(s.snapshot.knob[at])}    /    Draft ${friendly(s.layout.knob[at])}", plain)
+                v.text("knob$i", "Encoder ${KNOB[i]}    /    Keyboard ${friendly(s.snapshot.knob[at])}    /    Draft ${friendly(s.layout.knob[at])}", l.body)
             }
         }
     }
-    if s.snapshot.target == 58 { v.text("pick", "Select a key to inspect its binding.", plain); return }
+    if s.snapshot.target == 58 { v.text("pick", "Select a key to inspect its binding.", l.body); return }
     let i = s.snapshot.page * 58 + s.snapshot.target
-    v.text("device-code", "Keyboard    ${described(s.snapshot.labels[i])}", plain)
-    if s.layout.layers == 8 { v.text("draft-code", "Draft    ${described(s.layout.labels[i])}", plain) }
+    v.text("device-code", "Keyboard    ${described(s.snapshot.labels[i])}", l.body)
+    if s.layout.layers == 8 { v.text("draft-code", "Draft    ${described(s.layout.labels[i])}", l.body) }
 }
 
 // Build a readable draft from a snapshot. It is marked so it never passes for a full Vial backup.

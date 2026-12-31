@@ -147,37 +147,31 @@ fn unlock_status(status: i32) -> str {
     }
 }
 
-fn unlock_progress(left: u64, mut v: ui.View<Msg>, plain: ui.StyleId) {
-    v.text("hold", "Hold the 5 and 6 keys together until this closes.", plain)
-    v.text("left", if left == 0 || left >= 50 { "Waiting for both keys..." } else { "Keep holding    /    ${100 - left * 2}%" }, plain)
-    v.text("pause", "Typing is paused. To stop, unplug the keyboard.", plain)
+fn unlock_progress(left: u64, mut v: ui.View<Msg>, l: Look) {
+    v.text("hold", "Hold the 5 and 6 keys together until this closes.", l.title)
+    v.text("left", if left == 0 || left >= 50 { "Waiting for both keys..." } else { "Keep holding    /    ${100 - left * 2}%" }, l.body)
+    v.text("pause", "Typing is paused. To stop, unplug the keyboard.", l.muted)
 }
 
-fn lighting_dialog(s: State, mut v: ui.View<Msg>, plain: ui.StyleId) {
+fn lighting_dialog(s: State, mut v: ui.View<Msg>, l: Look) {
     if s.saving == .Confirm {
         let keys = if s.colors.keys_on { "${s.colors.level}%" } else { "off" }
         let glow = if s.colors.glow_on { "${s.colors.glow_level}%" } else { "off" }
-        v.text("question", "Save startup lighting to the USB controller?", plain)
-        v.text("details", "Base and Layer 1    /    Keys $keys    /    Backlight $glow", plain)
-        v.text("scope", "This replaces startup lighting. Your key bindings and PC files stay unchanged.", plain)
-        v.text("unlock", "Use left USB and close Vial. Studio will ask you to unlock the keyboard if needed.", plain)
-        v.row("choices", ui.Box { gap: 12.0 }) { mut v =>
-            v.button("cancelLighting", "Cancel", .CancelLighting)
-            v.button("confirmLighting", "Save lighting", .ConfirmLighting)
-        }
+        v.text("question", "Save this lighting to the keyboard?", l.title)
+        v.text("details", "Base and Layer 1    /    Keys $keys    /    Backlight $glow", l.body)
+        v.text("scope", "This replaces startup lighting. Your key bindings and PC files stay unchanged.", l.muted)
+        v.text("unlock", "Use left USB and close Vial. Studio will ask you to unlock the keyboard if needed.", l.muted)
+        choices(mut v, l, .CancelLighting, "Save lighting", .ConfirmLighting)
     } else if s.saving == .Locked {
-        v.text("question", "The keyboard is locked. Unlock it to save this lighting?", plain)
-        v.text("hold", "After you click Unlock and save, hold the 5 and 6 keys for about 8 seconds.", plain)
-        v.text("pause", "The keyboard cannot type until this finishes. To stop partway, unplug it.", plain)
-        v.row("choices", ui.Box { gap: 12.0 }) { mut v =>
-            v.button("cancelLighting", "Cancel", .CancelLighting)
-            v.button("unlock", "Unlock and save", .UnlockKeyboard)
-        }
+        v.text("question", "Unlock the keyboard to save?", l.title)
+        v.text("hold", "After you click Unlock and save, hold the 5 and 6 keys for about 8 seconds.", l.body)
+        v.text("pause", "The keyboard cannot type until this finishes. To stop partway, unplug it.", l.muted)
+        choices(mut v, l, .CancelLighting, "Unlock and save", .UnlockKeyboard)
     } else if s.saving == .Unlocking {
-        unlock_progress(s.unlock_left, mut v, plain)
+        unlock_progress(s.unlock_left, mut v, l)
     } else {
         let line = if s.saving == .Writing { "Saving and verifying lighting. Keep USB connected." } else { "Checking onboard lighting..." }
-        v.text("progress", line, plain)
+        v.text("progress", line, l.body)
     }
 }
 
