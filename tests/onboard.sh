@@ -57,6 +57,9 @@ static int studio_inspect(BYTE *out, size_t n) {
     return inspect(out,n,&dev);
 }
 EOF
+cat >> "$work/test.c" <<'EOF'
+static int send_art(const BYTE *p) { (void)p; assert(false); return -1; }
+EOF
 sed -n '/^\/\/ GUI lighting transfer/,$p' "$root/studio/discovery.c" >> "$work/test.c"
 cat >> "$work/test.c" <<'EOF'
 int main(void) {

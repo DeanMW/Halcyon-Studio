@@ -81,4 +81,5 @@ int main(void) {
     assert(!display_module_housekeeping_task_user(false));
     assert(last_digit == 2 && screen[10][8] == 255);
     puts("PASS TFT bounds, layers, wake, retry, artwork upload and readback");
+    return 0;
 }

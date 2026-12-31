@@ -204,3 +204,9 @@ Blood check, 33 tests and build passed. Windows UI Automation cycled all eight p
 Installed the checksum-verified display-v1 image on the left half only. The owner confirmed the lily and live digit after USB reconnection, plus right-hand typing, lighting and layer switching. The flash reset three main bindings. Restored the approved 10x11 backup through Vial. The new private export matched the backup byte for byte and all 464 main labels matched.
 
 Initial peer checks failed even after reconnect. Subsequent paired verification passed, followed by 10 successful checks out of 10 and matching onboard lighting readback. The cause of the initial failures is unknown. Check again on future cold starts. Physical rotation, wake and custom artwork transfer remain unverified.
+
+## Studio artwork editor
+
+The Display page now edits the 9 by 11 artwork with the four TFT palette colours, one-step undo, Restore lily and Clear artwork. Drawing works in both preview orientations. Send to keyboard checks for HSA1 support, transfers on a background worker and compares all 25 bytes read back. Artwork is temporary on the keyboard and is not yet stored in Studio profiles.
+
+Blood check, 37 tests and build passed. Run bash tests/art.sh in WSL to connect the Windows sender to the TFT handler in RAM. It covers a missing keyboard, unsupported firmware, corrupted and lost replies, reserved bits and a busy transfer. The onboard, preview and TFT simulations also passed. Windows UI Automation covered drawing, undo, clearing, rotated cell mapping and layer changes. Send to keyboard was not pressed and the art-v1 image has not been flashed. Physical transfer remains unverified.

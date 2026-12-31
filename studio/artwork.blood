@@ -1,0 +1,125 @@
+namespace studio
+
+// Local 9 by 11 draft using the display's four palette indices.
+// The live layer digit below it is drawn by the firmware and is never sent.
+const INKS: [str; 4] = ["Navy", "Pink", "Green", "Cream"]
+
+@derive(Copy, Eq) struct Artwork {
+    ink: u8 = 1
+    cells: [[u8; 9]; 11] = LILY
+    previous: Option<[[u8; 9]; 11]> = .None
+}
+
+fn draw_art(mut s: State, msg: Msg) {
+    let next = s.art.cells
+    match msg {
+        .Dot(x, y) => {
+            if x >= 9 || y >= 11 { return }
+            next[y][x] = s.art.ink
+        }
+        .Lily => next = LILY
+        .Blank => next = [[0; 9]; 11]
+        .UndoArt => {
+            if s.art.previous is .Some(old) { s.art.cells = old; s.notice = "Artwork undo applied" }
+            s.art.previous = .None
+            return
+        }
+        _ => return
+    }
+    if next == s.art.cells { return }
+    s.art.previous = .Some(s.art.cells)
+    s.art.cells = next
+    s.notice = "Artwork changed"
+}
+
+// Row-major cells, four per byte, low pair first. The last two bits stay zero.
+fn pack_art(art: Artwork, mut packet: [u8]) {
+    for i in 0..25 { packet[i] = 0 }
+    let shift: [u8; 4] = [1, 4, 16, 64]
+    for y in 0..11 {
+        for x in 0..9 {
+            let i = y * 9 + x
+            packet[i / 4] += art.cells[y][x] * shift[i % 4]
+        }
+    }
+}
+
+fn art_status(status: i32) -> str {
+    match status {
+        0 => "Artwork sent and verified. Clears on power loss."
+        -2 => "This keyboard firmware cannot receive artwork."
+        -4 => "Artwork transfer incomplete. Send again to retry."
+        _ => "Keyboard unavailable. Artwork not sent."
+    }
+}
+
+// One background transfer at a time. The draft stays fixed until it finishes.
+fn send_artwork(mut s: State, msg: Msg, mut cmds: ui.Cmds<Msg>) needs { Discovery } {
+    let packet: [u8; 717] = [0; 717]
+    let action = 0i32
+    if !s.sending_art {
+        if msg != .SendArt || s.matches != 1 || !s.display || s.saving != .Idle || s.preview.phase != .Local || s.snapshot.reading { return }
+        pack_art(s.art, mut packet)
+        action = 5
+    } else if msg != .ArtPoll { return }
+    let status = Discovery.lighting(action, mut packet)
+    s.sending_art = status == 1
+    if s.sending_art {
+        s.notice = "Sending artwork..."
+        cmds.after(std.time.millis(20), .ArtPoll)
+    } else { s.notice = art_status(status) }
+}
+
+test "drawing changes one cell and undo restores it without touching lighting" {
+    let s = State {}
+    let colors = s.colors
+    edit(mut s, .Ink(3))
+    edit(mut s, .Dot(8, 10))
+    assert s.art.cells[10][8] == 3 && s.art.cells[1][4] == 1
+    assert pixel(s.art, 8, 10, 0) == 3
+    // Repeating the same cell must not consume the undo step.
+    edit(mut s, .Dot(8, 10))
+    edit(mut s, .UndoArt)
+    assert s.art.cells == LILY && s.colors == colors
+    edit(mut s, .UndoArt)
+    assert s.art.cells == LILY
+}
+
+test "clear and lily each undo in one step and the digit stays live" {
+    let s = State {}
+    edit(mut s, .Blank)
+    assert pixel(s.art, 4, 3, 0) == 0 && pixel(s.art, 3, 11, 0) == 3
+    edit(mut s, .UndoArt)
+    assert s.art.cells == LILY
+    edit(mut s, .Blank)
+    edit(mut s, .Lily)
+    assert s.art.cells == LILY
+    edit(mut s, .UndoArt)
+    assert s.art.cells == [[0; 9]; 11]
+}
+
+test "artwork outside the canvas is ignored" {
+    let s = State {}
+    edit(mut s, .Dot(9, 0))
+    edit(mut s, .Dot(0, 11))
+    assert s.art.cells == LILY && s.art.previous == .None
+}
+
+test "artwork packs low pair first and leaves the final two bits clear" {
+    let art = Artwork { cells: [[0; 9]; 11] }
+    for x in 0..4 { art.cells[0][x] = x.to_u8() }
+    art.cells[1][0] = 2
+    art.cells[10][8] = 3
+    let packet: [u8; 717] = [255; 717]
+    pack_art(art, mut packet)
+    // Cells 0-3 hold 0,1,2,3. Cell 9 is the second pair of byte 2. Cell 98 is the third pair of byte 24.
+    assert packet[0] == 228 && packet[1] == 0 && packet[2] == 8 && packet[24] == 48
+    art.cells = [[3; 9]; 11]
+    pack_art(art, mut packet)
+    assert packet[0] == 255 && packet[23] == 255 && packet[24] == 63
+}
+
+test "transfer results never report an unverified send as success" {
+    assert art_status(0) == "Artwork sent and verified. Clears on power loss."
+    for code in [-1i32, -2, -3, -4] { assert art_status(code) != art_status(0) }
+}

@@ -41,7 +41,7 @@ test "layout uses each profile ID once and keeps the inner and thumb keys in ord
 
 const TONES: [str; 4] = ["Slate", "Ocean", "Iris", "Rose"]
 
-@derive(Copy, Eq) pub enum Msg { Key(u64), Paint(u8), Layer, Clear, Undo, Inherit, SaveLighting, ConfirmLighting, CancelLighting, LightingPoll, Save, Load, Display, Rotate, Refresh, Preview, PerKey, Brightness, Glow, Poll, Export, Page, Keys, CopyKey, PasteKey, UndoKey, Assign(u64), ReadKeys, ReadPoll, CloseSnapshot, Difference }
+@derive(Copy, Eq) pub enum Msg { Key(u64), Paint(u8), Layer, Clear, Undo, Inherit, SaveLighting, ConfirmLighting, CancelLighting, LightingPoll, Save, Load, Display, Rotate, Ink(u8), Dot(u64, u64), Lily, Blank, UndoArt, SendArt, ArtPoll, Refresh, Preview, PerKey, Brightness, Glow, Poll, Export, Page, Keys, CopyKey, PasteKey, UndoKey, Assign(u64), ReadKeys, ReadPoll, CloseSnapshot, Difference }
 @derive(Copy, Eq) struct Palette {
     level: u8 = 4
     glow: u8 = 0
@@ -63,6 +63,8 @@ struct State {
     display: bool = false
     landscape: bool = false
     display_layer: u64 = 0
+    art: Artwork = Artwork {}
+    sending_art: bool = false
     overlay: bool = false
 }
 
@@ -128,6 +130,9 @@ fn edit(mut s: State, move msg: Msg) {
         .Paint(tone) => paint(mut s, tone, false)
         .Display => s.display = !s.display
         .Rotate => s.landscape = !s.landscape
+        .Ink(i) => s.art.ink = i
+        .Dot(_, _) | .Lily | .Blank | .UndoArt => draw_art(mut s, msg)
+        .SendArt | .ArtPoll => {}
         .Layer => {
             if s.display { s.display_layer = (s.display_layer + 1) % 8 }
             else { s.overlay = !s.overlay }
@@ -320,7 +325,9 @@ pub fn main() -> u8 {
         if !gpu { let _ = Files.prepare_window() }
         let exit_code = ui.app.run("Halcyon Studio", 960.0, 680.0, State { matches: Discovery.scan() }, draw,
             |mut s, move msg, mut cmds| {
-                if s.saving != .Idle || msg == .SaveLighting {
+                if s.sending_art || msg == .SendArt || msg == .ArtPoll {
+                    send_artwork(mut s, msg, mut cmds)
+                } else if s.saving != .Idle || msg == .SaveLighting {
                     save_lighting(mut s, msg, mut cmds)
                 } else if msg == .ReadKeys || msg == .ReadPoll { read_snapshot(mut s, msg == .ReadKeys, mut cmds) }
                 else if msg == .Refresh { s.matches = Discovery.scan() }

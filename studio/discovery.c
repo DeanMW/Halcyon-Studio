@@ -346,6 +346,25 @@ int studio_snapshot(int action, BYTE *out, size_t length) {
     return 0;
 }
 
+static int send_art(const BYTE *pixels) {
+    HANDLE dev = NULL;
+    BYTE info[9], id[32];
+    if (inspect(info, sizeof info, &dev)) return -1;
+    int status = -2;
+    if (!query(dev, 0xfe, 0, 0xa7, id) || memcmp(id+23, "HSA1", 4)) goto done;
+    status = -4;
+    for (int op = 1; op >= 0; --op) {
+        BYTE req[33] = {0, 0xfe, 0x54, 'H','S','A','1', (BYTE)op}, reply[33];
+        if (op) memcpy(req+8, pixels, 25);
+        if (!transfer(dev, TRUE, req) || !transfer(dev, FALSE, reply) ||
+            memcmp(req, reply, 7) || reply[7] != (op | 0x80) || memcmp(reply+8, pixels, 25)) goto done;
+    }
+    status = 0;
+done:
+    CloseHandle(dev);
+    return status;
+}
+
 // GUI lighting transfer. Keep the validated packet across the confirmation
 // screen. Each operation opens its own handle and checks the map again.
 static struct {
@@ -357,16 +376,18 @@ static struct {
 
 static DWORD WINAPI run_lighting(void *unused) {
     (void)unused;
-    if (lighting.action == 1)
+    if (lighting.action == 5)
+        lighting.result = send_art(lighting.bytes);
+    else if (lighting.action == 1)
         lighting.result = studio_inspect(lighting.bytes, 648);
     else
         lighting.result = studio_onboard(lighting.action == 3, lighting.bytes, sizeof lighting.bytes);
     return 0;
 }
 
-// 0 poll, 1 read LED map, 2 compare, 3 save, 4 wait on exit.
+// 0 poll, 1 read LED map, 2 compare, 3 save, 4 wait on exit, 5 send RAM artwork.
 int studio_lighting(int action, BYTE *buf, size_t length) {
-    if (length != sizeof lighting.bytes || action < 0 || action > 4) return -1;
+    if (length != sizeof lighting.bytes || action < 0 || action > 5) return -1;
     if (!action || action == 4) {
         if (action == 4) lighting.can_save = FALSE;
         if (!lighting.thread) return action == 4 ? 0 : -1;
@@ -382,6 +403,7 @@ int studio_lighting(int action, BYTE *buf, size_t length) {
     if (lighting.thread || snapshot.thread || live.thread || live.dev) return -1;
     if (action == 3 && !lighting.can_save) return -1;
     lighting.can_save = FALSE;
+    if (action == 5) memcpy(lighting.bytes, buf, 25);
     if (action == 2) memcpy(lighting.bytes, buf, length);
     lighting.action = action;
     lighting.thread = CreateThread(NULL, 0, run_lighting, NULL, 0, NULL);

@@ -1,6 +1,6 @@
 namespace studio
 
-// A 9 by 16 indexed sample at 15x nearest-neighbour scale.
+// Default artwork. Each cell covers 15 by 15 pixels on the 9 by 16 screen grid.
 // The final five rows form a live layer digit.
 const LILY: [[u8; 9]; 11] = [
     [0,0,0,0,0,0,0,0,0],
@@ -22,14 +22,14 @@ const DIGITS: [[u8; 5]; 8] = [
     [5,5,7,1,1], [7,4,7,1,7], [7,4,7,5,7], [7,1,2,2,2]
 ]
 
-fn pixel(x: u64, y: u64, layer: u64) -> u8 {
-    if y < 11 { return LILY[y][x] }
+fn pixel(art: Artwork, x: u64, y: u64, layer: u64) -> u8 {
+    if y < 11 { return art.cells[y][x] }
     if x < 3 || x > 5 { return 0 }
     let bit = if x == 3 { 4u8 } else if x == 4 { 2u8 } else { 1u8 }
     if DIGITS[layer][y - 11] / bit % 2 == 1 { 3u8 } else { 0u8 }
 }
 
-// Simulate RGB565 quantization locally. No wire format is assumed.
+// Simulate RGB565 quantization locally. The keyboard receives palette indices.
 fn pack565(r: u8, g: u8, b: u8) -> u16 {
     (r.to_u16() / 8) * 2048 + (g.to_u16() / 4) * 32 + b.to_u16() / 8
 }
@@ -43,27 +43,51 @@ fn display_view(s: State, mut v: ui.View<Msg>) {
     let palette = [pack565(13, 21, 38), pack565(237, 114, 163),
                    pack565(74, 205, 162), pack565(255, 237, 208)]
     let styles = [ui.StyleId.none(); 4]
-    for i in 0..4 { styles[i] = v.style(ui.Style { bg: .Some(preview_color(palette[i])) }) }
+    let swatches = [ui.StyleId.none(); 4]
+    for i in 0..4 {
+        let fill = preview_color(palette[i])
+        let text = if i == 0 { preview_color(65535) } else { preview_color(palette[0]) }
+        styles[i] = v.style(ui.Style { bg: .Some(fill) })
+        swatches[i] = v.style(ui.Style { bg: .Some(fill), radius: 9.0, color: .Some(text) })
+    }
     let plain = v.style(ui.Style {})
     let cols = if s.landscape { 16u64 } else { 9u64 }
     let rows = if s.landscape { 9u64 } else { 16u64 }
     v.row("preview", ui.Box { gap: 36.0 }) { mut v =>
         v.col("pixels", ui.Box { w: .Hug, gap: 0.0 }) { mut v =>
-            for y in 0..rows {
-                v.row("line$y", ui.Box { w: .Hug, gap: 0.0 }) { mut v =>
-                    for x in 0..cols {
-                        let ink = if s.landscape { pixel(y, 15 - x, s.display_layer) } else { pixel(x, y, s.display_layer) }
-                        v.rect("px$x", ui.Box.fixed(15.0, 15.0).with_style(styles[ink.to_u64()]))
+            for row in 0..rows {
+                v.row("line$row", ui.Box { w: .Hug, gap: 0.0 }) { mut v =>
+                    for col in 0..cols {
+                        let x = if s.landscape { row } else { col }
+                        let y = if s.landscape { 15 - col } else { row }
+                        let ink = pixel(s.art, x, y, s.display_layer).to_u64()
+                        if y < 11 {
+                            v.button_box("px$col", "", .Fixed(24.0), .Fixed(24.0), styles[ink], .Dot(x, y))
+                            v.describe_label("Row ${y + 1}, column ${x + 1}, ${INKS[ink]}")
+                        } else { v.rect("px$col", ui.Box.fixed(24.0, 24.0).with_style(styles[ink])) }
                     }
                 }
             }
         }
         v.col("inspector", ui.Box { gap: 14.0 }) { mut v =>
             v.text("size", if s.landscape { "240 x 135  /  Landscape" } else { "135 x 240  /  Portrait" }, plain)
-            v.text("art", "Lily    /    Layer ${s.display_layer} of 0–7", plain)
-            v.text("sample", "Sample artwork   /   RGB565 simulation", plain)
-            v.button("rotate", "Rotate preview", .Rotate)
-            v.text("note", "Switch preview layers above. This does not change the keyboard.", plain)
+            v.text("ink", "Drawing with ${INKS[s.art.ink.to_u64()]}. Click a square to colour it.", plain)
+            v.row("inks", ui.Box { gap: 10.0 }) { mut v =>
+                for i in 0..4 {
+                    v.button_box("ink$i", INKS[i], .Fixed(84.0), .Fixed(40.0), swatches[i], .Ink(i.to_u8()))
+                }
+            }
+            v.row("artTools", ui.Box { gap: 10.0 }) { mut v =>
+                v.button("undoArt", "Undo", .UndoArt)
+                v.button("lily", "Restore lily", .Lily)
+                v.button("blank", "Clear artwork", .Blank)
+                v.button("rotate", "Rotate preview", .Rotate)
+            }
+            if s.sending_art { v.text("sending", "Sending artwork...", plain) }
+            else if s.matches == 1 { v.button("sendArt", "Send to keyboard", .SendArt) }
+            v.text("note", "Sent artwork is temporary. The lily returns after power loss.", plain)
+            v.text("file", "Artwork is not saved in Studio profiles yet.", plain)
+            v.text("digit", "The layer digit stays live. Rotation and layer changes here are preview only.", plain)
         }
     }
 }
@@ -83,12 +107,12 @@ test "display layer changes leave lighting and artwork intact" {
     edit(mut s, .Display)
     edit(mut s, .Rotate)
     assert s.landscape && s.display
-    assert pixel(5, 12, s.display_layer) == 3
+    assert pixel(s.art, 5, 12, s.display_layer) == 3
     edit(mut s, .Layer)
-    assert pixel(5, 12, s.display_layer) == 0
-    assert pixel(4, 12, s.display_layer) == 3
+    assert pixel(s.art, 5, 12, s.display_layer) == 0
+    assert pixel(s.art, 4, 12, s.display_layer) == 3
     for y in 0..11 {
-        for x in 0..9 { assert pixel(x, y, 0) == pixel(x, y, 7) }
+        for x in 0..9 { assert pixel(s.art, x, y, 0) == pixel(s.art, x, y, 7) }
     }
     for i in 1..8 {
         assert s.display_layer == i && !s.overlay
