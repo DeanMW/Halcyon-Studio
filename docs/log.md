@@ -256,3 +256,7 @@ Blood check, 48 tests and build passed, including a simulated backup and restore
 Saving lighting to a locked keyboard now offers Unlock and save. The pinned firmware expects matrix positions 0,5 and 5,5, the 5 and 6 keys, held for 50 polls spaced over 100 ms apart. Studio polls every 150 ms because faster polling restarts the countdown. It refuses firmware that reports other unlock keys. The firmware ignores typing during an unlock and has no cancel command, so the dialog explains this before starting. After unlocking, Studio rechecks the LED map and finishes the confirmed save. Every save attempt that got past the lock check locks the keyboard again and checks the result.
 
 Blood check, 48 tests and build passed. Run bash tests/unlock.sh in WSL for the countdown, early release, unplug, stop and resume simulation. The onboard simulation now covers relocking. The other host simulations passed. On the real keyboard a read-only status query reported locked with the expected keys. Windows UI Automation reached the unlock prompt and cancelled. Lighting and all bindings were unchanged. A physical unlock from Studio has not been tried.
+
+### Unlock hardware trial
+
+The owner unlocked the keyboard from Studio and saved changed lighting. Afterwards the onboard profile matched the original trial file again, all bindings matched the private backup and a read-only query reported the keyboard locked. Vial was not needed.
