@@ -35,13 +35,13 @@ Validate a file without opening the GUI with `.\studio\studio.exe --check-layout
 
 Open **Display** to draw on the 9 by 11 canvas. Click a square or drag across several. Pick any colour from the palette or mix one with the colour, strength and brightness sliders. **Undo** reverses a whole stroke. The **Layer** picker and **Rotate preview** change only the on-screen preview of the [135 by 240 TFT](https://splitkb.com/products/halcyon-tft-lcd-display-module), which is shown in RGB565 colours.
 
-**Send to keyboard** shows the drawing on the left screen and checks it by reading it back. It stays until power is lost, then the lily returns. Any colour needs the art-v2 [left-display firmware](firmware/README.md#left-display-trial). Earlier artwork firmware accepts only the lily's four colours, and Studio sends nothing else to it. Drawings are not stored in Studio profiles yet.
+**Send to keyboard** shows the drawing on the left screen and checks it by reading it back. It stays until power is lost, then the lily returns. Any colour needs the art-v2 [left-display firmware](firmware/README.md#left-display-trial). Earlier artwork firmware accepts only the lily's four colours, and Studio sends nothing else to it. **Save as...** keeps the drawing in your Studio profile with the lighting and keys.
 
 ## Live keyboard lighting
 
 Close Vial and other configurators, then turn on **Live preview** in Lighting. It needs Studio sync v1 on both halves. Studio checks the pair and LED map before changing anything. Every colour, slider, switch and layer change then shows on the keyboard. Turning it off, or closing the window normally, restores the previous lighting and keeps your edits in the draft. Reconnect USB if the application was interrupted.
 
-**Save as...** stores the full lighting in a version 4 Studio profile on your PC. Versions 2 and 3 and legacy lighting files still open with the same colours. Older Studio builds cannot open version 4. Live preview never writes to flash or EEPROM.
+**Save as...** stores the full lighting and drawing in a version 5 Studio profile on your PC. Versions 2 to 4 and legacy lighting files still open with the same colours and leave the current drawing in place. Older Studio builds cannot open version 5. Live preview never writes to flash or EEPROM.
 
 ## Inspect installed firmware
 

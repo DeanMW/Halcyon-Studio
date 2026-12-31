@@ -129,6 +129,6 @@ Optional features below are excluded.
 
 ## Later options
 
-- [ ] **Save TFT artwork in Studio profiles** (low priority). Drawings are currently lost when Studio closes. Deferred on 2026-12-31 because they are quick to redraw and key programming matters more for replacing Vial. Revisit once milestone 2 is complete.
+- [x] **Save TFT artwork in Studio profiles.** Raised from low priority once drawings became full colour.
 
 Application profiles, system metrics, media metadata and animations depend on measured hardware limits and user interest. Keep them outside the replacement milestone.

@@ -116,7 +116,7 @@ fn display_view(s: State, mut v: ui.View<Msg>, l: Look) {
                 push(mut v, "lily", "Restore lily", l.plain, .Lily)
                 push(mut v, "blank", "Clear artwork", l.plain, .Blank)
             }
-            v.text("note", "Sent artwork is temporary: the lily returns after power loss. Studio profiles do not include artwork yet. The layer and rotation here only change this preview.", l.muted)
+            v.text("note", "Sent artwork is temporary: the lily returns after power loss. Save as... keeps your drawing in a file. The layer and rotation here only change this preview.", l.muted)
         }
     }
 }

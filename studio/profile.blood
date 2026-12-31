@@ -69,7 +69,37 @@ fn make_project(s: State) -> ProjectV4 {
         backlight_on: s.colors.glow_on, backlight_brightness: s.colors.glow_level, backlight: s.colors.glow, base, layer, vial: s.layout.source.clone() }
 }
 
-fn save_project(s: State) -> str { std.json.encode(make_project(s)) }
+// Version 5 adds the drawing: 99 row-major cells in the same 0xHHSSVV form.
+@derive(std.Json) struct ProjectV5 {
+    version: u64
+    project: ProjectV4
+    artwork: Vec<u32>
+}
+
+fn save_project(s: State) -> str {
+    let artwork: Vec<u32> = Vec.new()
+    for row in s.art.cells { for cell in row { artwork.push(cell) } }
+    std.json.encode(ProjectV5 { version: 5, project: make_project(s), artwork })
+}
+
+fn open_v5(mut s: State, file: ProjectV5) -> str {
+    if file.version != 5 || file.project.version != 4 { return "Unsupported Studio version" }
+    if file.artwork.len() != 99 { return "Invalid artwork" }
+    let cells = s.art.cells
+    for i in 0..99 {
+        if file.artwork[i] >= SET { return "Invalid artwork" }
+        cells[i / 9][i % 9] = file.artwork[i]
+    }
+    if project_colors(file.project) is .Some(colors) {
+        let result = open_project(mut s, colors, file.project.vial)
+        if result == "Opened Studio profile" && cells != s.art.cells {
+            s.art.previous = .Some(s.art.cells)
+            s.art.cells = cells
+        }
+        return result
+    }
+    "Invalid lighting settings"
+}
 
 fn project_colors(p: ProjectV4) -> Option<Palette> {
     if p.board != "halcyon-lily58-rev2" || p.layout != 1 || p.base.len() != 58 || p.layer.len() != 58 { return .None }
@@ -86,6 +116,9 @@ fn project_colors(p: ProjectV4) -> Option<Palette> {
 
 fn open_document(mut s: State, text: str) -> str {
     if text.len > 6291456 { return "File too large" }
+    let newest = try std.json.decode<ProjectV5>(text)
+    if move newest is .Ok(file) { return open_v5(mut s, file) }
+    // Older files have no drawing, so the current one stays.
     let current = try std.json.decode<ProjectV4>(text)
     if move current is .Ok(project) {
         if project.version != 4 { return "Unsupported Studio version" }
@@ -147,6 +180,29 @@ test "custom lighting survives saving, reopening and undo" {
     assert reopened.colors == s.colors && reopened.colors.layer[4] == SET && !reopened.colors.glow_on
     edit(mut reopened, .Undo)
     assert reopened.colors == Palette {}
+}
+
+test "drawings survive saving and reopening, and older files leave them alone" {
+    let s = State {}
+    edit(mut s, .Ink(0x123456))
+    edit(mut s, .Dot(8, 10, true))
+    edit(mut s, .Dot(0, 0, true))
+    let reopened = State {}
+    assert open_document(mut reopened, save_project(s)) == "Opened Studio profile"
+    assert reopened.art.cells == s.art.cells && reopened.art.cells[10][8] == 0x123456
+    edit(mut reopened, .UndoArt)
+    assert reopened.art.cells == lily()
+    assert open_document(mut s, std.json.encode(make_project(State {}))) == "Opened Studio profile"
+    assert s.art.cells[10][8] == 0x123456
+    let artwork: Vec<u32> = Vec.filled(99, 5)
+    let bad = ProjectV5 { version: 5, project: make_project(State {}), artwork }
+    bad.artwork[98] = SET
+    assert open_document(mut s, std.json.encode(bad)) == "Invalid artwork"
+    bad.artwork = Vec.new()
+    assert open_document(mut s, std.json.encode(bad)) == "Invalid artwork"
+    bad.version = 6
+    assert open_document(mut s, std.json.encode(bad)) == "Unsupported Studio version"
+    assert s.art.cells[10][8] == 0x123456
 }
 
 test "older files keep their colours, brightness and underglow" {
