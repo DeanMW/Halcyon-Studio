@@ -101,6 +101,7 @@ Optional features below are excluded.
 - [x] Assign any ordinary, media, mouse, layer or lighting key from a grouped picker, with modifier combinations.
 - [x] Start a key draft directly from the keyboard and keep it in a Studio project.
 - [ ] Restore keys on the keyboard from a saved Studio project. Simulated. Needs a hardware trial.
+- [ ] Unlock and relock the keyboard from Studio when saving lighting. Simulated. Needs a hardware trial.
 - [ ] Import a copy of the original backup, show a difference preview and verify a round trip. Block writes that would silently discard settings.
 
 | Screenshot feature | Studio destination | Verification |

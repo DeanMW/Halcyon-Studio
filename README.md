@@ -53,7 +53,7 @@ Run `.\studio\studio.exe --led-map` to enumerate the firmware LED metadata and s
 
 Use USB on the left display half. Open your intended profile or set the lighting in Studio. Stop any preview, then select **Save to keyboard** in Lighting. Studio compares the current draft with the onboard record. Matching settings skip the write. When they differ, review the brightness and underglow. Both the base palette and Layer 1 overrides will be saved.
 
-Choose **Cancel** to keep editing without writing. To proceed, unlock the keyboard in Vial under **Security**, hold the highlighted keys and close Vial. Choose **Save lighting** and keep USB connected until Studio confirms readback. Relock in Vial after the operation. Key bindings and PC files are untouched. Use **Save as...** separately for a PC copy.
+Choose **Cancel** to keep editing without writing. To proceed, close Vial and choose **Save lighting**. If the keyboard is locked, choose **Unlock and save** and hold the 5 and 6 keys for about eight seconds. Typing is paused until the unlock finishes. The firmware has no cancel command, so unplug the keyboard to stop partway. Keep USB connected until Studio confirms readback. Studio locks the keyboard again after the save. Key bindings and PC files are untouched. Use **Save as...** separately for a PC copy.
 
 ## Experimental onboard lighting commands
 

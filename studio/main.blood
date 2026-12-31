@@ -41,7 +41,7 @@ test "layout uses each profile ID once and keeps the inner and thumb keys in ord
 
 const TONES: [str; 4] = ["Slate", "Ocean", "Iris", "Rose"]
 
-@derive(Copy, Eq) pub enum Msg { Key(u64), Paint(u8), Layer, Clear, Undo, Inherit, SaveLighting, ConfirmLighting, CancelLighting, LightingPoll, Save, Load, Display, Rotate, Ink(u8), Dot(u64, u64), Lily, Blank, UndoArt, SendArt, ArtPoll, Refresh, Preview, PerKey, Brightness, Glow, Poll, Export, Page, Keys, CopyKey, PasteKey, UndoKey, Assign(u64), Group(u64), Mod(u64), SaveKeys, ConfirmKeys, CancelKeys, KeysPoll, ReadKeys, ReadPoll, CloseSnapshot, EditSnapshot, Difference }
+@derive(Copy, Eq) pub enum Msg { Key(u64), Paint(u8), Layer, Clear, Undo, Inherit, SaveLighting, ConfirmLighting, CancelLighting, UnlockKeyboard, LightingPoll, Save, Load, Display, Rotate, Ink(u8), Dot(u64, u64), Lily, Blank, UndoArt, SendArt, ArtPoll, Refresh, Preview, PerKey, Brightness, Glow, Poll, Export, Page, Keys, CopyKey, PasteKey, UndoKey, Assign(u64), Group(u64), Mod(u64), SaveKeys, ConfirmKeys, CancelKeys, KeysPoll, ReadKeys, ReadPoll, CloseSnapshot, EditSnapshot, Difference }
 @derive(Copy, Eq) struct Palette {
     level: u8 = 4
     glow: u8 = 0
@@ -50,6 +50,8 @@ const TONES: [str; 4] = ["Slate", "Ocean", "Iris", "Rose"]
 }
 struct State {
     saving: LightingSave = .Idle
+    unlock_left: u64 = 0
+    unlocked: bool = false
     key_save: KeySave = KeySave {}
     snapshot: Snapshot = Snapshot {}
     editor: Editor = Editor {}
@@ -119,7 +121,7 @@ fn edit(mut s: State, move msg: Msg) {
         .Page => {
             if s.snapshot.visible { s.snapshot.page = (s.snapshot.page + 1) % 8 }
             else if s.layout.layers > 0 { s.page = (s.page + 1) % s.layout.layers } }
-        .SaveLighting | .ConfirmLighting | .CancelLighting | .LightingPoll | .Save | .Load | .Export | .Refresh | .Preview | .PerKey | .Poll => {}
+        .SaveLighting | .ConfirmLighting | .CancelLighting | .UnlockKeyboard | .LightingPoll | .Save | .Load | .Export | .Refresh | .Preview | .PerKey | .Poll => {}
         .Brightness | .Glow => {
             s.previous = .Some(s.colors)
             if msg == .Brightness { s.colors.level = if s.colors.level == 1 { 4 } else { s.colors.level - 1 } }
@@ -353,6 +355,8 @@ pub fn main() -> u8 {
             })
         let transfer: [u8; 717] = [0; 717]
         let _ = Discovery.lighting(4, mut transfer)
+        let left: [u8; 1] = [0; 1]
+        let _ = Discovery.unlock(2, mut left)
         let keys: [u8; 2016] = [0; 2016]
         let _ = Discovery.write_keys(2, mut keys)
         let pending: [u8; 1008] = [0; 1008]

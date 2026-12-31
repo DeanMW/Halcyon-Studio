@@ -78,16 +78,21 @@ static BOOL query(HANDLE dev, BYTE cmd, BYTE sub, BYTE index, BYTE *reply) {
     return TRUE;
 }
 
+static HANDLE open_board(BOOL exclusive) {
+    WCHAR *path = NULL;
+    HANDLE dev = INVALID_HANDLE_VALUE;
+    if (scan(&path) == 1 && path)
+        dev = CreateFileW(path, GENERIC_READ | GENERIC_WRITE, exclusive ? 0 : (FILE_SHARE_READ | FILE_SHARE_WRITE),
+                          NULL, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, NULL);
+    free(path);
+    return dev;
+}
+
 // No caller-supplied commands. Only Vial ID, layer count and VialRGB getters.
 // Copy protocol fields only, excluding the keyboard UID.
 static int inspect(BYTE *out, size_t len, HANDLE *keep) {
     if (len != 8 && len != 9 && len != 8 + 5 * 128) return -1;
-    WCHAR *path = NULL;
-    int count = scan(&path);
-    if (count != 1 || !path) { free(path); return -1; }
-    HANDLE dev = CreateFileW(path, GENERIC_READ | GENERIC_WRITE, keep ? 0 : (FILE_SHARE_READ | FILE_SHARE_WRITE),
-                             NULL, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, NULL);
-    free(path);
+    HANDLE dev = open_board(keep != NULL);
     if (dev == INVALID_HANDLE_VALUE) return -1;
     int result = -2;
     BYTE r[32];
@@ -254,6 +259,69 @@ int studio_preview(int job, BYTE *buf, size_t length) {
     return 1;
 }
 
+// Vial unlock. Once started the firmware ignores typing until the keys are held
+// long enough or USB is unplugged. It has no cancel command.
+static struct {
+    HANDLE thread;
+    volatile LONG stop, left;
+    int result;
+} gate;
+
+// 0 unlocked, -1 disconnected or unavailable, -2 unexpected unlock keys, -5 stopped.
+static int unlock_board(void) {
+    HANDLE dev = open_board(TRUE);
+    if (dev == INVALID_HANDLE_VALUE) return -1;
+    BYTE r[32];
+    int status = -1;
+    if (!query(dev, 0xfe, 0, 0, r) || memcmp(r, "\6\0\0\0", 4) || !query(dev, 0xfe, 5, 0, r)) goto done;
+    status = 0;
+    if (r[0] == 1 && !r[1]) goto done;
+    // The dialog names 5 and 6. Refuse firmware that expects other keys.
+    status = -2;
+    if (r[0] || r[1] > 1 || memcmp(r + 2, "\0\5\5\5\xff\xff", 6)) goto done;
+    status = -1;
+    if (!r[1] && !query(dev, 0xfe, 6, 0, r)) goto done;
+    for (;;) {
+        // The firmware restarts its countdown when polled within 100 ms.
+        Sleep(150);
+        if (gate.stop) { status = -5; goto done; }
+        if (!query(dev, 0xfe, 7, 0, r) || r[0] > 1 || r[1] > 1) goto done;
+        if (r[0]) break;
+        if (!r[1]) goto done;
+        gate.left = r[2];
+    }
+    if (query(dev, 0xfe, 5, 0, r) && r[0] == 1 && !r[1]) status = 0;
+done:
+    CloseHandle(dev);
+    return status;
+}
+
+static DWORD WINAPI run_unlock(void *unused) {
+    (void)unused;
+    gate.result = unlock_board();
+    return 0;
+}
+
+// 0 poll, 1 start, 2 stop on exit. Polling reports the remaining countdown.
+int studio_unlock(int action, BYTE *left, size_t length) {
+    if (length != 1 || action < 0 || action > 2) return -1;
+    if (action == 1) {
+        if (gate.thread || live.thread || live.dev) return -1;
+        gate.stop = 0;
+        gate.left = 0;
+        gate.thread = CreateThread(NULL, 0, run_unlock, NULL, 0, NULL);
+        return gate.thread ? 1 : -1;
+    }
+    if (!gate.thread) return action == 2 ? 0 : -1;
+    if (action == 2) gate.stop = 1;
+    DWORD wait = WaitForSingleObject(gate.thread, action ? INFINITE : 0);
+    *left = (BYTE)gate.left;
+    if (wait == WAIT_TIMEOUT) return 1;
+    CloseHandle(gate.thread);
+    gate.thread = NULL;
+    return wait == WAIT_OBJECT_0 ? gate.result : -1;
+}
+
 // The first 648 bytes are Studio's validated LED map, followed by 69 lighting bytes.
 int studio_onboard(int save, BYTE *buf, size_t length) {
     if (length != 717 || (save != 0 && save != 1)) return -1;
@@ -261,6 +329,7 @@ int studio_onboard(int save, BYTE *buf, size_t length) {
     HANDLE dev = NULL;
     if (inspect(map, sizeof map, &dev)) return -1;
     int result = -2;
+    BOOL relock = FALSE;
     if (memcmp(map, buf, sizeof map) || map[2] != 8 || map[3] != 1 || map[4] ||
         map[5] != 128 || map[6] != 68 || map[7] ||
         !query(dev, 0xfe, 0, 0xa7, id) || memcmp(id+13, "HSRG\1\1HSP1", 10)) goto done;
@@ -269,6 +338,7 @@ int studio_onboard(int save, BYTE *buf, size_t length) {
         result = -3;
         goto done;
     }
+    relock = save;
     result = -4;
     for (int step = save ? 0 : 4; step < 7; ++step) {
         BYTE op = step < 3 ? 1 : step == 3 ? 2 : 0;
@@ -291,6 +361,8 @@ int studio_onboard(int save, BYTE *buf, size_t length) {
     }
     result = 0;
 done:
+    // Lock again after any save attempt. 2 means saved but still unlocked.
+    if (relock && (!query(dev, 0xfe, 8, 0, id) || !query(dev, 0xfe, 5, 0, id) || id[0]) && !result) result = 2;
     CloseHandle(dev);
     return result;
 }

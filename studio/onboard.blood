@@ -8,10 +8,11 @@ fn pack_lighting(colors: Palette, map: LedMap, mut packet: [u8]) {
     packet[716] = colors.level
 }
 
-@derive(Copy, Eq) enum LightingSave { Idle, Mapping, Comparing, Confirm, Writing }
+@derive(Copy, Eq) enum LightingSave { Idle, Mapping, Comparing, Confirm, Writing, Locked, Unlocking }
 
 fn save_result(phase: LightingSave, status: i32) -> LightingSave {
     if phase == .Comparing && (status == -5 || status == -6) { return .Confirm }
+    if phase == .Writing && status == -3 { return .Locked }
     .Idle
 }
 
@@ -19,7 +20,8 @@ fn onboard_status(status: i32) -> str {
     match status {
         0 => "Onboard lighting verified against profile."
         -2 => "Requires matching Studio profile firmware and LED map."
-        -3 => "Keyboard locked. Unlock in Vial and close it before saving."
+        2 => "Lighting saved and verified, but the keyboard is still unlocked. Unplug it to lock."
+        -3 => "Keyboard locked. Use Save to keyboard in Studio to unlock it."
         -4 => "Transfer incomplete. Compare again before retrying."
         -5 => "No onboard profile found."
         -6 => "Onboard lighting differs from this profile."
@@ -44,7 +46,30 @@ fn save_lighting(mut s: State, msg: Msg, mut cmds: ui.Cmds<Msg>) needs { Discove
         if msg != .ConfirmLighting { return }
         s.saving = .Writing
         action = 3
+    } else if s.saving == .Locked {
+        if msg == .CancelLighting { s.saving = .Idle; s.notice = "Lighting save cancelled"; return }
+        if msg != .UnlockKeyboard { return }
+        let left: [u8; 1] = [0; 1]
+        if Discovery.unlock(1, mut left) != 1 { s.saving = .Idle; s.notice = unlock_status(-1); return }
+        s.saving = .Unlocking
+        s.unlock_left = 0
+        cmds.after(std.time.millis(50), .LightingPoll)
+        return
     } else if msg != .LightingPoll { return }
+    else if s.saving == .Unlocking {
+        let left: [u8; 1] = [0; 1]
+        let status = Discovery.unlock(0, mut left)
+        if status == 1 {
+            s.unlock_left = left[0].to_u64()
+            cmds.after(std.time.millis(50), .LightingPoll)
+            return
+        }
+        if status != 0 { s.saving = .Idle; s.notice = unlock_status(status); return }
+        // Recheck the keyboard, then finish the save already confirmed.
+        s.unlocked = true
+        s.saving = .Mapping
+        action = 1
+    }
     loop {
         let status = Discovery.lighting(action, mut packet)
         if status == 1 { cmds.after(std.time.millis(20), .LightingPoll); return }
@@ -61,14 +86,28 @@ fn save_lighting(mut s: State, msg: Msg, mut cmds: ui.Cmds<Msg>) needs { Discove
             }
             s.saving = .Idle
             s.notice = "Unsupported LED map. Nothing saved."
+            s.unlocked = false
             return
         }
         let phase = s.saving
         s.saving = save_result(phase, status)
+        if s.saving == .Confirm && s.unlocked { s.saving = .Writing; action = 3; continue }
         s.notice = if status == 0 && phase == .Comparing { "Keyboard already matches this lighting." }
-            else if status == 0 { "Lighting saved and verified. Relock in Vial." }
+            else if status == 0 { "Lighting saved and verified. Keyboard locked." }
             else { onboard_status(status) }
+        // Only a save attempt locks the keyboard again.
+        if s.unlocked && phase != .Writing { s.notice = "${s.notice} Unplug the keyboard to lock it." }
+        if s.saving != .Confirm { s.unlocked = false }
         return
+    }
+}
+
+fn unlock_status(status: i32) -> str {
+    match status {
+        0 => "Keyboard unlocked."
+        -2 => "This firmware uses different unlock keys. Nothing saved."
+        -5 => "Unlock stopped. Unplug the keyboard to resume typing."
+        _ => "Unlock stopped. If typing is paused, unplug and reconnect the keyboard."
     }
 }
 
@@ -79,11 +118,23 @@ fn lighting_dialog(s: State, mut v: ui.View<Msg>, plain: ui.StyleId) {
         v.text("question", "Save startup lighting to the USB controller?", plain)
         v.text("details", "Base and Layer 1    /    Brightness $level%    /    Underglow $glow", plain)
         v.text("scope", "This replaces startup lighting. Your key bindings and PC files stay unchanged.", plain)
-        v.text("unlock", "Use left USB. Unlock in Vial, then close Vial before confirming.", plain)
+        v.text("unlock", "Use left USB and close Vial. Studio will ask you to unlock the keyboard if needed.", plain)
         v.row("choices", ui.Box { gap: 12.0 }) { mut v =>
             v.button("cancelLighting", "Cancel", .CancelLighting)
             v.button("confirmLighting", "Save lighting", .ConfirmLighting)
         }
+    } else if s.saving == .Locked {
+        v.text("question", "The keyboard is locked. Unlock it to save this lighting?", plain)
+        v.text("hold", "After you click Unlock and save, hold the 5 and 6 keys for about 8 seconds.", plain)
+        v.text("pause", "The keyboard cannot type until this finishes. To stop partway, unplug it.", plain)
+        v.row("choices", ui.Box { gap: 12.0 }) { mut v =>
+            v.button("cancelLighting", "Cancel", .CancelLighting)
+            v.button("unlock", "Unlock and save", .UnlockKeyboard)
+        }
+    } else if s.saving == .Unlocking {
+        v.text("hold", "Hold the 5 and 6 keys together until this closes.", plain)
+        v.text("left", if s.unlock_left == 0 || s.unlock_left >= 50 { "Waiting for both keys..." } else { "Keep holding    /    ${100 - s.unlock_left * 2}%" }, plain)
+        v.text("pause", "Typing is paused. To stop, unplug the keyboard.", plain)
     } else {
         let line = if s.saving == .Writing { "Saving and verifying lighting. Keep USB connected." } else { "Checking onboard lighting..." }
         v.text("progress", line, plain)
@@ -96,7 +147,9 @@ test "only a missing or different onboard record can prompt for a lighting save"
     assert save_result(.Comparing, 0) == .Idle
     assert save_result(.Comparing, -2) == .Idle
     assert save_result(.Writing, -6) == .Idle
-    assert save_result(.Writing, -3) == .Idle
+    assert save_result(.Writing, -3) == .Locked
+    assert save_result(.Comparing, -3) == .Idle
+    assert save_result(.Writing, 2) == .Idle
 }
 
 fn onboard(path: str, save: bool) -> u8 needs { Discovery, std.sys.Fs, std.sys.Stdio } {
