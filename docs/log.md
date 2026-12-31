@@ -150,3 +150,9 @@ Flashed the left display and right Rev 2 encoder, then returned USB to the left.
 Kept the original private backup. Migrated each half's five main rows to columns 0-5 and the first five entries of its sixth row to columns 6-10 of the first row of that half. Other module cells are -1. Restored through Vial with owner approval. A fresh export after reopening Vial matched the migrated file byte for byte. Use the private .tools/sync-readback.vil with this firmware and the original vial-layout.vil for the original matrix. Do not interchange these exports in Vial.
 
 Studio now supports both export shapes. Blood check, 27 tests, build, paired trial, both 464-key comparisons and LED mapping passed. USB on the right was unverified before reconnecting on the left. Physical display, typing, encoder and colour behaviour still need observation.
+
+## Live preview controls
+
+Owner reported the paired hardware trial appeared to work. Added manual layer switching, inheritance and undo while previewing. Four temporary brightness levels scale the HSV value. The ten underside lights share one temporary colour or Off. No profile or firmware changes. New controls await physical confirmation.
+
+Blood check, 29 tests and build passed. One Windows smoke run with 100 selections measured 5.12 ms p95, 201.29 MiB working set and no handle growth during the idle sample. The existing post-interaction issue reproduced at 2000 ms CPU over two seconds. The new executable is installed for the next launch.

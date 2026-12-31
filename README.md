@@ -35,7 +35,7 @@ Choose **Display preview** for a built-in lily with a layer indicator. Switch la
 
 Close Vial and other configurators. Choose **Preview solid colour** in Lighting. Select a swatch to temporarily apply one colour across the keyboard. No key selection is needed. Studio checks the mode and HSV reported by the USB controller. **Stop preview** or normal window close restores the previous effect. Reconnect USB if the application was interrupted.
 
-**Preview per key** is experimental and requires Studio sync v1 on both halves. Studio checks the pair and LED map before changing lighting. Stock firmware keeps its current lighting. On a compatible pair, the active layer appears on the 58 keys and the ten underglow LEDs use the neutral swatch. Select keys and choose swatches to edit live. Stopping restores the previous keyboard effect and keeps your edits in the draft. Save the profile separately. Studio never flashes firmware or saves lighting to EEPROM.
+**Preview per key** is experimental and requires Studio sync v1 on both halves. Studio checks the pair and LED map before changing lighting. Stock firmware keeps its current lighting. Select keys and choose swatches to edit live. Switch between Base layer and Layer 1 manually. Undo and Use base colour work during preview. Brightness cycles through 100%, 75%, 50% and 25% of the swatch values. Underglow cycles all ten underside LEDs through Slate, Ocean, Iris, Rose and Off. Both controls reset when preview ends. Stopping restores the previous keyboard effect and keeps your edits in the draft. Save the profile separately. Studio never flashes firmware or saves lighting to EEPROM.
 
 ## Inspect installed firmware
 
