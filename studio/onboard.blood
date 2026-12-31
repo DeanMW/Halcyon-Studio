@@ -1,0 +1,56 @@
+namespace studio
+
+fn pack_lighting(colors: Palette, map: LedMap, mut packet: [u8]) {
+    for i in 0..68 { packet[648 + i] = colors.glow }
+    for i in 0..58 {
+        packet[648 + map.keys[i].to_u64()] = colors.base[i] + 16 * colors.layer[i]
+    }
+    packet[716] = colors.level
+}
+
+fn onboard(path: str, save: bool) -> u8 needs { Discovery, std.sys.Fs, std.sys.Stdio } {
+    let size = std.sys.Fs.stat(path) catch { _ => return 1u8 }
+    if size.len > 6291456 { return 1u8 }
+    let text = std.sys.Fs.read_text(path) catch { _ => return 1u8 }
+    let s = State {}
+    if open_document(mut s, text) != "Opened Studio profile" {
+        std.sys.Stdio.write_out("Expected a complete Studio profile.\n") catch { _ => return 1u8 }
+        return 1u8
+    }
+    let data: [u8; 648] = [0; 648]
+    let status = -1i32
+    if Discovery.inspect(mut data) == 0 && data[6] == 68 && data[7] == 0 {
+        if led_map(data) is .Some(map) {
+            if map.underglow == 10 {
+                let packet: [u8; 717] = [0; 717]
+                for i in 0..648 { packet[i] = data[i] }
+                pack_lighting(s.colors, map, mut packet)
+                status = Discovery.onboard(if save { 1 } else { 0 }, mut packet)
+            }
+        }
+    }
+    let line = match status {
+        0 => "Onboard lighting verified against profile."
+        -2 => "Requires matching Studio profile firmware and LED map."
+        -3 => "Keyboard locked. Unlock in Vial and close it before saving."
+        -4 => "Transfer incomplete. Compare again before retrying."
+        -5 => "No onboard profile found."
+        -6 => "Onboard lighting differs from this profile."
+        _ => "Keyboard or paired lighting map unavailable."
+    }
+    std.sys.Stdio.write_out("$line\n") catch { _ => return 1u8 }
+    if status == 0 { 0u8 } else { 1u8 }
+}
+
+test "lighting payload preserves layer inheritance, LED order, brightness and underglow" {
+    let packet: [u8; 717] = [0; 717]
+    let map = LedMap {}
+    for i in 0..58 { map.keys[i] = (67 - i).to_u8() }
+    let colors = Palette { glow: 4, level: 2 }
+    colors.base[0] = 1
+    colors.layer[0] = 4
+    colors.base[57] = 3
+    pack_lighting(colors, map, mut packet)
+    assert packet[715] == 65 && packet[658] == 3 && packet[716] == 2
+    for i in 648..658 { assert packet[i] == 4 }
+}

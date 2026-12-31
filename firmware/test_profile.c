@@ -78,4 +78,5 @@ int main(void) {
     load_profile();
     assert(saved[0] == 0x41);
     puts("PASS profile validation, lock, layers, deduplication, interrupted writes, readback and recovery");
+    return 0;
 }

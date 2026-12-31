@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Connect the real Windows packet builder to the real firmware handler in RAM.
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+work=$(mktemp -d)
+trap 'rm -f "$work/test.c" "$work/test"; rmdir "$work"' EXIT
+cat > "$work/test.c" <<'EOF'
+#define main test_storage
+#include "test_profile.c"
+#undef main
+typedef unsigned char BYTE;
+typedef void *HANDLE;
+#define TRUE 1
+#define FALSE 0
+#define CloseHandle(x) ((void)0)
+static BYTE reply[33], map_data[648] = {6,1,8,1,0,128,68};
+static bool support, corrupt;
+static unsigned sends;
+static int inspect(BYTE *out, size_t n, HANDLE *dev) {
+    memcpy(out, map_data, n);
+    *dev = map_data;
+    return 0;
+}
+static bool query(HANDLE dev, int cmd, int sub, int index, BYTE *r) {
+    assert(dev && cmd == 254);
+    memset(r,0,32);
+    if (sub == 5) r[0] = vial_unlocked;
+    else if (index == 167 && support) memcpy(r+13, "HSRG\1\1HSP1",10);
+    return true;
+}
+static bool transfer(HANDLE dev, bool sending, BYTE *p) {
+    assert(dev);
+    if (sending) {
+        ++sends;
+        assert(p[1] == 254 && p[2] == 83);
+        memcpy(reply,p,33);
+        studio_profile_command(reply+1,32);
+        if (corrupt && !p[6]) reply[10] ^= 1;
+    } else memcpy(p,reply,33);
+    return true;
+}
+EOF
+sed -n '/^int studio_onboard(/,/^}/p' "$root/studio/discovery.c" >> "$work/test.c"
+cat >> "$work/test.c" <<'EOF'
+int main(void) {
+    BYTE p[717] = {0};
+    memcpy(p,map_data,648);
+    p[648] = 0x41;
+    p[716] = 2;
+    assert(studio_onboard(1,p,717) == -2 && !sends);
+    support=true;
+    assert(studio_onboard(1,p,717) == -3 && !sends);
+    assert(studio_onboard(0,p,717) == -5 && !writes);
+    vial_unlocked=true;
+    p[12]++;
+    assert(studio_onboard(1,p,717) == -2 && !writes);
+    p[12]--;
+    assert(studio_onboard(1,p,717) == 0 && writes == 1);
+    assert(studio_onboard(1,p,717) == 0 && writes == 1);
+    vial_unlocked=false;
+    load_profile();
+    assert(studio_onboard(0,p,717) == 0 && writes == 1);
+    corrupt=true;
+    assert(studio_onboard(0,p,717) == -6);
+    puts("PASS desktop to firmware profile transfer, gates, reboot and readback mismatch");
+}
+EOF
+gcc -Wall -Wextra -Werror -std=c11 -I"$root/firmware" "$work/test.c" -o "$work/test"
+"$work/test"

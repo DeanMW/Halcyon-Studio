@@ -170,3 +170,9 @@ Repeat from the project root using .\studio\measure.ps1 -IdleSeconds 2 -AfterInp
 Brightness and underglow now follow the palette through editing, Undo, preview, Save as and reopen. Version 3 .halcyon files store brightness steps 1-4 and underglow swatch 0-3 or Off (4). Version 2 and legacy lighting imports default to full brightness and Slate. Vial imports preserve the current palette. Blood check, 31 tests, build and an offline Windows UI test for brightness, underglow and Undo passed.
 
 No keyboard storage changes. In the pinned QMK fork, nvm_eeprom_eeconfig_internal.h includes EECONFIG_USER_DATA_SIZE in EECONFIG_SIZE. nvm_eeprom_via_internal.h defaults VIA_EEPROM_MAGIC_ADDR to that size. Increasing the user block would shift the Vial layout. Verify address boundaries before allocating onboard profiles.
+
+## Onboard prototype and automatic Layer 1
+
+Profile builds passed both host suites and ELF checks. The configured flash size is 2 MiB. Display UF2 ends at 0x1001aa00 and encoder UF2 at 0x10014a00, below the first reserved sector at 0x101fc000. The local pair is in .tools/experimental/profile-v1. The physical flash capacity and sector contents remain unverified. Keep these experimental files separate from the installed sync v1 trial.
+
+Studio check, 32 Blood tests and build passed. Run bash tests/onboard.sh for the offline Windows packet builder to firmware simulation. It verifies unsupported, locked and changed-map rejection, deduplication, simulated reboot and mismatch detection. The existing preview harness also passed. The installed sync v1 pair correctly declined read-only lighting comparison. No profile firmware was flashed or persistent write attempted on hardware.

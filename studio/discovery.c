@@ -253,6 +253,47 @@ int studio_preview(int job, BYTE *buf, size_t length) {
     return 1;
 }
 
+// The first 648 bytes are Studio's validated LED map, followed by 69 lighting bytes.
+int studio_onboard(int save, BYTE *buf, size_t length) {
+    if (length != 717 || (save != 0 && save != 1)) return -1;
+    BYTE map[648], id[32];
+    HANDLE dev = NULL;
+    if (inspect(map, sizeof map, &dev)) return -1;
+    int result = -2;
+    if (memcmp(map, buf, sizeof map) || map[2] != 8 || map[3] != 1 || map[4] ||
+        map[5] != 128 || map[6] != 68 || map[7] ||
+        !query(dev, 0xfe, 0, 0xa7, id) || memcmp(id+13, "HSRG\1\1HSP1", 10)) goto done;
+    BYTE *profile = buf + sizeof map;
+    if (save && (!query(dev, 0xfe, 5, 0, id) || id[0] != 1 || id[1])) {
+        result = -3;
+        goto done;
+    }
+    result = -4;
+    for (int step = save ? 0 : 4; step < 7; ++step) {
+        BYTE op = step < 3 ? 1 : step == 3 ? 2 : 0;
+        BYTE piece = step < 3 ? step : step == 3 ? 0 : step - 4;
+        BYTE req[33] = {0, 0xfe, 0x53, 'H', 'S', 1, op, piece}, reply[33];
+        BYTE *chunk = profile + 23 * piece;
+        if (op == 1) memcpy(req + 10, chunk, 23);
+        if (op == 2) {
+            unsigned crc = ~0u;
+            for (int i = 0; i < 69; ++i) {
+                crc ^= profile[i];
+                for (int bit = 0; bit < 8; ++bit) crc = (crc >> 1) ^ ((crc & 1) ? 0xedb88320u : 0);
+            }
+            crc = ~crc;
+            memcpy(req + 10, &crc, 4);
+        }
+        if (!transfer(dev, TRUE, req) || !transfer(dev, FALSE, reply) || memcmp(req, reply, 8)) goto done;
+        if (reply[8] != 1) { if (!op && !save) result = -5; goto done; }
+        if (!op && memcmp(reply + 10, chunk, 23)) { result = -6; goto done; }
+    }
+    result = 0;
+done:
+    CloseHandle(dev);
+    return result;
+}
+
 // Read five switch rows per half, skipping module rows or columns in the Vial
 // matrix. A snapshot is published only after every echoed range is verified.
 static struct {
