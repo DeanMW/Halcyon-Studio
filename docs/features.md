@@ -2,7 +2,29 @@
 
 [Home](../README.md) · [Context](context.md) · [Design](design.md) · [Log](log.md)
 
-Use the [engineering and test plan](engineering.md) at each step. Prototype with sample data while hardware details are pending.
+Use the [engineering and test plan](engineering.md) at each step.
+
+## Progress toward replacing Vial
+
+Estimate as of 2026-12-31 is **about 40% complete**. Four working capabilities and six remaining milestones give a rough scope estimate. The milestones vary in effort. The numbered sections below track overlapping engineering and verification work.
+
+The following capabilities work with the owner's keyboard.
+
+- Windows detection, capability checks and live binding comparisons
+- Firmware on both controllers with split RGB synchronization and recovery images
+- Private profile files, offline binding edits and verified migration between Vial layout shapes
+- Live per-key colour, layer selection, brightness and underglow previews
+
+| Remaining milestone | Completion check |
+| --- | --- |
+| 1. Persistent lighting | Save brightness, underglow and palettes, verify readback after power cycling and follow physical layer keys |
+| 2. Display | Send artwork and layer labels to the left TFT and verify rotation, refresh and offline behaviour |
+| 3. Key and encoder programming | Write changes safely from Studio, read back and restore a backup without Vial |
+| 4. Advanced controls | Cover relied-on macros, combos, tap dance, overrides, settings, unlock and diagnostics |
+| 5. Interface and performance | Finish the visual keyboard and Apple-inspired workflows, accessibility, scaling and resource checks |
+| 6. Release and recovery | Validate installation, rollback, disconnects and one week of Studio-only use |
+
+Optional features below are excluded.
 
 ## 00 · Evaluate Blood on Windows
 
@@ -12,14 +34,14 @@ Use the [engineering and test plan](engineering.md) at each step. Prototype with
 - [ ] Check keyboard navigation, scaling, contrast and a small image conversion.
 - [ ] Measure cold startup, edit latency and idle memory over repeated runs. Test packaging on a clean Windows machine.
 - [x] Identify the attached Lily58 rev2 configuration collection through read-only Windows HID metadata and repeat the scan.
-- [ ] Verify a non-mutating protocol query and physical unplug/reconnect. Keep configuration writes disabled.
+- [x] Verify a non-mutating protocol query and physical unplug/reconnect. Keep configuration writes disabled.
 
 **Decision** · Continue with Blood if the native UI, device access, distribution and performance checks pass with maintainable code. Record issues and try a focused fix before considering C# and WPF. Work on steps 01 and 02 can proceed during evaluation.
 
 ## 01 · Preserve the working keyboard
 
 - [ ] Identify both modules, controller, USB side and current firmware. Photograph the layout.
-- [ ] Export the Vial layout. Inventory settings the export may omit, including lighting, macros and encoder bindings. Keep personal backups private.
+- [x] Export the Vial layout. Inventory settings the export may omit, including lighting, macros and encoder bindings. Keep personal backups private.
 - [x] Obtain matching stock firmware and document [bootloader entry and recovery](../firmware/README.md#vendor-recovery).
 
 **Pass when** the backup reopens correctly, missing settings are recorded and the recovery files match the confirmed hardware. Resolve discrepancies before flashing.
@@ -34,9 +56,11 @@ Use the [engineering and test plan](engineering.md) at each step. Prototype with
 
 ## 03 · Establish the firmware baseline
 
-- [ ] Before flashing, identify stock capabilities with read-only checks. Record VialRGB and direct mode separately. After backup, test reversible preview only if supported. Reuse working commands and list remaining gaps.
-- [ ] Pin splitkb sources and compile an unchanged Vial-compatible build for the verified modules. Record the command and artifact identifiers.
-- [ ] After confirming recovery readiness and scheduling a hardware test, flash per vendor instructions. Test every switch, layer, encoder direction, press, display and both lighting zones.
+- [x] Before flashing, identify stock capabilities with read-only checks. Record VialRGB and direct mode separately. After backup, test reversible preview only if supported. Reuse working commands and list remaining gaps.
+- [x] Pin splitkb sources and compile an unchanged Vial-compatible build for the verified modules.
+- [ ] Archive reproducible baseline build metadata and checksums for both installed modules.
+- [x] Install Studio sync v1 on both halves and verify restored bindings against the backup.
+- [ ] Test every switch, layer, encoder direction, press, display and both lighting zones.
 - [ ] Rehearse stock restoration and compare against step 01.
 
 **Pass when** the custom build and restored stock build reproduce the recorded behaviour. Investigate any differences before adding features.
@@ -51,7 +75,7 @@ Use the [engineering and test plan](engineering.md) at each step. Prototype with
 
 ## 05 · Connect Studio
 
-- [ ] Detect the correct board, read capabilities and show firmware compatibility. Keep unknown devices read-only.
+- [x] Detect the correct board, read capabilities and show firmware compatibility. Keep unknown devices read-only.
 - [ ] Prototype temporary colour and screen updates. Test reconnects, split synchronization and compatibility with existing Vial operations.
 - [ ] Separate preview from persistent saves. Validate payloads, handle interrupted writes and read back saved state.
 
@@ -59,7 +83,7 @@ Use the [engineering and test plan](engineering.md) at each step. Prototype with
 
 ## 06 · Ship the first usable customization tools
 
-- [ ] Lighting editor with multi-select, colour swatches, brightness, layer overrides and separate underglow.
+- [x] Lighting editor with multi-select, colour swatches, brightness, layer overrides and separate underglow.
 - [ ] Display editor with a device-sized preview and supported text or layer widgets. Enable image transfer only after validating storage and upload support. Expose supported formats and size limits.
 - [ ] Provide named profiles, duplicate, export, validated import and restore. Mark what lives on the PC.
 
