@@ -43,6 +43,8 @@ const TONES: [str; 4] = ["Slate", "Ocean", "Iris", "Rose"]
 
 @derive(Copy, Eq) pub enum Msg { Key(u64), Paint(u8), Layer, Clear, Undo, Inherit, Save, Load, Display, Rotate, Refresh, Preview, PerKey, Brightness, Glow, Poll, Export, Page, Keys, CopyKey, PasteKey, UndoKey, Assign(u64), ReadKeys, ReadPoll, CloseSnapshot, Difference }
 @derive(Copy, Eq) struct Palette {
+    level: u8 = 4
+    glow: u8 = 0
     base: [u8; 58] = [0; 58]
     layer: [u8; 58] = [0; 58]
 }
@@ -94,7 +96,7 @@ fn paint(mut s: State, tone: u8, inherit: bool) {
 
 fn edit(mut s: State, move msg: Msg) {
     if !(msg is .Assign(_)) && msg != .PasteKey { s.editor.confirm = "" }
-    match move msg {
+    match msg {
         .Keys => s.editor.active = !s.editor.active
         .CopyKey => s.editor.copied = binding(s)
         .PasteKey => {
@@ -109,7 +111,13 @@ fn edit(mut s: State, move msg: Msg) {
         .Page => {
             if s.snapshot.visible { s.snapshot.page = (s.snapshot.page + 1) % 8 }
             else if s.layout.layers > 0 { s.page = (s.page + 1) % s.layout.layers } }
-        .Save | .Load | .Export | .Refresh | .Preview | .PerKey | .Brightness | .Glow | .Poll => {}
+        .Save | .Load | .Export | .Refresh | .Preview | .PerKey | .Poll => {}
+        .Brightness | .Glow => {
+            s.previous = .Some(s.colors)
+            if msg == .Brightness { s.colors.level = if s.colors.level == 1 { 4 } else { s.colors.level - 1 } }
+            else { s.colors.glow = (s.colors.glow + 1) % 5 }
+            s.notice = "Unsaved changes"
+        }
         .Key(i) => {
             if s.snapshot.visible { s.snapshot.target = i }
             else if s.editor.active { s.editor.target = i }
@@ -182,10 +190,6 @@ fn draw(s: State, mut v: ui.View<Msg>) {
                     v.button("clear", "Clear selection", .Clear)
                     v.button("undo", "Undo", .Undo)
                     if s.overlay { v.button("inherit", "Use base colour", .Inherit) }
-                    let level = s.preview.level.to_u64() * 25
-                    let glow = if s.preview.glow == 4 { "Off" } else { TONES[s.preview.glow.to_u64()] }
-                    v.button("brightness", "Brightness $level%", .Brightness)
-                    v.button("glow", "Underglow $glow", .Glow)
                 }
             } else {
                 let colour = TONES[s.preview.tone.to_u64()]
@@ -267,6 +271,12 @@ fn draw(s: State, mut v: ui.View<Msg>) {
             for i in 0..4 {
                 let style = styles[if !s.preview.direct && s.preview.phase != .Local && s.preview.tone.to_u64() == i { i + 4 } else { i }]
                 v.button_box("tone$i", TONES[i], .Fixed(114.0), .Fixed(40.0), style, .Paint(i.to_u8()))
+            }
+            if s.preview.phase == .Local || s.preview.direct {
+                let level = s.colors.level.to_u64() * 25
+                let glow = if s.colors.glow == 4 { "Off" } else { TONES[s.colors.glow.to_u64()] }
+                v.button("brightness", "Brightness $level%", .Brightness)
+                v.button("glow", "Underglow $glow", .Glow)
             }
         }
     }

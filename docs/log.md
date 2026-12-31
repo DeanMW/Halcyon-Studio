@@ -164,3 +164,9 @@ Owner confirmed the live lighting controls appeared to work. A separate Studio b
 Selected Blood 0.0.28 software rendering for Studio windows using the process-local BLOOD_UI_FORCE_WARP setting. Launch with --gpu to skip this override. No system graphics preferences changed. Blood check, 29 tests and build passed. With the new default the 60-second run measured 15.625 ms of post-input process CPU time, 109 MiB working set and 7.13 ms selection p95 versus 191.43 MiB and 8.59 ms on the previous path. These are single-machine measurements. Recheck animated and high-DPI workloads separately.
 
 Repeat from the project root using .\studio\measure.ps1 -IdleSeconds 2 -AfterInputSeconds 60 -Runs 1.
+
+## PC profile persistence
+
+Brightness and underglow now follow the palette through editing, Undo, preview, Save as and reopen. Version 3 .halcyon files store brightness steps 1-4 and underglow swatch 0-3 or Off (4). Version 2 and legacy lighting imports default to full brightness and Slate. Vial imports preserve the current palette. Blood check, 31 tests, build and an offline Windows UI test for brightness, underglow and Undo passed.
+
+No keyboard storage changes. In the pinned QMK fork, nvm_eeprom_eeconfig_internal.h includes EECONFIG_USER_DATA_SIZE in EECONFIG_SIZE. nvm_eeprom_via_internal.h defaults VIA_EEPROM_MAGIC_ADDR to that size. Increasing the user block would shift the Vial layout. Verify address boundaries before allocating onboard profiles.

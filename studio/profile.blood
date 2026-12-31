@@ -46,30 +46,84 @@ extern service Files {
     vial: str
 }
 
+@derive(std.Json) struct ProjectV3 {
+    version: u64
+    lighting: Profile
+    vial: str
+    brightness: u8
+    underglow: u8
+}
+
 fn save_project(s: State) -> str {
-    std.json.encode(Project { version: 2, lighting: make_profile(s.colors), vial: s.layout.source.clone() })
+    std.json.encode(ProjectV3 { version: 3, lighting: make_profile(s.colors), vial: s.layout.source.clone(), brightness: s.colors.level, underglow: s.colors.glow })
 }
 
 fn open_document(mut s: State, text: str) -> str {
     if text.len > 6291456 { return "File too large" }
-    let parsed = try std.json.decode<Project>(text)
+    let parsed = try std.json.decode<ProjectV3>(text)
     if move parsed is .Ok(project) {
-        if project.version != 2 { return "Unsupported Studio version" }
-        let layout = Layout {}
-        if project.vial.len != 0 {
-            if read_layout(project.vial) is .Some(valid) { layout = move valid }
-            else { return "Invalid embedded layout" }
-        }
-        if palette(project.lighting) is .Some(colors) {
-            s.previous = .Some(s.colors)
-            s.colors = colors
-            s.layout = move layout
-            s.editor = Editor {}
-            s.page = 0
-            return "Opened Studio profile"
-        }
-        return "Invalid palette"
+        if project.version != 3 { return "Unsupported Studio version" }
+        if project.brightness < 1 || project.brightness > 4 || project.underglow > 4 { return "Invalid lighting settings" }
+        return open_project(mut s, move project.lighting, project.vial, project.brightness, project.underglow)
     }
+    let old = try std.json.decode<Project>(text)
+    if move old is .Ok(project) {
+        if project.version != 2 { return "Unsupported Studio version" }
+        return open_project(mut s, move project.lighting, project.vial, 4, 0)
+    }
+    return open_import(mut s, text)
+}
+
+fn open_project(mut s: State, move lighting: Profile, vial: str, level: u8, glow: u8) -> str {
+    let layout = Layout {}
+    if vial.len != 0 {
+        if read_layout(vial) is .Some(valid) { layout = move valid }
+        else { return "Invalid embedded layout" }
+    }
+    if palette(lighting) is .Some(saved) {
+        let colors = saved
+        colors.level = level
+        colors.glow = glow
+        s.previous = .Some(s.colors)
+        s.colors = colors
+        s.layout = move layout
+        s.editor = Editor {}
+        s.page = 0
+        return "Opened Studio profile"
+    }
+    return "Invalid palette"
+}
+
+test "brightness and underglow survive stop, reopen and undo" {
+    let s = State {}
+    edit(mut s, .Brightness)
+    edit(mut s, .Glow)
+    edit(mut s, .Undo)
+    assert s.colors.level == 3 && s.colors.glow == 0
+    for i in 0..4 { edit(mut s, .Glow) }
+    s.preview = Preview {}
+    let reopened = State {}
+    assert open_document(mut reopened, save_project(s)) == "Opened Studio profile"
+    assert reopened.colors.level == 3 && reopened.colors.glow == 4
+    let old = Project { version: 2, lighting: make_profile(Palette {}), vial: "" }
+    assert open_document(mut reopened, std.json.encode(old)) == "Opened Studio profile"
+    assert reopened.colors.level == 4 && reopened.colors.glow == 0
+}
+
+test "invalid lighting settings leave the draft intact" {
+    let s = State {}
+    s.colors.base[0] = 3
+    let bad = ProjectV3 { version: 3, lighting: make_profile(Palette {}), vial: "", brightness: 0, underglow: 0 }
+    assert open_document(mut s, std.json.encode(bad)) == "Invalid lighting settings"
+    bad.brightness = 5
+    assert open_document(mut s, std.json.encode(bad)) == "Invalid lighting settings"
+    bad.brightness = 4
+    bad.underglow = 5
+    assert open_document(mut s, std.json.encode(bad)) == "Invalid lighting settings"
+    assert s.colors.base[0] == 3
+}
+
+fn open_import(mut s: State, text: str) -> str {
     if read_layout(text) is .Some(layout) {
         s.layout = move layout
         s.editor = Editor {}
