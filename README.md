@@ -2,15 +2,15 @@
 
 A Windows configurator for the splitkb Halcyon Lily58 rev2. The goal is to retire the Vial desktop app while keeping the keyboard usable throughout development.
 
-[Project progress and remaining milestones](docs/features.md#progress-toward-replacing-vial). [Lighting and display prototype](studio/main.blood) for Windows x64. Portable [Studio profiles](studio/profile.blood) and Windows HID detection. Studio checks for a Lily58 rev2 at launch. Choose **Refresh devices** after connecting or disconnecting. Detection reflects the last scan. Per-key edits stay local until you explicitly preview them on compatible firmware. **Preview solid colour** temporarily changes the whole keyboard. [Build and test instructions](docs/engineering.md).
+[Project progress and remaining milestones](docs/features.md#progress-toward-replacing-vial). [Lighting and display prototype](studio/main.blood) for Windows x64. Portable [Studio profiles](studio/profile.blood) and Windows HID detection. Studio checks for a Lily58 rev2 at launch. The sidebar has **Keys**, **Lighting**, **Display** and **Device** pages. In **Device**, choose **Refresh devices** after connecting or disconnecting. Detection reflects the last scan. Per-key edits stay local until you explicitly preview them on compatible firmware. **Preview solid colour** temporarily changes the whole keyboard. [Build and test instructions](docs/engineering.md).
 
 Run the local build with `.\studio\studio.exe`. Select keys, or use **Select all** or Ctrl+A, choose a swatch, then click **Base layer** to switch to **Layer 1**. Try a different colour, **Use base colour** and **Undo**. Build first on a fresh checkout.
 
 ## Read keyboard
 
-Close other configurators and stop live lighting preview. Select **Read keyboard** to fetch a read-only snapshot of all 58 main switches across eight layers. Click **Keyboard layer** to cycle layers and select a key to inspect it. **Read again** refreshes the snapshot. **Back to draft** returns to the editor without replacing the draft. **Edit these keys** starts a new draft from the keyboard, so no Vial file is needed. If a draft was open, **Undo binding** brings it back until the next key edit.
+Close other configurators and stop live lighting preview. In **Keys**, select **Read keyboard** to load all 58 main switches across eight layers and the right encoder. With no layout open this starts a draft directly. With one open, **Compare with keyboard** shows a read-only snapshot instead. Click **Keyboard layer** to cycle layers and select a key to inspect it. **Read again** refreshes the snapshot. **Back to editing** returns to the editor without replacing the draft. **Edit these keys** starts a new draft from the keyboard, so no Vial file is needed. If a draft was open, **Undo binding** brings it back until the next key edit.
 
-Open an eight-layer Vial layout or a Studio project containing one before reading to compare bindings. Rose highlights differences. **Next difference** moves across layers. Comparison uses labels, so aliases and unsupported codes shown as raw numbers may differ even when behaviour is equivalent. The comparison view covers the main switches. The draft also includes the right encoder on Studio sync firmware. Macros, lighting, settings and other module buttons are excluded.
+Open an eight-layer Vial layout or a Studio project containing one before reading to compare bindings. Rose highlights differences. **Next difference** moves across layers. Comparison uses labels, so aliases and unsupported codes shown as raw numbers may differ even when behaviour is equivalent. The comparison counts key and encoder differences separately. The draft includes the right encoder on Studio sync firmware. Macros, lighting, settings and other module buttons are excluded.
 
 From the repository root, run `.\studio\studio.exe --compare-layout "path\to\backup.vil"`. Exit codes are 0 for matching labels, 2 for differences and 1 for an error.
 
@@ -23,17 +23,17 @@ From the repository root, run `.\studio\studio.exe --compare-layout "path\to\bac
 
 ### Edit and save keys
 
-Choose **Read keyboard** then **Edit these keys**, or open a Vial layout or Studio project and click **Edit keys**. Choose the key layer and select a key or a right encoder action. Pick an action from the groups, optionally with Ctrl, Shift, Alt or Win, or select a source key, click **Copy binding**, then choose the target key and click **Assign**. You can switch layers between copying and assigning. **Transparent** lets lower layers supply the action. **Disabled** blocks it. Replacing a momentary layer key requires a second click.
+Open the **Keys** page and choose **Read keyboard**, or open a Vial layout or Studio project. Choose the key layer and select a key or a right encoder action. Pick an action from the groups, optionally with Ctrl, Shift, Alt or Win, or select a source key, click **Copy binding**, then choose the target key and click **Assign**. You can switch layers between copying and assigning. **Transparent** lets lower layers supply the action. **Disabled** blocks it. Replacing a momentary layer key requires a second click.
 
 **Save as...** keeps the edited layout and lighting together. **Export Vial copy...** makes a separate layout for Vial. Only the edited key tokens change. The original backup stays untouched.
 
-**Save keys to keyboard** compares the draft with the keyboard and lists every change. Nothing is written until you choose **Save keys**. Studio then verifies the result and restores the previous bindings if the save fails. No Vial unlock is needed.
+**Save to keyboard** on the Keys page compares the draft with the keyboard and lists every change. Nothing is written until you choose **Save keys**. Studio then verifies the result and restores the previous bindings if the save fails. No Vial unlock is needed.
 
-To back up keys without Vial, read the keyboard, choose **Edit these keys**, then **Save as...**. To restore, open that project and choose **Save keys to keyboard**. This backup covers the main keys and right encoder only. It cannot be exported to Vial, so keep a Vial export for macros and settings.
+To back up keys without Vial, read the keyboard, then choose **Save as...**. To restore, open that project and choose **Save to keyboard** on the Keys page. This backup covers the main keys and right encoder only. It cannot be exported to Vial, so keep a Vial export for macros and settings.
 
 Validate a file without opening the GUI with `.\studio\studio.exe --check-layout "path\to\backup.vil"`. The validator checks main-key layout structure, not every Vial setting or firmware compatibility.
 
-Choose **Display preview** for a built-in lily with a layer indicator. Click **Preview layer** to cycle 0 through 7 independently of the lighting draft, or rotate the sample. The [left-display firmware](firmware/README.md#left-display-trial) installed on the owner’s keyboard draws the same artwork in portrait orientation and follows the active layer without Studio running. This simulates the [135 by 240 TFT](https://splitkb.com/products/halcyon-tft-lcd-display-module) using RGB565 colours. Artwork import, hardware upload and saving orientation are outside this prototype.
+Open **Display** for a built-in lily with a layer indicator. Click **Preview layer** to cycle 0 through 7 independently of the lighting draft, or rotate the sample. The [left-display firmware](firmware/README.md#left-display-trial) installed on the owner’s keyboard draws the same artwork in portrait orientation and follows the active layer without Studio running. This simulates the [135 by 240 TFT](https://splitkb.com/products/halcyon-tft-lcd-display-module) using RGB565 colours. Artwork import, hardware upload and saving orientation are outside this prototype.
 
 ## Live keyboard lighting
 
@@ -51,7 +51,7 @@ Run `.\studio\studio.exe --led-map` to enumerate the firmware LED metadata and s
 
 ## Test keys
 
-Use USB on the left display half and close Vial. Choose **Test keys**, then **Unlock and test**, and hold the 5 and 6 keys for about eight seconds. Typing is paused until the unlock finishes. Press each key and the right encoder. Pink keys are held and blue keys have been detected. Keys still type and open menus during the test. Click **Finish and lock** with the mouse to end it. Results are not saved.
+Use USB on the left display half and close Vial. In **Device**, choose **Test keys**, then **Unlock and test**, and hold the 5 and 6 keys for about eight seconds. Typing is paused until the unlock finishes. Press each key and the right encoder. Pink keys are held and blue keys have been detected. Keys still type and open menus during the test. Click **Finish and lock** with the mouse to end it. Results are not saved.
 
 ## Save lighting to the keyboard
 

@@ -24,7 +24,12 @@ fn read_snapshot(mut s: State, start: bool, mut cmds: ui.Cmds<Msg>) needs { Disc
     if status == 1 {
         s.snapshot.reading = true
         cmds.after(std.time.millis(20), .ReadPoll)
-    } else if status == 0 { show_snapshot(mut s, decode_keys(bytes[..960])); s.snapshot.knob = decode_knob(bytes) }
+    } else if status == 0 { 
+        show_snapshot(mut s, decode_keys(bytes[..960]))
+        s.snapshot.knob = decode_knob(bytes)
+        // With nothing to compare against, go straight to editing.
+        if s.layout.layers == 0 { edit_snapshot(mut s) }
+    }
     else { show_snapshot(mut s, Vec.new()) }
 }
 
@@ -42,21 +47,38 @@ fn next_difference(mut s: State) {
     }
 }
 
+fn knob_differences(s: State) -> u64 {
+    if s.snapshot.knob.len() != 24 || s.layout.knob.len() != 24 { return 0 }
+    let count = 0u64
+    for i in 0..24 { if s.snapshot.knob[i] != s.layout.knob[i] { count += 1 } }
+    count
+}
+
 fn snapshot_controls(s: State, mut v: ui.View<Msg>, plain: ui.StyleId) {
-    let diff = if s.snapshot.changes == 1 { "1 label difference" } else { "${s.snapshot.changes} label differences" }
-    let summary = if s.layout.layers == 8 { "464 bindings across 8 layers   /   $diff" }
+    let turns = knob_differences(s)
+    let keys = if s.snapshot.changes == 1 { "1 key difference" } else { "${s.snapshot.changes} key differences" }
+    let diff = if turns == 1 { "$keys    /    1 encoder difference" } else { "$keys    /    $turns encoder differences" }
+    let summary = if s.layout.layers == 8 { "Keyboard compared with your draft    /    $diff" }
                   else { "Choose Edit these keys to start a draft from the keyboard." }
     v.text("summary", summary, plain)
     v.row("snapshot", ui.Box { gap: 12.0 }) { mut v =>
-        v.button("back", "Back to draft", .CloseSnapshot)
+        v.button("back", "Back to editing", .CloseSnapshot)
         v.button("adopt", "Edit these keys", .EditSnapshot)
         v.button("page", "Keyboard layer ${s.snapshot.page}", .Page)
         if s.snapshot.changes > 0 { v.button("diff", "Next difference", .Difference) }
-        v.text("readonly", "Read-only snapshot", plain)
+        v.button("read", "Read again", .ReadKeys)
     }
 }
 
 fn snapshot_details(s: State, mut v: ui.View<Msg>, plain: ui.StyleId) {
+    if knob_differences(s) > 0 {
+        for i in 0..3 {
+            let at = s.snapshot.page * 3 + i
+            if s.snapshot.knob[at] != s.layout.knob[at] {
+                v.text("knob$i", "Encoder ${KNOB[i]}    /    Keyboard ${s.snapshot.knob[at]}    /    Draft ${s.layout.knob[at]}", plain)
+            }
+        }
+    }
     if s.snapshot.target == 58 { v.text("pick", "Select a key to inspect its binding.", plain); return }
     let i = s.snapshot.page * 58 + s.snapshot.target
     v.text("device-code", "Keyboard    ${s.snapshot.labels[i]}", plain)
@@ -108,12 +130,12 @@ fn edit_snapshot(mut s: State) {
     let doc = keyboard_document(s.snapshot.labels, s.snapshot.knob)
     let .Some(layout) = read_layout(doc) else { s.notice = "Cannot edit this keyboard layout"; return }
     // Undo binding brings back a draft that was already open.
-    let editor = Editor { active: true, target: s.snapshot.target, undo: s.layout.source.clone(), undo_page: s.page }
+    let editor = Editor { target: s.snapshot.target, undo: s.layout.source.clone(), undo_page: s.page }
     s.page = s.snapshot.page
     s.layout = move layout
     s.editor = move editor
     s.snapshot = Snapshot {}
-    s.display = false
+    s.section = .Keys
     s.notice = "Keyboard keys loaded. Use Save as to keep a backup."
 }
 
@@ -130,10 +152,16 @@ test "a keyboard snapshot becomes an editable draft that matches the keyboard" {
     s.snapshot.knob = decode_knob(bytes)
     s.snapshot.page = 7
     edit(mut s, .EditSnapshot)
-    assert s.editor.active && !s.snapshot.visible && s.page == 7
+    assert s.section == .Keys && !s.snapshot.visible && s.page == 7
     assert s.layout.layers == 8 && s.layout.keys_only && s.layout.knob.len() == 24
     assert s.layout.labels[0] == "KC_ESCAPE" && s.layout.knob[0] == "KC_VOLD" && s.layout.knob[23] == "KC_MPLY"
     assert plan_keys(mut s, bytes) == "Keyboard already matches these keys."
+    // The comparison must report encoder changes as well as keys.
+    s.snapshot.knob = decode_knob(bytes)
+    assert knob_differences(s) == 0
+    s.snapshot.knob[4] = "KC_MUTE"
+    assert knob_differences(s) == 1
+    s.snapshot = Snapshot {}
     // Saving and reopening keeps every binding, and an old copy can restore the keyboard.
     let backup = save_project(s)
     bytes[1] = 4

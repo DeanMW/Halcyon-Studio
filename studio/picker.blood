@@ -114,7 +114,7 @@ test "every picker key can be written and appears once" {
 test "modifiers combine with one ordinary key and then clear" {
     let s = State {}
     let _ = open_document(mut s, sample_layout())
-    edit(mut s, .Keys)
+    edit(mut s, .Go(.Keys))
     edit(mut s, .Key(1))
     edit(mut s, .Mod(1))
     edit(mut s, .Mod(2))

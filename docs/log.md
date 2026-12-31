@@ -276,3 +276,9 @@ The owner ran the test on the keyboard and reported every key working with no is
 Lighting and the live per-key preview now have Select all beside Clear selection, plus Ctrl+A. It selects the 58 keys and leaves underglow and brightness alone. Undo reverses a bulk colour change in one step. Blood reports the Windows Ctrl key as cmd in shortcuts.
 
 Blood check, 50 tests and build passed, along with all five host simulations. Windows UI Automation covered the button, Ctrl+A, a bulk colour, Undo and Clear selection. The buttons were not exercised during a live hardware preview.
+
+## Sidebar pages
+
+Replaced the mixed toolbars with Keys, Lighting, Display and Device pages. Each page shows only its own controls and has one Save to keyboard action. Drafts persist between pages. Navigation pauses during a live preview or keyboard read. Reading the keyboard with no layout open now starts a draft directly. The window opens at 1140 by 680. Keyboard write code did not change.
+
+Added tests/ui.ps1, which drives every page and checks that no button is cut off. With -Keyboard it also reads the attached board, prepares one encoder change and cancels. It never confirms a write. Its screenshots showed that comparison ignored encoder changes, so the view now reports keys and encoder actions separately.

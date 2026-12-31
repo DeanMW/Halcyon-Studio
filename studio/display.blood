@@ -104,9 +104,9 @@ test "display layer changes leave lighting and artwork intact" {
     let s = State {}
     edit(mut s, .Key(0))
     edit(mut s, .Paint(2))
-    edit(mut s, .Display)
+    edit(mut s, .Go(.Display))
     edit(mut s, .Rotate)
-    assert s.landscape && s.display
+    assert s.landscape && s.section == .Display
     assert pixel(s.art, 5, 12, s.display_layer) == 3
     edit(mut s, .Layer)
     assert pixel(s.art, 5, 12, s.display_layer) == 0
@@ -119,6 +119,6 @@ test "display layer changes leave lighting and artwork intact" {
         edit(mut s, .Layer)
     }
     assert s.display_layer == 0
-    edit(mut s, .Display)
-    assert !s.display && s.selected[0] && effective(s, 0) == 2
+    edit(mut s, .Go(.Lighting))
+    assert s.section == .Lighting && s.selected[0] && effective(s, 0) == 2
 }

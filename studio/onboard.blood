@@ -33,7 +33,7 @@ fn save_lighting(mut s: State, msg: Msg, mut cmds: ui.Cmds<Msg>) needs { Discove
     let packet: [u8; 717] = [0; 717]
     let action = 0i32
     if s.saving == .Idle {
-        if msg != .SaveLighting || s.matches != 1 || s.preview.phase != .Local || s.snapshot.reading || s.snapshot.visible || s.editor.active || s.display { return }
+        if msg != .SaveLighting || s.matches != 1 || s.preview.phase != .Local || s.snapshot.reading || s.snapshot.visible || s.section != .Lighting { return }
         s.saving = .Mapping
         action = 1
     } else if s.saving == .Confirm {

@@ -106,7 +106,7 @@ fn key_status(status: i32) -> str {
 fn save_keys(mut s: State, msg: Msg, mut cmds: ui.Cmds<Msg>) needs { Discovery } {
     match s.key_save.phase {
         .Idle => {
-            if msg != .SaveKeys || s.matches != 1 || !s.editor.active || s.layout.layers != 8 || s.preview.phase != .Local || s.snapshot.reading || s.snapshot.visible { return }
+            if msg != .SaveKeys || s.matches != 1 || s.section != .Keys || s.layout.layers != 8 || s.preview.phase != .Local || s.snapshot.reading || s.snapshot.visible { return }
             let bytes: [u8; 1008] = [0; 1008]
             if Discovery.snapshot(1, mut bytes) != 1 { s.notice = key_status(-1); return }
             s.key_save.phase = .Reading

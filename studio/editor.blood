@@ -1,7 +1,6 @@
 namespace studio
 
 struct Editor {
-    active: bool = false
     target: u64 = 58
     copied: str = ""
     undo: str = ""
@@ -85,7 +84,7 @@ fn key_actions(s: State, mut v: ui.View<Msg>, plain: ui.StyleId) {
 test "copy across keys, guard layer access and undo separately from lighting" {
     let s = State {}
     let _ = open_document(mut s, sample_layout())
-    edit(mut s, .Keys)
+    edit(mut s, .Go(.Keys))
     edit(mut s, .Key(1))
     edit(mut s, .CopyKey)
     edit(mut s, .Key(53))
@@ -109,7 +108,7 @@ test "encoder targets share assignment and undo without selecting lighting" {
     let _ = open_document(mut s, sample_encoder())
     edit(mut s, .Key(60))
     for picked in s.selected { assert !picked }
-    edit(mut s, .Keys)
+    edit(mut s, .Go(.Keys))
     edit(mut s, .Key(60))
     assert binding(s) == "KC_VOLU"
     edit(mut s, .Assign(168))
@@ -117,7 +116,7 @@ test "encoder targets share assignment and undo without selecting lighting" {
     edit(mut s, .UndoKey)
     assert binding(s) == "KC_VOLU" && s.editor.target == 60
     let _ = open_document(mut s, sample_matrix(true))
-    edit(mut s, .Keys)
+    edit(mut s, .Go(.Keys))
     edit(mut s, .Key(59))
     assert binding(s) == ""
     edit(mut s, .Assign(168))
