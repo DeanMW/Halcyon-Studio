@@ -97,6 +97,7 @@ Optional features below are excluded.
 - [ ] Read and edit key actions, transparent and disabled positions, layer actions and encoder bindings. Preserve unfamiliar values unchanged.
 - [ ] Inventory each remaining Vial tab below against the actual board. Implement in order of owner usage. Record unsupported features and agreed exclusions.
 - [x] Save main-key changes from Studio with confirmation, readback and rollback. The owner confirmed a change and its undo on the keyboard.
+- [ ] Save right encoder turns and press from Studio. Implemented and simulated. Needs a hardware trial.
 - [ ] Import a copy of the original backup, show a difference preview and verify a round trip. Block writes that would silently discard settings.
 
 | Screenshot feature | Studio destination | Verification |

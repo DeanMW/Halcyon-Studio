@@ -299,9 +299,12 @@ done:
 // matrix. A snapshot is published only after every echoed range is verified.
 static struct {
     HANDLE thread;
-    BYTE bytes[8 * 2 * 60];
+    BYTE bytes[8 * 2 * 60 + 8 * 3 * 2];
 } snapshot;
 
+// Ten normalized rows per layer, then the right encoder module's
+// anticlockwise, clockwise and press bindings per layer.
+enum { MAIN_BYTES = 8 * 2 * 60, KEY_BYTES = MAIN_BYTES + 8 * 3 * 2 };
 static BOOL read_bindings(HANDLE dev, const BYTE *info, BYTE *out) {
     if (info[2] != 8 || info[8] == 3) return FALSE;
     // Stock 12x6 has a module row per half. Sync v1 uses five extra
@@ -314,6 +317,21 @@ static BOOL read_bindings(HANDLE dev, const BYTE *info, BYTE *out) {
         if (!transfer(dev, TRUE, request) || !transfer(dev, FALSE, reply) ||
             memcmp(request, reply, 5)) return FALSE;
         memcpy(out + row * 12, reply + 5, n);
+    }
+    // Encoder addresses are confirmed only for the 10x11 sync builds.
+    memset(out + MAIN_BYTES, 0xff, KEY_BYTES - MAIN_BYTES);
+    if (!info[8]) return TRUE;
+    for (BYTE layer = 0; layer < 8; ++layer) {
+        BYTE *cell = out + MAIN_BYTES + layer * 6, reply[33];
+        // Bytes past the four returned values are echoed. Tag them to catch stale replies.
+        BYTE turn[33] = {0, 0xfe, 3, layer, 3, 0, 0x5a, layer};
+        if (!transfer(dev, TRUE, turn) || !transfer(dev, FALSE, reply) || reply[0] ||
+            memcmp(turn + 5, reply + 5, 28)) return FALSE;
+        memcpy(cell, reply + 1, 4);
+        BYTE press[33] = {0, 4, layer, 5, 6};
+        if (!transfer(dev, TRUE, press) || !transfer(dev, FALSE, reply) ||
+            memcmp(press, reply, 5)) return FALSE;
+        memcpy(cell + 4, reply + 5, 2);
     }
     return TRUE;
 }
@@ -348,9 +366,8 @@ int studio_snapshot(int action, BYTE *out, size_t length) {
     return 0;
 }
 
-// Persistent main-key writes. The packet holds the bindings shown for
-// confirmation, then the requested bindings. Module cells are never addressed.
-enum { KEY_BYTES = 8 * 2 * 60 };
+// Persistent key and right encoder writes. The packet holds the bindings shown
+// for confirmation, then the requested bindings. Other cells are never addressed.
 static struct {
     HANDLE thread;
     BYTE before[KEY_BYTES], after[KEY_BYTES];
@@ -361,7 +378,15 @@ static BOOL write_binding(HANDLE dev, const BYTE *info, unsigned cell, const BYT
     unsigned row = cell / 6 % 10;
     BYTE req[33] = {0, 5, (BYTE)(cell / 60), (BYTE)(info[8] ? row : row + row / 5),
                     (BYTE)(cell % 6), code[0], code[1]}, reply[33];
-    return transfer(dev, TRUE, req) && transfer(dev, FALSE, reply) && !memcmp(req, reply, 7);
+    if (cell >= MAIN_BYTES / 2) {
+        if (!info[8]) return FALSE;
+        unsigned knob = cell - MAIN_BYTES / 2;
+        BYTE layer = (BYTE)(knob / 3), action = (BYTE)(knob % 3);
+        BYTE turn[8] = {0, 0xfe, 4, layer, 3, action, code[0], code[1]};
+        BYTE press[8] = {0, 5, layer, 5, 6, code[0], code[1]};
+        memcpy(req, action == 2 ? press : turn, 8);
+    }
+    return transfer(dev, TRUE, req) && transfer(dev, FALSE, reply) && !memcmp(req, reply, 8);
 }
 
 // 0 verified, -1 unavailable, -2 changed since comparison, -3 failed and
@@ -374,6 +399,10 @@ static int write_bindings(void) {
     if (!read_bindings(dev, info, now)) goto done;
     status = -2;
     if (memcmp(now, writer.before, sizeof now)) goto done;
+    if (!info[8] && memcmp(writer.before + MAIN_BYTES, writer.after + MAIN_BYTES, KEY_BYTES - MAIN_BYTES)) {
+        status = -1;
+        goto done;
+    }
     unsigned tried = 0;
     BOOL ok = TRUE;
     for (; ok && tried < KEY_BYTES / 2; ++tried)

@@ -11,12 +11,14 @@ const BASIC: [str; 58] = [
 ]
 const NAV: [str; 10] = ["INSERT", "HOME", "PGUP", "DELETE", "END", "PGDOWN", "RIGHT", "LEFT", "DOWN", "UP"]
 const MODS: [str; 8] = ["LCTRL", "LSHIFT", "LALT", "LGUI", "RCTRL", "RSHIFT", "RALT", "RGUI"]
+const MEDIA: [str; 7] = ["MUTE", "VOLU", "VOLD", "MNXT", "MPRV", "MSTP", "MPLY"]
 const RGB_KEYS: [str; 13] = ["ON", "OFF", "TOGG", "NEXT", "PREV", "HUEU", "HUED", "SATU", "SATD", "VALU", "VALD", "SPDU", "SPDD"]
 
 fn key_name(code: u64) -> str {
     if code < 58 { return "KC_${BASIC[code]}" }
     if code <= 69 { return "KC_F${code - 57}" }
     if code >= 73 && code <= 82 { return "KC_${NAV[code - 73]}" }
+    if code >= 168 && code < 175 { return "KC_${MEDIA[code - 168]}" }
     if code >= 224 && code < 232 { return "KC_${MODS[code - 224]}" }
     if code >= 0x0204 && code < 0x023a { return "LSFT(KC_${BASIC[code - 512]})" }
     if code >= 0x5220 && code < 0x5240 { return "MO(${code - 0x5220})" }
@@ -41,6 +43,14 @@ fn decode_keys(data: [u8]) -> Vec<str> {
     move labels
 }
 
+// Bytes after the main matrix hold three right encoder actions per layer.
+fn decode_knob(data: [u8]) -> Vec<str> {
+    let labels: Vec<str> = Vec.new()
+    if data.len() != 1008 { return move labels }
+    for i in 0..24 { labels.push(key_name(data[960 + i * 2].to_u64() * 256 + data[961 + i * 2].to_u64())) }
+    move labels
+}
+
 fn differences(labels: Vec<str>, layout: Layout) -> u64 {
     let count = 0u64
     for i in 0..labels.len() {
@@ -55,15 +65,21 @@ fn compare_layout(path: str) -> u8 needs { Discovery, std.sys.Fs, std.sys.Stdio 
     let text = std.sys.Fs.read_text(path) catch { _ => return 1u8 }
     if read_layout(text) is .Some(layout) {
         if layout.layers == 8 {
-            let buf: [u8; 960] = [0; 960]
+            let buf: [u8; 1008] = [0; 1008]
             if Discovery.snapshot(1, mut buf) != 1 || Discovery.snapshot(2, mut buf) != 0 {
                 std.sys.Stdio.write_out("Cannot read keyboard. Close other configurators.\n") catch { _ => return 1u8 }
                 return 1u8
             }
-            let labels = decode_keys(buf)
+            let labels = decode_keys(buf[..960])
+            let knob = decode_knob(buf)
+            let turns = 0u64
+            for i in 0..layout.knob.len() { if knob[i] != layout.knob[i] { turns += 1 } }
             let n = differences(labels, layout)
             std.sys.Stdio.write_out("464 main bindings | $n label differences\n") catch { _ => return 1u8 }
-            if n == 0 { return 0u8 }
+            if layout.knob.len() == 24 {
+                std.sys.Stdio.write_out("24 right encoder bindings | $turns label differences\n") catch { _ => return 1u8 }
+            }
+            if n == 0 { return if turns == 0 { 0u8 } else { 2u8 } }
             for layer in 0..8 {
                 let changed = 0u64
                 for key in 0..58 {

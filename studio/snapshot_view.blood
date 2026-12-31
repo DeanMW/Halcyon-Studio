@@ -18,12 +18,12 @@ fn show_snapshot(mut s: State, move labels: Vec<str>) {
 
 fn read_snapshot(mut s: State, start: bool, mut cmds: ui.Cmds<Msg>) needs { Discovery } {
     if s.preview.phase != .Local || s.snapshot.reading == start { return }
-    let bytes: [u8; 960] = [0; 960]
+    let bytes: [u8; 1008] = [0; 1008]
     let status = Discovery.snapshot(if start { 1i32 } else { 0i32 }, mut bytes)
     if status == 1 {
         s.snapshot.reading = true
         cmds.after(std.time.millis(20), .ReadPoll)
-    } else if status == 0 { show_snapshot(mut s, decode_keys(bytes)) }
+    } else if status == 0 { show_snapshot(mut s, decode_keys(bytes[..960])) }
     else { show_snapshot(mut s, Vec.new()) }
 }
 

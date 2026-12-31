@@ -226,3 +226,9 @@ Blood check, 39 tests and build passed. Run bash tests/keys.sh in WSL for the wr
 ### Hardware trial
 
 The owner saved Q as Backspace from Studio and confirmed it on the keyboard. A later read with Vial closed found zero differences across all 464 main bindings, so the undo had also been saved from Studio. Pairing and onboard lighting still matched. Persistence of a Studio key save across a power cycle was not checked separately.
+
+## Right encoder bindings
+
+The Keys editor now covers turning left, turning right and pressing the right encoder on all eight layers. In the pinned sources the module is the second encoder on each half, giving the right module index 3. Its press is matrix row 5, column 6 in the 10x11 layout. Saving uses the same comparison, confirmation, readback and rollback as the main keys. Encoder changes are refused before writing on the original 12x6 firmware, where the positions are not confirmed. Volume, mute, playback and page actions were added to the assignment buttons. Other module buttons remain untouched.
+
+Blood check, 43 tests and build passed. The key writer simulation covers encoder reads, writes, rollback and refusal. The artwork, onboard and preview simulations passed. The release build read all 24 encoder bindings from the keyboard and matched the private backup. Windows UI Automation prepared one encoder change against the keyboard and cancelled. No encoder binding has been written to hardware yet.

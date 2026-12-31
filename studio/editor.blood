@@ -10,19 +10,27 @@ struct Editor {
     confirm: str = ""
 }
 
-const ACTIONS: [str; 10] = ["KC_ESCAPE", "KC_TAB", "KC_SPACE", "KC_ENTER", "KC_BSPACE",
-    "KC_DELETE", "KC_LSHIFT", "KC_LCTRL", "KC_TRNS", "KC_NO"]
-const TITLES: [str; 10] = ["Escape", "Tab", "Space", "Enter", "Backspace",
-    "Delete", "Shift", "Control", "Transparent", "Disabled"]
+const ACTIONS: [str; 17] = ["KC_ESCAPE", "KC_TAB", "KC_SPACE", "KC_ENTER", "KC_BSPACE",
+    "KC_DELETE", "KC_LSHIFT", "KC_LCTRL", "KC_TRNS", "KC_NO",
+    "KC_VOLD", "KC_VOLU", "KC_MUTE", "KC_MPLY", "KC_MNXT", "KC_PGUP", "KC_PGDOWN"]
+const TITLES: [str; 17] = ["Escape", "Tab", "Space", "Enter", "Backspace",
+    "Delete", "Shift", "Control", "Transparent", "Disabled",
+    "Volume down", "Volume up", "Mute", "Play / pause", "Next track", "Page up", "Page down"]
+// Editor targets 59 to 61 are the right encoder. 58 means no selection.
+const KNOB: [str; 3] = ["Turn left", "Turn right", "Press"]
 
 fn binding(s: State) -> str {
-    if s.editor.target >= 58 { return "" }
+    if s.editor.target > 58 {
+        let i = s.page * 3 + s.editor.target - 59
+        return if i < s.layout.knob.len() { s.layout.knob[i].clone() } else { "" }
+    }
+    if s.editor.target == 58 { return "" }
     s.layout.labels[s.page * 58 + s.editor.target].clone()
 }
 
 fn assign(mut s: State, code: str) {
     let id = s.editor.target
-    if id >= 58 { s.notice = "Select a key first"; return }
+    if id == 58 { s.notice = "Select a key first"; return }
     let old = binding(s)
     if old == code { s.notice = "Already assigned"; return }
     if std.text.starts_with(old, "MO(") && s.editor.confirm != code {
@@ -31,7 +39,8 @@ fn assign(mut s: State, code: str) {
         return
     }
     s.editor.confirm = ""
-    let next = replace_binding(s.layout, s.page, id, code) catch { _ => .None }
+    let next = if id > 58 { replace_knob(s.layout, s.page, id - 59, code) catch { _ => .None } }
+        else { replace_binding(s.layout, s.page, id, code) catch { _ => .None } }
     if move next is .Some(layout) {
         s.editor.undo = s.layout.source.clone()
         s.editor.undo_page = s.page
@@ -52,10 +61,20 @@ fn undo_binding(mut s: State) {
 }
 
 fn key_actions(s: State, mut v: ui.View<Msg>, plain: ui.StyleId) {
-    let current = if s.editor.target < 58 { binding(s) } else { "Select a key" }
+    if s.layout.knob.len() > 0 {
+        v.row("knob", ui.Box { gap: 12.0 }) { mut v =>
+            v.text("encoder", "Right encoder", plain)
+            for i in 0..3 {
+                v.button("knob$i", "${KNOB[i]}    ${s.layout.knob[s.page * 3 + i]}", .Key(59 + i))
+            }
+        }
+    }
+    let current = if s.editor.target == 58 { "Select a key" }
+        else if s.editor.target > 58 { "Encoder ${KNOB[s.editor.target - 59]}    ${binding(s)}" }
+        else { binding(s) }
     v.row("assignment", ui.Box { gap: 12.0 }) { mut v =>
         v.text("current", current, plain)
-        if s.editor.target < 58 {
+        if s.editor.target != 58 {
             v.button("copy", "Copy binding", .CopyKey)
             if s.editor.copied.len > 0 {
                 v.button("paste", "Assign ${s.editor.copied}", .PasteKey)
@@ -63,9 +82,12 @@ fn key_actions(s: State, mut v: ui.View<Msg>, plain: ui.StyleId) {
         }
         if s.editor.undo.len > 0 { v.button("undo-key", "Undo binding", .UndoKey) }
     }
-    if s.editor.target < 58 {
+    if s.editor.target != 58 {
         v.row("actions", ui.Box { gap: 6.0 }) { mut v =>
             for i in 0..10 { v.button("action$i", TITLES[i], .Assign(i)) }
+        }
+        v.row("media", ui.Box { gap: 6.0 }) { mut v =>
+            for i in 10..17 { v.button("action$i", TITLES[i], .Assign(i)) }
         }
     }
 }
@@ -90,4 +112,24 @@ test "copy across keys, guard layer access and undo separately from lighting" {
     assert binding(s) == "MO(1)"
     let _ = open_document(mut s, sample_layout())
     assert s.editor.undo.len == 0 && s.editor.copied.len == 0
+}
+
+test "encoder targets share assignment and undo without selecting lighting" {
+    let s = State {}
+    let _ = open_document(mut s, sample_encoder())
+    edit(mut s, .Key(60))
+    for picked in s.selected { assert !picked }
+    edit(mut s, .Keys)
+    edit(mut s, .Key(60))
+    assert binding(s) == "KC_VOLU"
+    edit(mut s, .Assign(12))
+    assert binding(s) == "KC_MUTE" && s.layout.knob[0] == "KC_VOLD"
+    edit(mut s, .UndoKey)
+    assert binding(s) == "KC_VOLU" && s.editor.target == 60
+    let _ = open_document(mut s, sample_matrix(true))
+    edit(mut s, .Keys)
+    edit(mut s, .Key(59))
+    assert binding(s) == ""
+    edit(mut s, .Assign(12))
+    assert s.notice == "Cannot edit this layout"
 }

@@ -15,15 +15,54 @@ fn replace_binding(layout: Layout, page: u64, id: u64, code: str) -> Option<Layo
             let vial_row = if layout.wide || row < 5 { row } else { row + 1 }
             let cell = matrix.index(vial_row)?.index(col)?
             if cell.as_str()? != old { return .None }
-            let start = cell.offset()
-            let end = start + cell.raw()?.len()
-            let updated = std.text.from_utf8_slice(bytes[..start])?
-            updated.push(std.json.encode(code))
-            updated.push(std.text.from_utf8_slice(bytes[end..])?)
-            return read_layout(updated)
+            return patch_cell(layout, cell.offset(), cell.raw()?.len(), code)?
         }
     }
     .None
+}
+
+fn patch_cell(layout: Layout, start: u64, len: u64, code: str) -> Option<Layout> fails { std.Malformed } {
+    let bytes = std.bytes.of_str(layout.source)
+    let updated = std.text.from_utf8_slice(bytes[..start])?
+    updated.push(std.json.encode(code))
+    updated.push(std.text.from_utf8_slice(bytes[start + len..])?)
+    read_layout(updated)
+}
+
+// Action 0 turns anticlockwise, 1 turns clockwise and 2 presses.
+fn replace_knob(layout: Layout, page: u64, action: u64, code: str) -> Option<Layout>
+    fails { std.json.Bad, std.Malformed } {
+    if action >= 3 || page * 3 + action >= layout.knob.len() || code.len == 0 || code.len > 256 { return .None }
+    let old = layout.knob[page * 3 + action]
+    if old == code { return .None }
+    let root = std.json.Cursor.new(std.bytes.of_str(layout.source))
+    let cell = if action == 2 { root.field("layout")?.index(page)?.index(5)?.index(6)? }
+        else { root.field("encoder_layout")?.index(page)?.index(3)?.index(action)? }
+    if cell.as_str()? != old { return .None }
+    patch_cell(layout, cell.offset(), cell.raw()?.len(), code)?
+}
+
+test "encoder edits change one action and preserve every other byte" {
+    let source = sample_encoder()
+    let .Some(layout) = read_layout(source) else { assert false; return }
+    assert layout.knob.len() == 3 && layout.knob[0] == "KC_VOLD" && layout.knob[1] == "KC_VOLU" && layout.knob[2] == "5-6"
+    for i in 0..3 {
+        let old = layout.knob[i].clone()
+        let .Some(changed) = replace_knob(layout, 0, i, "KC_MUTE")? else { assert false; return }
+        for j in 0..3 { assert changed.knob[j] == if i == j { "KC_MUTE" } else { layout.knob[j].clone() } }
+        for j in 0..58 { assert changed.labels[j] == layout.labels[j] }
+        let .Some(back) = replace_knob(changed, 0, i, old)? else { assert false; return }
+        assert back.source == source
+    }
+    assert replace_knob(layout, 0, 3, "KC_A")? is .None
+    assert replace_knob(layout, 1, 0, "KC_A")? is .None
+}
+
+test "layouts without a confirmed encoder stay readable but not editable there" {
+    for source in [sample_layout(), sample_matrix(true)] {
+        let .Some(layout) = read_layout(source) else { assert false; return }
+        assert layout.knob.len() == 0 && replace_knob(layout, 0, 0, "KC_A")? is .None
+    }
 }
 
 test "all 58 edits address the correct physical key and preserve other JSON bytes" {

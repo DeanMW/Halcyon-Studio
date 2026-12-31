@@ -126,7 +126,7 @@ fn edit(mut s: State, move msg: Msg) {
         .Key(i) => {
             if s.snapshot.visible { s.snapshot.target = i }
             else if s.editor.active { s.editor.target = i }
-            else { s.selected[i] = !s.selected[i] }
+            else if i < 58 { s.selected[i] = !s.selected[i] }
         }
         .Paint(tone) => paint(mut s, tone, false)
         .Display => s.display = !s.display
@@ -348,9 +348,9 @@ pub fn main() -> u8 {
             })
         let transfer: [u8; 717] = [0; 717]
         let _ = Discovery.lighting(4, mut transfer)
-        let keys: [u8; 1920] = [0; 1920]
+        let keys: [u8; 2016] = [0; 2016]
         let _ = Discovery.write_keys(2, mut keys)
-        let pending: [u8; 960] = [0; 960]
+        let pending: [u8; 1008] = [0; 1008]
         let _ = Discovery.snapshot(2, mut pending)
         let scratch: [u8; 3] = [0; 3]
         if Discovery.preview(4, mut scratch) < 0 { return 1u8 }

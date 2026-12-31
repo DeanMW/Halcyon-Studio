@@ -5,13 +5,13 @@ namespace studio
 // The keyboard's bindings as read, then the same bytes with draft changes applied.
 struct KeySave {
     phase: KeyPhase = .Idle
-    packet: [u8; 1920] = [0; 1920]
+    packet: [u8; 2016] = [0; 2016]
     lines: Vec<str> = Vec.new()
 }
 
 // Invert only names Studio can display. Unknown names are refused, never guessed.
 fn key_code(name: str) -> Option<u64> {
-    let ranges: [[u64; 2]; 7] = [[0, 2], [4, 70], [73, 83], [224, 232],
+    let ranges: [[u64; 2]; 8] = [[0, 2], [4, 70], [73, 83], [168, 175], [224, 232],
         [0x0204, 0x023a], [0x5220, 0x5228], [0x7840, 0x784d]]
     for range in ranges {
         for code in range[0]..range[1] { if key_name(code) == name { return .Some(code) } }
@@ -22,11 +22,12 @@ fn key_code(name: str) -> Option<u64> {
 // Returns an explanation when nothing can be offered for writing.
 fn plan_keys(mut s: State, bytes: [u8]) -> str {
     s.key_save = KeySave {}
-    let labels = decode_keys(bytes)
-    if labels.len() != 464 || s.layout.labels.len() != 464 { return "Cannot compare bindings. Nothing written." }
-    for i in 0..960 {
+    let labels = decode_keys(bytes[..960])
+    let knob = decode_knob(bytes)
+    if labels.len() != 464 || knob.len() != 24 || s.layout.labels.len() != 464 { return "Cannot compare bindings. Nothing written." }
+    for i in 0..1008 {
         s.key_save.packet[i] = bytes[i]
-        s.key_save.packet[960 + i] = bytes[i]
+        s.key_save.packet[1008 + i] = bytes[i]
     }
     let unsupported = 0u64
     for page in 0..8 {
@@ -36,13 +37,25 @@ fn plan_keys(mut s: State, bytes: [u8]) -> str {
                 let i = page * 58 + id
                 if labels[i] == s.layout.labels[i] { continue }
                 if key_code(s.layout.labels[i]) is .Some(code) {
-                    let at = 960 + page * 120 + r * 12 + c * 2
+                    let at = 1008 + page * 120 + r * 12 + c * 2
                     s.key_save.packet[at] = (code / 256).to_u8()
                     s.key_save.packet[at + 1] = (code % 256).to_u8()
                     s.key_save.lines.push("Layer $page    /    ${KEYS[id]}    /    ${labels[i]}  to  ${s.layout.labels[i]}")
                 } else { unsupported += 1 }
             }
         }
+    }
+    for i in 0..s.layout.knob.len() {
+        if i >= 24 || knob[i] == s.layout.knob[i] { continue }
+        // All ones marks firmware whose encoder position is not confirmed.
+        let known = knob[i] != "Raw 65535"
+        if key_code(s.layout.knob[i]) is .Some(code) {
+            if known {
+                s.key_save.packet[1968 + i * 2] = (code / 256).to_u8()
+                s.key_save.packet[1969 + i * 2] = (code % 256).to_u8()
+                s.key_save.lines.push("Layer ${i / 3}    /    Encoder ${KNOB[i % 3]}    /    ${knob[i]}  to  ${s.layout.knob[i]}")
+            } else { unsupported += 1 }
+        } else { unsupported += 1 }
     }
     if unsupported > 0 {
         s.key_save = KeySave {}
@@ -67,13 +80,13 @@ fn save_keys(mut s: State, msg: Msg, mut cmds: ui.Cmds<Msg>) needs { Discovery }
     match s.key_save.phase {
         .Idle => {
             if msg != .SaveKeys || s.matches != 1 || !s.editor.active || s.layout.layers != 8 || s.preview.phase != .Local || s.snapshot.reading || s.snapshot.visible { return }
-            let bytes: [u8; 960] = [0; 960]
+            let bytes: [u8; 1008] = [0; 1008]
             if Discovery.snapshot(1, mut bytes) != 1 { s.notice = key_status(-1); return }
             s.key_save.phase = .Reading
         }
         .Reading => {
             if msg != .KeysPoll { return }
-            let bytes: [u8; 960] = [0; 960]
+            let bytes: [u8; 1008] = [0; 1008]
             let status = Discovery.snapshot(0, mut bytes)
             if status != 1 {
                 if status == 0 { s.notice = plan_keys(mut s, bytes) }
@@ -111,7 +124,7 @@ fn keys_dialog(s: State, mut v: ui.View<Msg>, plain: ui.StyleId) {
         if i == 10 { v.text("more", "and ${count - 10} more", plain); break }
         v.text("change$i", s.key_save.lines[i], plain)
     }
-    v.text("scope", "Changes take effect immediately and stay after power loss. Encoder, macros and lighting stay unchanged.", plain)
+    v.text("scope", "Changes take effect immediately and stay after power loss. Macros and lighting stay unchanged.", plain)
     v.row("choices", ui.Box { gap: 12.0 }) { mut v =>
         v.button("cancelKeys", "Cancel", .CancelKeys)
         v.button("confirmKeys", "Save keys", .ConfirmKeys)
@@ -131,7 +144,7 @@ test "every writable name maps back to its own keycode" {
 
 test "key plan changes only the edited binding and blocks unsupported names" {
     let s = State {}
-    let bytes: [u8; 960] = [0; 960]
+    let bytes: [u8; 1008] = [0; 1008]
     bytes[48] = 0x12 // Unmapped matrix hole must pass through untouched.
     s.layout.layers = 8
     for i in 0..464 { s.layout.labels.push("KC_NO") }
@@ -139,12 +152,30 @@ test "key plan changes only the edited binding and blocks unsupported names" {
     s.layout.labels[58] = "MO(2)"
     assert plan_keys(mut s, bytes) == "" && s.key_save.phase == .Confirm
     assert s.key_save.lines.len() == 1
-    for i in 0..960 {
+    for i in 0..1008 {
         assert s.key_save.packet[i] == bytes[i]
         let expected = if i == 120 { 0x52u8 } else if i == 121 { 0x22u8 } else { bytes[i] }
-        assert s.key_save.packet[960 + i] == expected
+        assert s.key_save.packet[1008 + i] == expected
     }
     s.layout.labels[463] = "TD(0)"
     assert plan_keys(mut s, bytes) == "1 changed bindings are not supported yet. Nothing written."
     assert s.key_save.phase == .Idle && s.layout.labels[58] == "MO(2)"
+}
+
+test "encoder changes land in their own cells and unknown firmware is refused" {
+    let s = State {}
+    let bytes: [u8; 1008] = [0; 1008]
+    s.layout.layers = 8
+    for i in 0..464 { s.layout.labels.push("KC_NO") }
+    for i in 0..24 { s.layout.knob.push("KC_NO") }
+    s.layout.knob[0] = "KC_VOLD"
+    s.layout.knob[23] = "KC_MPLY"
+    assert plan_keys(mut s, bytes) == "" && s.key_save.lines.len() == 2
+    for i in 0..1008 {
+        let expected = if i == 961 { 170u8 } else if i == 1007 { 174u8 } else { 0u8 }
+        assert s.key_save.packet[1008 + i] == expected && s.key_save.packet[i] == 0
+    }
+    for i in 960..1008 { bytes[i] = 255 }
+    assert plan_keys(mut s, bytes) == "24 changed bindings are not supported yet. Nothing written."
+    assert s.key_save.phase == .Idle
 }
