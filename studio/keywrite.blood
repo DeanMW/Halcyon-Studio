@@ -11,8 +11,21 @@ struct KeySave {
 
 // Invert only names Studio can display. Unknown names are refused, never guessed.
 fn key_code(name: str) -> Option<u64> {
-    let ranges: [[u64; 2]; 8] = [[0, 2], [4, 70], [73, 83], [168, 175], [224, 232],
-        [0x0204, 0x023a], [0x5220, 0x5228], [0x7840, 0x784d]]
+    for mask in 1..16 {
+        if WRAPS[mask].len == 0 || !std.text.starts_with(name, "${WRAPS[mask]}(") { continue }
+        let tail = std.text.strip_prefix(name, "${WRAPS[mask]}(") catch { _ => return .None }
+        let inner = std.text.strip_suffix(tail, ")") catch { _ => return .None }
+        if plain_code(inner) is .Some(code) {
+            if code >= 4 && code < 256 { return .Some(mask * 256 + code) }
+        }
+        return .None
+    }
+    plain_code(name)
+}
+
+fn plain_code(name: str) -> Option<u64> {
+    let ranges: [[u64; 2]; 12] = [[0, 2], [4, 102], [104, 116], [165, 191], [205, 214], [217, 221], [224, 232],
+        [0x5200, 0x5208], [0x5220, 0x5228], [0x5260, 0x5268], [0x5280, 0x5288], [0x7840, 0x784d]]
     for range in ranges {
         for code in range[0]..range[1] { if key_name(code) == name { return .Some(code) } }
     }
@@ -132,14 +145,20 @@ fn keys_dialog(s: State, mut v: ui.View<Msg>, plain: ui.StyleId) {
 }
 
 test "every writable name maps back to its own keycode" {
-    for code in 0..65536 {
+    let writable = 0u64
+    for code in 0..0x7850 {
         let name = key_name(code)
-        if key_code(name) is .Some(found) { assert found == code }
-        if code > 0x784c { break }
+        if std.text.starts_with(name, "Raw ") { continue }
+        if key_code(name) is .Some(found) { assert found == code; writable += 1 }
     }
+    assert writable == 2 + 98 + 12 + 26 + 9 + 4 + 8 + 13 * 157 + 32 + 13
     assert key_code("KC_ESCAPE") == .Some(41) && key_code("MO(7)") == .Some(0x5227)
-    assert key_code("LSFT(KC_1)") == .Some(542)
-    for name in ["Raw 7", "MO(8)", "KC_POST_FAIL", "QK_BOOT", "TD(0)", ""] { assert key_code(name) == .None }
+    assert key_code("LSFT(KC_1)") == .Some(542) && key_code("HYPR(KC_F24)") == .Some(0x0f73)
+    assert key_code("KC_KP_0") == .Some(0x62) && key_code("KC_BRID") == .Some(0xbe)
+    assert key_code("KC_BTN5") == .Some(0xd5) && key_code("KC_WH_R") == .Some(0xdc)
+    for name in ["Raw 7", "MO(8)", "KC_POST_FAIL", "QK_BOOT", "TD(0)", "LSFT(MO(1))", "LSFT(KC_NO)", "LSFT(KC_A", ""] {
+        assert key_code(name) == .None
+    }
 }
 
 test "key plan changes only the edited binding and blocks unsupported names" {

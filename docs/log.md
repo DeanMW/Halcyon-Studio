@@ -236,3 +236,11 @@ Blood check, 43 tests and build passed. The key writer simulation covers encoder
 ### Encoder hardware trial
 
 The owner confirmed encoder changes saved from Studio work on the keyboard. A later read found zero differences across the 464 main bindings and 24 right encoder bindings, so the original actions were also restored. Pairing and onboard lighting still matched. A power cycle between the save and the undo was suggested but not separately confirmed.
+
+## Key picker
+
+Replaced the 17 fixed actions with ten groups covering letters, numbers and symbols, function keys to F24, navigation, numpad, media and browser, mouse, layer and lighting keys. Ctrl, Shift, Alt and Win combine with one ordinary key and clear after assignment. Ctrl+Shift+Win and Shift+Alt+Win have no Vial name and are refused. Names follow the [Vial GUI v6 table](https://github.com/vial-kb/vial-gui/blob/main/src/main/python/keycodes/keycodes_v6.py) so exports stay readable in Vial. Layer-tap, mod-tap, macros and tap dance are displayed or preserved in files but cannot be assigned.
+
+Blood check, 45 tests and build passed, including a round trip for every writable keycode and a check that each plain key is reachable. All four host simulations passed. Windows UI Automation opened every group with no button outside the default window, compared a Ctrl+Home encoder change with the keyboard and cancelled. No keyboard bindings changed.
+
+The private backup contains no macros, combos, tap dances or key overrides, so editing them is low priority.

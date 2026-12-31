@@ -1,0 +1,136 @@
+namespace studio
+
+const GROUPS: [str; 10] = ["Common", "Letters", "Numbers", "Function", "Navigation",
+    "Numpad", "Media", "Layers", "Mouse", "Lighting"]
+const MOD_TITLES: [str; 4] = ["Ctrl", "Shift", "Alt", "Win"]
+
+// Two rows of keycode ranges per group, end exclusive.
+const PICKER: [[[[u64; 2]; 4]; 2]; 10] = [
+    [[[41, 45], [40, 41], [57, 58], [76, 77]], [[224, 232], [0, 2], [0, 0], [0, 0]]],
+    [[[4, 17], [0, 0], [0, 0], [0, 0]], [[17, 30], [0, 0], [0, 0], [0, 0]]],
+    [[[30, 40], [0, 0], [0, 0], [0, 0]], [[45, 57], [100, 101], [0, 0], [0, 0]]],
+    [[[58, 70], [0, 0], [0, 0], [0, 0]], [[104, 116], [0, 0], [0, 0], [0, 0]]],
+    [[[73, 83], [0, 0], [0, 0], [0, 0]], [[70, 73], [101, 102], [0, 0], [0, 0]]],
+    [[[83, 89], [0, 0], [0, 0], [0, 0]], [[89, 100], [0, 0], [0, 0], [0, 0]]],
+    [[[168, 178], [0, 0], [0, 0], [0, 0]], [[165, 168], [178, 191], [0, 0], [0, 0]]],
+    [[[0x5221, 0x5228], [0x5261, 0x5268], [0, 0], [0, 0]], [[0x5281, 0x5288], [0x5200, 0x5208], [0, 0], [0, 0]]],
+    [[[205, 214], [0, 0], [0, 0], [0, 0]], [[217, 221], [0, 0], [0, 0], [0, 0]]],
+    [[[0x7840, 0x784d], [0, 0], [0, 0], [0, 0]], [[0, 0], [0, 0], [0, 0], [0, 0]]]
+]
+
+fn key_title(code: u64) -> str {
+    match code {
+        0 => return "Disabled"
+        1 => return "Transparent"
+        40 => return "Enter"
+        41 => return "Escape"
+        42 => return "Backspace"
+        43 => return "Tab"
+        44 => return "Space"
+        57 => return "Caps Lock"
+        70 => return "Print Screen"
+        71 => return "Scroll Lock"
+        72 => return "Pause"
+        73 => return "Insert"
+        74 => return "Home"
+        75 => return "Page up"
+        76 => return "Delete"
+        77 => return "End"
+        78 => return "Page down"
+        79 => return "Right"
+        80 => return "Left"
+        81 => return "Down"
+        82 => return "Up"
+        101 => return "Menu"
+        168 => return "Mute"
+        169 => return "Volume up"
+        170 => return "Volume down"
+        171 => return "Next track"
+        172 => return "Previous track"
+        173 => return "Stop"
+        174 => return "Play / pause"
+        _ => {}
+    }
+    let name = key_name(code)
+    std.text.strip_prefix(name, "KC_") catch { _ => name.clone() }
+}
+
+fn assign_code(mut s: State, code: u64) {
+    // Modifiers combine with ordinary keys only. Layers, lighting and bare modifiers stay as chosen.
+    let combined = if code >= 4 && code < 224 { s.editor.mods * 256 + code } else { code }
+    let name = key_name(combined)
+    if key_code(name) != .Some(combined) { s.notice = "That modifier combination is not available"; return }
+    assign(mut s, name)
+}
+
+fn key_picker(s: State, mut v: ui.View<Msg>) {
+    let on = v.style(tile(1, false))
+    let off = ui.StyleId.none()
+    v.col("picker", ui.Box { gap: 6.0 }) { mut v =>
+        v.row("groups", ui.Box { gap: 6.0 }) { mut v =>
+            for i in 0..10 { v.button_styled("group$i", GROUPS[i], if s.editor.group == i { on } else { off }, .Group(i)) }
+        }
+        v.row("mods", ui.Box { gap: 6.0 }) { mut v =>
+            let bit = 1u64
+            for i in 0..4 {
+                let held = s.editor.mods / bit % 2 == 1
+                v.button_styled("mod$i", if held { "With ${MOD_TITLES[i]}: on" } else { "With ${MOD_TITLES[i]}" }, if held { on } else { off }, .Mod(bit))
+                bit *= 2
+            }
+        }
+        for r in 0..2 {
+            v.row("keys$r", ui.Box { gap: 6.0 }) { mut v =>
+                for range in PICKER[s.editor.group][r] {
+                    for code in range[0]..range[1] { v.button("code$code", key_title(code), .Assign(code)) }
+                }
+            }
+        }
+    }
+}
+
+test "every picker key can be written and appears once" {
+    let seen: Vec<u64> = Vec.new()
+    for group in PICKER {
+        for row in group {
+            for range in row {
+                for code in range[0]..range[1] {
+                    assert key_code(key_name(code)) == .Some(code)
+                    if code == 76 { continue } // Delete is also a common key.
+                    for old in seen { assert old != code }
+                    seen.push(code)
+                }
+            }
+        }
+    }
+    // Every plain key Studio can write must be reachable.
+    for code in 4..232 {
+        if key_code(key_name(code)) == .None || code == 76 { continue }
+        let found = false
+        for old in seen { if old == code { found = true } }
+        assert found
+    }
+}
+
+test "modifiers combine with one ordinary key and then clear" {
+    let s = State {}
+    let _ = open_document(mut s, sample_layout())
+    edit(mut s, .Keys)
+    edit(mut s, .Key(1))
+    edit(mut s, .Mod(1))
+    edit(mut s, .Mod(2))
+    edit(mut s, .Assign(4))
+    assert binding(s) == "C_S(KC_A)" && s.editor.mods == 0
+    edit(mut s, .Assign(4))
+    assert binding(s) == "KC_A"
+    edit(mut s, .Mod(4))
+    edit(mut s, .Assign(0x5221))
+    assert binding(s) == "MO(1)"
+    // Ctrl, Shift and Win together have no Vial name, so nothing changes.
+    edit(mut s, .Key(2))
+    for bit in [1u64, 2, 8] { edit(mut s, .Mod(bit)) }
+    let old = binding(s)
+    edit(mut s, .Assign(5))
+    assert binding(s) == old && s.notice == "That modifier combination is not available"
+    edit(mut s, .Mod(8))
+    assert s.editor.mods == 3
+}

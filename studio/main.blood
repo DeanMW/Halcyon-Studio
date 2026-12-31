@@ -41,7 +41,7 @@ test "layout uses each profile ID once and keeps the inner and thumb keys in ord
 
 const TONES: [str; 4] = ["Slate", "Ocean", "Iris", "Rose"]
 
-@derive(Copy, Eq) pub enum Msg { Key(u64), Paint(u8), Layer, Clear, Undo, Inherit, SaveLighting, ConfirmLighting, CancelLighting, LightingPoll, Save, Load, Display, Rotate, Ink(u8), Dot(u64, u64), Lily, Blank, UndoArt, SendArt, ArtPoll, Refresh, Preview, PerKey, Brightness, Glow, Poll, Export, Page, Keys, CopyKey, PasteKey, UndoKey, Assign(u64), SaveKeys, ConfirmKeys, CancelKeys, KeysPoll, ReadKeys, ReadPoll, CloseSnapshot, Difference }
+@derive(Copy, Eq) pub enum Msg { Key(u64), Paint(u8), Layer, Clear, Undo, Inherit, SaveLighting, ConfirmLighting, CancelLighting, LightingPoll, Save, Load, Display, Rotate, Ink(u8), Dot(u64, u64), Lily, Blank, UndoArt, SendArt, ArtPoll, Refresh, Preview, PerKey, Brightness, Glow, Poll, Export, Page, Keys, CopyKey, PasteKey, UndoKey, Assign(u64), Group(u64), Mod(u64), SaveKeys, ConfirmKeys, CancelKeys, KeysPoll, ReadKeys, ReadPoll, CloseSnapshot, Difference }
 @derive(Copy, Eq) struct Palette {
     level: u8 = 4
     glow: u8 = 0
@@ -109,7 +109,9 @@ fn edit(mut s: State, move msg: Msg) {
             if code.len > 0 { assign(mut s, code) }
         }
         .UndoKey => undo_binding(mut s)
-        .Assign(i) => assign(mut s, ACTIONS[i])
+        .Assign(code) => assign_code(mut s, code)
+        .Group(i) => s.editor.group = i
+        .Mod(bit) => s.editor.mods = s.editor.mods ^ bit
         .SaveKeys | .ConfirmKeys | .CancelKeys | .KeysPoll | .ReadKeys | .ReadPoll => {}
         .CloseSnapshot => s.snapshot = Snapshot {}
         .Difference => next_difference(mut s)
@@ -175,6 +177,11 @@ fn key(s: State, mut v: ui.View<Msg>, i: u64, styles: [ui.StyleId; 8]) {
     v.button_box("k$i", label, .Fixed(52.0), .Fixed(height), style, .Key(i))
 }
 
+fn layout_buttons(s: State, mut v: ui.View<Msg>) {
+    v.button("next", "Vial layer ${s.page} / ${s.layout.layers} layers", .Page)
+    v.button("export", "Export Vial copy...", .Export)
+}
+
 fn draw(s: State, mut v: ui.View<Msg>) {
     v.col("studio", ui.Box { gap: 20.0 }.with_pad_all(28.0)) { mut v =>
         let title = v.style(ui.Style { font: ui.Font { size_pt: 24.0 } })
@@ -233,6 +240,7 @@ fn draw(s: State, mut v: ui.View<Msg>) {
                     if s.matches == 1 && s.layout.layers == 8 && !s.snapshot.reading {
                         v.button("saveKeys", "Save keys to keyboard", .SaveKeys)
                     }
+                    if s.layout.layers > 0 { layout_buttons(s, mut v) }
                 } else {
                     let layer = if s.display { "Preview layer ${s.display_layer}" } else if s.overlay { "Layer 1" } else { "Base layer" }
                     v.button("layer", layer, .Layer)
@@ -250,18 +258,14 @@ fn draw(s: State, mut v: ui.View<Msg>) {
                 }
             }
             if s.display { display_view(s, mut v); return }
-            if s.layout.layers > 0 {
+            if s.layout.layers > 0 && !s.editor.active {
                 v.row("layout", ui.Box { gap: 12.0 }) { mut v =>
-                    if !s.editor.active { v.button("keys", "Edit keys", .Keys) }
-                    v.button("next", "Vial layer ${s.page} / ${s.layout.layers} layers", .Page)
-                    v.button("export", "Export Vial copy...", .Export)
-                    if s.editor.active { v.text("offline", "Draft only until you save keys to the keyboard.", plain) }
-                    else {
-                        for i in 0..58 {
-                            if s.selected[i] {
-                                v.text("binding", s.layout.labels[s.page * 58 + i], plain)
-                                break
-                            }
+                    v.button("keys", "Edit keys", .Keys)
+                    layout_buttons(s, mut v)
+                    for i in 0..58 {
+                        if s.selected[i] {
+                            v.text("binding", s.layout.labels[s.page * 58 + i], plain)
+                            break
                         }
                     }
                 }

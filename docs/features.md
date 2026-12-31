@@ -20,7 +20,7 @@ The following capabilities work with the owner's keyboard.
 | --- | --- |
 | 1. Display | Send artwork and layer labels to the left TFT and verify rotation, refresh and offline behaviour |
 | 2. Key and encoder programming | Write changes safely from Studio, read back and restore a backup without Vial |
-| 3. Advanced controls | Cover relied-on macros, combos, tap dance, overrides, settings, unlock and diagnostics |
+| 3. Advanced controls | Cover relied-on settings, unlock and diagnostics. The owner's backup uses no macros, combos, tap dance or overrides, so their editors are low priority |
 | 4. Interface and performance | Finish the visual keyboard and Apple-inspired workflows, accessibility, scaling and resource checks |
 | 5. Release and recovery | Validate installation, rollback, disconnects and one week of Studio-only use |
 
@@ -98,6 +98,7 @@ Optional features below are excluded.
 - [ ] Inventory each remaining Vial tab below against the actual board. Implement in order of owner usage. Record unsupported features and agreed exclusions.
 - [x] Save main-key changes from Studio with confirmation, readback and rollback. The owner confirmed a change and its undo on the keyboard.
 - [x] Save right encoder turns and press from Studio. The owner confirmed it on the keyboard.
+- [x] Assign any ordinary, media, mouse, layer or lighting key from a grouped picker, with modifier combinations.
 - [ ] Import a copy of the original backup, show a difference preview and verify a round trip. Block writes that would silently discard settings.
 
 | Screenshot feature | Studio destination | Verification |

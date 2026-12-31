@@ -8,14 +8,10 @@ struct Editor {
     undo_page: u64 = 0
     undo_id: u64 = 58
     confirm: str = ""
+    group: u64 = 0
+    mods: u64 = 0
 }
 
-const ACTIONS: [str; 17] = ["KC_ESCAPE", "KC_TAB", "KC_SPACE", "KC_ENTER", "KC_BSPACE",
-    "KC_DELETE", "KC_LSHIFT", "KC_LCTRL", "KC_TRNS", "KC_NO",
-    "KC_VOLD", "KC_VOLU", "KC_MUTE", "KC_MPLY", "KC_MNXT", "KC_PGUP", "KC_PGDOWN"]
-const TITLES: [str; 17] = ["Escape", "Tab", "Space", "Enter", "Backspace",
-    "Delete", "Shift", "Control", "Transparent", "Disabled",
-    "Volume down", "Volume up", "Mute", "Play / pause", "Next track", "Page up", "Page down"]
 // Editor targets 59 to 61 are the right encoder. 58 means no selection.
 const KNOB: [str; 3] = ["Turn left", "Turn right", "Press"]
 
@@ -46,6 +42,7 @@ fn assign(mut s: State, code: str) {
         s.editor.undo_page = s.page
         s.editor.undo_id = id
         s.layout = move layout
+        s.editor.mods = 0
         s.notice = "Binding changed in draft"
     } else { s.notice = "Cannot edit this layout" }
 }
@@ -82,14 +79,7 @@ fn key_actions(s: State, mut v: ui.View<Msg>, plain: ui.StyleId) {
         }
         if s.editor.undo.len > 0 { v.button("undo-key", "Undo binding", .UndoKey) }
     }
-    if s.editor.target != 58 {
-        v.row("actions", ui.Box { gap: 6.0 }) { mut v =>
-            for i in 0..10 { v.button("action$i", TITLES[i], .Assign(i)) }
-        }
-        v.row("media", ui.Box { gap: 6.0 }) { mut v =>
-            for i in 10..17 { v.button("action$i", TITLES[i], .Assign(i)) }
-        }
-    }
+    if s.editor.target != 58 { key_picker(s, mut v) }
 }
 
 test "copy across keys, guard layer access and undo separately from lighting" {
@@ -104,9 +94,9 @@ test "copy across keys, guard layer access and undo separately from lighting" {
     edit(mut s, .UndoKey)
     assert binding(s) == "4-5"
     assign(mut s, "MO(1)")
-    edit(mut s, .Assign(9))
+    edit(mut s, .Assign(0))
     assert binding(s) == "MO(1)"
-    edit(mut s, .Assign(9))
+    edit(mut s, .Assign(0))
     assert binding(s) == "KC_NO"
     edit(mut s, .UndoKey)
     assert binding(s) == "MO(1)"
@@ -122,7 +112,7 @@ test "encoder targets share assignment and undo without selecting lighting" {
     edit(mut s, .Keys)
     edit(mut s, .Key(60))
     assert binding(s) == "KC_VOLU"
-    edit(mut s, .Assign(12))
+    edit(mut s, .Assign(168))
     assert binding(s) == "KC_MUTE" && s.layout.knob[0] == "KC_VOLD"
     edit(mut s, .UndoKey)
     assert binding(s) == "KC_VOLU" && s.editor.target == 60
@@ -130,6 +120,6 @@ test "encoder targets share assignment and undo without selecting lighting" {
     edit(mut s, .Keys)
     edit(mut s, .Key(59))
     assert binding(s) == ""
-    edit(mut s, .Assign(12))
+    edit(mut s, .Assign(168))
     assert s.notice == "Cannot edit this layout"
 }

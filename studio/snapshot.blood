@@ -9,19 +9,39 @@ const BASIC: [str; 58] = [
     "ENTER", "ESCAPE", "BSPACE", "TAB", "SPACE", "MINUS", "EQUAL", "LBRACKET",
     "RBRACKET", "BSLASH", "NONUS_HASH", "SCOLON", "QUOTE", "GRAVE", "COMMA", "DOT", "SLASH", "CAPSLOCK"
 ]
-const NAV: [str; 10] = ["INSERT", "HOME", "PGUP", "DELETE", "END", "PGDOWN", "RIGHT", "LEFT", "DOWN", "UP"]
+const NAV: [str; 32] = ["PSCREEN", "SCROLLLOCK", "PAUSE",
+    "INSERT", "HOME", "PGUP", "DELETE", "END", "PGDOWN", "RIGHT", "LEFT", "DOWN", "UP",
+    "NUMLOCK", "KP_SLASH", "KP_ASTERISK", "KP_MINUS", "KP_PLUS", "KP_ENTER",
+    "KP_1", "KP_2", "KP_3", "KP_4", "KP_5", "KP_6", "KP_7", "KP_8", "KP_9", "KP_0", "KP_DOT",
+    "NONUS_BSLASH", "APPLICATION"]
 const MODS: [str; 8] = ["LCTRL", "LSHIFT", "LALT", "LGUI", "RCTRL", "RSHIFT", "RALT", "RGUI"]
-const MEDIA: [str; 7] = ["MUTE", "VOLU", "VOLD", "MNXT", "MPRV", "MSTP", "MPLY"]
+const MEDIA: [str; 26] = ["PWR", "SLEP", "WAKE", "MUTE", "VOLU", "VOLD", "MNXT", "MPRV", "MSTP", "MPLY",
+    "MSEL", "EJCT", "MAIL", "CALC", "MYCM", "WSCH", "WHOM", "WBAK", "WFWD", "WSTP", "WREF", "WFAV",
+    "MFFD", "MRWD", "BRIU", "BRID"]
+const MOUSE: [str; 9] = ["MS_U", "MS_D", "MS_L", "MS_R", "BTN1", "BTN2", "BTN3", "BTN4", "BTN5"]
+const WHEEL: [str; 4] = ["WH_U", "WH_D", "WH_L", "WH_R"]
 const RGB_KEYS: [str; 13] = ["ON", "OFF", "TOGG", "NEXT", "PREV", "HUEU", "HUED", "SATU", "SATD", "VALU", "VALD", "SPDU", "SPDD"]
+// Left modifier masks: 1 Ctrl, 2 Shift, 4 Alt, 8 Win. Vial has no name for 11 and 14.
+const WRAPS: [str; 16] = ["", "LCTL", "LSFT", "C_S", "LALT", "LCA", "LSA", "MEH",
+    "LGUI", "LCG", "SGUI", "", "LAG", "LCAG", "", "HYPR"]
 
 fn key_name(code: u64) -> str {
     if code < 58 { return "KC_${BASIC[code]}" }
     if code <= 69 { return "KC_F${code - 57}" }
-    if code >= 73 && code <= 82 { return "KC_${NAV[code - 73]}" }
-    if code >= 168 && code < 175 { return "KC_${MEDIA[code - 168]}" }
+    if code >= 70 && code < 102 { return "KC_${NAV[code - 70]}" }
+    if code >= 104 && code < 116 { return "KC_F${code - 91}" }
+    if code >= 165 && code < 191 { return "KC_${MEDIA[code - 165]}" }
+    if code >= 205 && code < 214 { return "KC_${MOUSE[code - 205]}" }
+    if code >= 217 && code < 221 { return "KC_${WHEEL[code - 217]}" }
     if code >= 224 && code < 232 { return "KC_${MODS[code - 224]}" }
-    if code >= 0x0204 && code < 0x023a { return "LSFT(KC_${BASIC[code - 512]})" }
+    if code >= 0x0100 && code < 0x1000 && code % 256 >= 4 && WRAPS[code / 256].len > 0 {
+        let inner = key_name(code % 256)
+        if std.text.starts_with(inner, "KC_") { return "${WRAPS[code / 256]}($inner)" }
+    }
+    if code >= 0x5200 && code < 0x5220 { return "TO(${code - 0x5200})" }
     if code >= 0x5220 && code < 0x5240 { return "MO(${code - 0x5220})" }
+    if code >= 0x5260 && code < 0x5280 { return "TG(${code - 0x5260})" }
+    if code >= 0x5280 && code < 0x52a0 { return "OSL(${code - 0x5280})" }
     if code >= 0x7840 && code <= 0x784c { return "RM_${RGB_KEYS[code - 0x7840]}" }
     "Raw $code"
 }
