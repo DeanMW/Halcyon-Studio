@@ -1,68 +1,155 @@
 # Halcyon Studio
 
-A Windows configurator for the splitkb Halcyon Lily58 rev2. The goal is to retire the Vial desktop app while keeping the keyboard usable throughout development.
+A Windows app for customizing the splitkb Halcyon Lily58 rev2. It edits keys, lighting and the left display, and is meant to replace the Vial desktop app. Everything saved to the keyboard keeps working with Studio closed.
 
-[Project progress and remaining milestones](docs/features.md#progress-toward-replacing-vial). [Lighting and display prototype](studio/main.blood) for Windows x64. Portable [Studio profiles](studio/profile.blood) and Windows HID detection. Studio checks for a Lily58 rev2 at launch. The sidebar has **Keys**, **Lighting**, **Display** and **Device** pages. In **Device**, choose **Refresh devices** after connecting or disconnecting. Detection reflects the last scan. Per-key edits stay local until you explicitly preview them on compatible firmware. [Build and test instructions](docs/engineering.md).
+## Status
 
-Run the local build with `.\studio\studio.exe`. In **Lighting**, the **Keys** and **Backlight** cards each have a switch, colour presets, and colour, strength and brightness sliders. Key colours apply to the selected keys, or to every key when nothing is selected. Ctrl+A selects all and Ctrl+Z undoes. Choose **Layer 1** to give keys a different colour on that layer, or **Use base colour** to follow the base again. Build first on a fresh checkout.
+As of 2026-12-31 Studio is a working local build, tested on one keyboard. It is not packaged for installation yet. See [progress and remaining milestones](docs/features.md#progress-toward-replacing-vial).
 
-## Read keyboard
+| Page | What it does |
+| --- | --- |
+| **Keys** | Read, edit, back up and save 58 main keys and the right encoder on eight layers |
+| **Lighting** | Any colour per key, with a separate backlight, Layer 1 colours, live preview and onboard saving |
+| **Display** | Draw in any colour on the left screen and keep the drawing as the startup picture |
+| **Device** | Find the keyboard and test every key |
 
-Close other configurators and stop live lighting preview. In **Keys**, select **Read keyboard** to load all 58 main switches across eight layers and the right encoder. With no layout open this starts a draft directly. With one open, **Compare with keyboard** shows a read-only snapshot instead. Click **Keyboard layer** to cycle layers and select a key to inspect it. **Read again** refreshes the snapshot. **Back to editing** returns to the editor without replacing the draft. **Edit these keys** starts a new draft from the keyboard, so no Vial file is needed. If a draft was open, **Undo binding** brings it back until the next key edit.
+Macros, combos, tap dance, key overrides and Vial's other settings are not editable in Studio.
 
-Open an eight-layer Vial layout or a Studio project containing one before reading to compare bindings. Rose highlights differences. **Next difference** moves across layers. Comparison uses labels, so aliases and unsupported codes shown as raw numbers may differ even when behaviour is equivalent. The comparison counts key and encoder differences separately. The draft includes the right encoder on Studio sync firmware. Macros, lighting, settings and other module buttons are excluded.
+**Before you rely on it**
 
-From the repository root, run `.\studio\studio.exe --compare-layout "path\to\backup.vil"`. Exit codes are 0 for matching labels, 2 for differences and 1 for an error.
+- Studio does not warn about unsaved changes when it closes. Use **Save as...** first.
+- Keep a full Vial export somewhere safe. Studio's own key backup leaves out macros and settings.
+- Full-colour saving and drawings need [custom firmware](firmware/README.md#installed-builds) on the left half.
 
-## Layout files
+## Get started
 
-- **Open...** accepts a Lily58 rev2 Vial v1 backup, a Studio project or a legacy lighting JSON file. The old default is `%LOCALAPPDATA%\Halcyon Studio\lighting.json`.
-- Importing a **.vil** keeps your palette. Use the **Layer** picker to switch layers. Select one key to inspect its full binding. The key layer selector changes labels independently of the two lighting layers. Opening a file never programs keys or runs macros.
-- **Save as...** writes a named **.halcyon** JSON project to your chosen folder. It includes both palettes and the exact imported Vial text when present. Save separate projects for different layouts. Opening a project replaces the current layout and colours. Use **Undo** for the palette and **Undo binding** for the most recent key edit. Opening another layout clears key undo history.
-- **Export Vial copy...** writes the current layout to a new **.vil** path. Studio colours are only in the Studio project. Keep both file types private because backups can contain macros and identifiers.
+Build Studio with the [build and test instructions](docs/engineering.md), then run `.\studio\studio.exe` from the repository root.
 
-### Edit and save keys
+1. Connect USB to the **left** half and close Vial and other configurators.
+2. Studio looks for a Lily58 rev2 when it starts. If you connect one later, open **Device** and choose **Refresh devices**.
+3. Choose **Read keyboard** to edit your current keys, or **Open...** for a saved file.
 
-Open the **Keys** page and choose **Read keyboard**, or open a Vial layout or Studio project. Choose the key layer and select a key or a right encoder action. Pick an action from the groups, optionally with Ctrl, Shift, Alt or Win, or select a source key, click **Copy binding**, then choose the target key and click **Assign**. You can switch layers between copying and assigning. **Transparent** lets lower layers supply the action. **Disabled** blocks it. Replacing a momentary layer key requires a second click.
+Edits stay on your PC until you save them to the keyboard or turn on **Live preview**.
 
-**Save as...** keeps the edited layout and lighting together. **Export Vial copy...** makes a separate layout for Vial. Only the edited key tokens change. The original backup stays untouched.
+### What each save does
 
-**Save to keyboard** on the Keys page compares the draft with the keyboard and lists every change. Nothing is written until you choose **Save keys**. Studio then verifies the result and restores the previous bindings if the save fails. No Vial unlock is needed.
+| Action | Where it goes | After power loss |
+| --- | --- | --- |
+| **Save as...** | A Studio project on your PC with lighting, drawing and any open keys | Kept |
+| **Save to keyboard** on Keys | Key and encoder bindings on the keyboard | Kept |
+| **Save to keyboard** on Lighting | Startup lighting on the keyboard | Kept |
+| **Save to keyboard** on Display | Startup drawing on the keyboard | Kept |
+| **Live preview** on Lighting | Shown on the keyboard only | Lost |
+| **Send to keyboard** on Display | Shown on the left screen only | Lost |
 
-To back up keys without Vial, read the keyboard, then choose **Save as...**. To restore, open that project and choose **Save to keyboard** on the Keys page. This backup covers the main keys and right encoder only. It cannot be exported to Vial, so keep a Vial export for macros and settings.
+### Unlocking
 
-Validate a file without opening the GUI with `.\studio\studio.exe --check-layout "path\to\backup.vil"`. The validator checks main-key layout structure, not every Vial setting or firmware compatibility.
+Saving lighting or a drawing, and testing keys, needs the keyboard unlocked. Studio offers this when needed. Hold the **5** and **6** keys for about eight seconds. Typing is paused until the unlock finishes, and the firmware has no cancel command, so unplug the keyboard to stop partway. Studio locks the keyboard again afterwards. Saving keys needs no unlock.
 
-Open **Display** to draw on the 9 by 11 canvas. Click a square or drag across several. Pick any colour from the palette or mix one with the colour, strength and brightness sliders. **Undo** reverses a whole stroke. The **Layer** picker and **Rotate preview** change only the on-screen preview of the [135 by 240 TFT](https://splitkb.com/products/halcyon-tft-lcd-display-module), which is shown in RGB565 colours.
+## Keys
 
-**Send to keyboard** shows the drawing on the left screen and checks it by reading it back. It stays until power is lost. **Save to keyboard** also keeps it as the startup drawing, after a confirmation and the same 5 and 6 key unlock as lighting. Saving needs the art-v3 firmware. Any colour needs art-v2 or later. See the [left-display firmware](firmware/README.md#left-display-trial) notes. Earlier artwork firmware accepts only the lily's four colours, and Studio sends nothing else to it. **Save as...** keeps the drawing in your Studio profile with the lighting and keys.
+Choose **Read keyboard** to load all 58 main keys and the right encoder across eight layers. With no layout open this starts a draft directly. With one open, **Compare with keyboard** shows a read-only comparison instead.
 
-## Live keyboard lighting
+- Use the **Layer** picker to switch layers. This does not change the lighting layer.
+- Differences are highlighted, and keys and encoder actions are counted separately. **Next difference** moves across layers.
+- **Read again** refreshes the comparison. **Back to editing** returns to your draft unchanged.
+- **Edit these keys** starts a new draft from the keyboard. **Undo binding** brings back the earlier draft until the next key edit.
 
-Close Vial and other configurators, then turn on **Live preview** in Lighting. It needs Studio sync v1 on both halves. Studio checks the pair and LED map before changing anything. Every colour, slider, switch and layer change then shows on the keyboard. Turning it off, or closing the window normally, restores the previous lighting and keeps your edits in the draft. Reconnect USB if the application was interrupted.
+Comparison uses labels, so aliases and unsupported codes shown as raw numbers may differ even when they behave the same.
 
-**Save as...** stores the full lighting and drawing in a version 5 Studio profile on your PC. Versions 2 to 4 and legacy lighting files still open with the same colours and leave the current drawing in place. Older Studio builds cannot open version 5. Live preview never writes to flash or EEPROM.
+### Edit and save
 
-## Inspect installed firmware
+1. Select a key, or **Turn left**, **Turn right** or **Press** in the **Right encoder** row.
+2. Pick an action from the groups: Common, Letters, Numbers, Function, Navigation, Numpad, Media, Layers, Mouse or Lighting. Add Ctrl, Shift, Alt or Win if you want a shortcut.
+3. Choose **Save to keyboard** and review the list of changes.
+4. Choose **Save keys**. Nothing is written before this. Studio checks the result and restores the previous bindings if the save fails.
 
-Close other configurators and run `.\studio\studio.exe --inspect` from the project root. With one matching Lily58 attached, this sends fixed getter requests over the configuration interface. It reads Vial 6 capabilities without saving settings, changing lighting or printing the keyboard UID. Normal GUI launch still uses only Windows metadata.
+To reuse a binding, select its key, choose **Copy binding**, select the target and choose **Assign**. You can switch layers in between. **Transparent** lets a lower layer supply the action. **Disabled** blocks it. Replacing a momentary layer key needs a second click, because it may be the only way to reach that layer.
 
-The inspector reports **Studio sync v1 on both halves** only when experimental firmware receives a matching peer reply. **Studio sync not advertised** includes stock firmware and earlier experiments. **Studio sync peer unverified** means the USB controller supports the probe but could not confirm the opposite half. Inspection alone never enables preview.
+Actions show readable names such as Vol + or Layer 1. The selected key also shows its exact Vial name. Ctrl+Shift+Win and Shift+Alt+Win are unavailable because Vial has no name for them. Keys that act differently when tapped and held cannot be assigned yet. Existing ones are kept.
 
-Run `.\studio\studio.exe --led-map` to enumerate the firmware LED metadata and show the editor position ID, sample label and zero-based LED index. Labels come from the sample layout, not the current keymap. Studio rejects partial or ambiguous mappings. Neither inspection command sets colours or writes profiles.
+### Back up and restore
 
-## Test keys
+Read the keyboard, then choose **Save as...**. To restore, open that project and choose **Save to keyboard** on the Keys page. You can restore from a Vial backup the same way.
 
-Use USB on the left display half and close Vial. In **Device**, choose **Test keys**, then **Unlock and test**, and hold the 5 and 6 keys for about eight seconds. Typing is paused until the unlock finishes. Press each key and the right encoder. Pink keys are held and blue keys have been detected. Keys still type and open menus during the test. Click **Finish and lock** with the mouse to end it. Results are not saved.
+A backup made from the keyboard covers the main keys and right encoder only. Macros, settings and other module buttons are excluded, and it cannot be exported to Vial.
 
-## Save lighting to the keyboard
+## Lighting
 
-Use USB on the left display half. Open your intended profile or set the lighting in Studio. Stop any preview, then select **Save to keyboard** in Lighting. Studio compares the current draft with the onboard record. Matching settings skip the write. When they differ, review the summary. The full-colour firmware (rgb-v1) stores any colour, brightness and switch setting. Earlier firmware stores only Slate, Ocean, Iris, Rose and off, at one shared brightness of 25, 50, 75 or 100%. There Studio refuses to save anything else instead of approximating it.
+The **Keys** and **Backlight** cards each have a switch, ten presets, and colour, strength and brightness sliders. The backlight is the glow from the ten LEDs underneath.
 
-Choose **Cancel** to keep editing without writing. To proceed, close Vial and choose **Save lighting**. If the keyboard is locked, choose **Unlock and save** and hold the 5 and 6 keys for about eight seconds. Typing is paused until the unlock finishes. The firmware has no cancel command, so unplug the keyboard to stop partway. Keep USB connected until Studio confirms readback. Studio locks the keyboard again after the save. Key bindings and PC files are untouched. Use **Save as...** separately for a PC copy.
+- Key colours apply to the selected keys, or to every key when nothing is selected. **Select all** and Ctrl+A select every key and leave the backlight alone.
+- Choose **Layer 1** to give keys different colours while that layer is held. **Use base colour** makes them follow the base again.
+- **Undo** and Ctrl+Z step back one change. A whole slider drag counts as one.
 
-## Experimental onboard lighting commands
+**Live preview** shows every change on the keyboard as you make it. It needs Studio sync firmware on both halves. Turning it off or closing Studio normally restores the previous lighting and keeps your draft. It never writes to permanent storage. If Studio is interrupted, reconnect USB.
 
-These require the [profile firmware](firmware/README.md#experimental-onboard-lighting). Sync-only firmware supports temporary previews. The guarded profile pair is installed on the owner’s Lily58 with USB on the left. Check for onboard support with `--inspect` before saving. No flash is performed by Studio.
+### Save lighting
 
-Use `.\studio\studio.exe --compare-lighting "path to profile.halcyon"` to compare the stored lighting record with a Studio file. The experimental `--save-lighting` command with the same argument stages lighting only, commits it and compares all 69 bytes. It requires the user to unlock the keyboard in Vial and close the configurator first. Relock after the operation. Keep USB on the left display controller, which holds the record. A successful readback still needs a power-cycle check. Ordinary Save as continues to write only to the PC.
+Turn off **Live preview**, then choose **Save to keyboard**. Studio compares the draft with the keyboard and skips the write if they match. Otherwise review the summary, choose **Save lighting** and unlock if asked. Keep USB connected until Studio confirms the result.
+
+A save that fails shows a panel until you dismiss it, and your draft stays open. Older firmware stores only four colours at one shared quarter-step brightness. Studio refuses anything else there instead of approximating it.
+
+## Display
+
+Draw on the 9 by 11 canvas for the left screen. Click a square or drag across several. Pick from 60 colours or mix any other with the colour, strength and brightness sliders.
+
+- **Undo** reverses a whole stroke.
+- **Restore lily** brings back the built-in picture. **Clear artwork** empties the canvas.
+- The **Layer** picker and **Rotate preview** change only the on-screen preview. The keyboard always shows its own active layer number.
+
+Choose **Send to keyboard** for a quick look, or **Save to keyboard** and then **Save drawing** to show it at startup. Studio reads the drawing back to check it. To return to the built-in picture, choose **Restore lily** and save again.
+
+Colours may look slightly different on the [135 by 240 screen](https://splitkb.com/products/halcyon-tft-lcd-display-module) than on your monitor. Startup drawings need art-v3 firmware and full colour needs art-v2 or later. Earlier artwork firmware accepts only the lily's four colours.
+
+## Device
+
+**Refresh devices** looks for the keyboard again.
+
+**Test keys** checks that every key registers. Choose **Unlock and test**, unlock the keyboard, then press each key and the right encoder. Held keys are pink and detected keys are blue. Turning the encoder is not tested. Keys still type and open menus during the test, so finish by clicking **Finish and lock** with the mouse. Results are not saved.
+
+## Files
+
+| File | Contents |
+| --- | --- |
+| **.halcyon** Studio project | Lighting, drawing and, when open, the keys or exact Vial backup |
+| **.vil** Vial backup | A full Vial layout. **Export Vial copy...** writes your edits to a new file and changes only the edited keys |
+
+- **Open...** accepts both, plus lighting files from early Studio builds. Opening a file never changes the keyboard.
+- Opening a project replaces the current layout, colours and drawing. Projects from before version 5 have no drawing and leave the current one in place.
+- Opening a Vial backup keeps your current colours. **Export Vial copy...** appears only for layouts that came from a Vial file.
+- Studio writes version 5 projects. Older Studio builds cannot open them.
+
+Keep both file types private. Backups can contain macros and identifiers. Git ignores them in this repository.
+
+## Command line
+
+Close other configurators first. Run these from the repository root. Only `--save-lighting` writes to the keyboard.
+
+| Command | Purpose |
+| --- | --- |
+| `.\studio\studio.exe --inspect` | Show capabilities and Studio firmware support without printing the keyboard UID |
+| `.\studio\studio.exe --led-map` | List each LED with its editor position and sample label |
+| `.\studio\studio.exe --check-layout "backup.vil"` | Check a layout file's main-key structure |
+| `.\studio\studio.exe --compare-layout "backup.vil"` | Compare main keys and the right encoder with a file. Exit code 0 matches, 2 differs, 1 is an error |
+| `.\studio\studio.exe --compare-lighting "profile.halcyon"` | Compare saved lighting with a project. Exit code 0 matches |
+| `.\studio\studio.exe --save-lighting "profile.halcyon"` | Save lighting to a keyboard that is already unlocked. Use the app instead unless you are testing |
+
+`--inspect` describes the firmware like this.
+
+| Message | Meaning |
+| --- | --- |
+| Studio sync not advertised | Stock firmware or an early experiment |
+| Studio sync peer unverified | The other half did not answer. Reconnect USB on the left and try again |
+| Studio sync v1 on both halves | Live preview is available |
+| Onboard profiles v1 | Four-colour lighting can be saved |
+| Onboard profiles v2 | Any colour can be saved |
+
+## Project documents
+
+- [Context library](docs/context.md): current state, decisions and hardware facts
+- [Feature guide](docs/features.md): progress and what comes next
+- [Design brief](docs/design.md): how Studio should look and feel
+- [Engineering and verification](docs/engineering.md): building and testing
+- [Firmware](firmware/README.md): builds, installation, recovery and formats
+- [Log](docs/log.md): what was done and tested, in order

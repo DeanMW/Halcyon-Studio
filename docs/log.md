@@ -123,7 +123,7 @@ Built the three upstream Vial variants in WSL using the [pinned baseline](../fir
 
 ## Split lighting experiment
 
-The pinned Vial sources explain two likely causes of the failed direct preview. The left render range could never finish and the peer lacked per-LED colours. Added an [isolated firmware experiment](../firmware/README.md#experimental-per-key-lighting) and host regression test. Both simulated USB orientations passed. All three builds passed ELF checks and contained the receiver. TFT text grew by 444 bytes to 107404 and each encoder by 452 bytes to 82968. No changes to the installed firmware or desktop preview. Before hardware trials, identify both modules and obtain matching recovery images.
+The pinned Vial sources explain two likely causes of the failed direct preview. The left render range could never finish and the peer lacked per-LED colours. Added an [isolated firmware experiment](../firmware/README.md#per-key-lighting-sync) and host regression test. Both simulated USB orientations passed. All three builds passed ELF checks and contained the receiver. TFT text grew by 444 bytes to 107404 and each encoder by 452 bytes to 82968. No changes to the installed firmware or desktop preview. Before hardware trials, identify both modules and obtain matching recovery images.
 
 ## Wired recovery pair
 
@@ -338,3 +338,7 @@ The firmware host tests cover locking, interruption at every byte of a record, u
 Installed the checksum-verified art-v3 image on the left half only. All bindings survived, and both halves paired straight after the flash without reconnecting USB. The owner saved a drawing to the keyboard and reported that it works as expected.
 
 Next: warn about unsaved changes before closing, check keyboard-only use and 200% scaling, then packaging, recovery and a week of Studio-only use.
+
+## Documentation refresh
+
+Rewrote the README and context library to describe the current app: the four pages, what each save does, file versions, installed firmware, decisions, known gaps and next steps. Updated the feature guide, engineering, design and firmware documents to match. Button names, commands, messages and cached image checksums were checked against the code and files. No code changed, so the test suites were not rerun.

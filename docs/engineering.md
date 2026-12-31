@@ -2,11 +2,11 @@
 
 [Context](context.md) · [Roadmap](features.md) · [Evidence log](log.md)
 
-## Blood feasibility build
+## Build and toolchain
 
 Use [Blood 0.0.28](https://github.com/anomalyco/blood/releases/tag/v0.0.28) on Windows x64. [Windows support](https://github.com/anomalyco/blood/blob/v0.0.28/docs/windows-bootstrap.md) is experimental. Keep the compiler version and studio/package.lock together. Check upstream changes before upgrading. Keep C for splitkb QMK firmware.
 
-Use one desktop package with co-located tests. Keep edit logic independent of UI and hardware. Reuse Blood UI, prefer standard packages, and justify new dependencies. Avoid a background service, database, plugin system or a second app during evaluation.
+Use one desktop package with co-located tests. Keep edit logic independent of UI and hardware. Reuse Blood UI, prefer standard packages, and justify new dependencies. Avoid a background service, database, plugin system or a second app.
 
 ### Reproduce locally
 
@@ -24,11 +24,32 @@ blood build
 
 For a live integration test, attach exactly one matching Lily58 rev2. In a separate PowerShell session with the same PATH inside studio, set `$env:STUDIO_TEST_LILY58="1"` and `$env:BLOOD_NO_VERDICT_CACHE="1"`, then run `blood test --tag hardware`. Without the opt-in the hardware test does no work. Use `blood test --skip-tag hardware` for offline CI.
 
-After building, run `.\tests\ui.ps1` from the repository root to drive every page. Add `-Keyboard` to include read-only checks with one attached Lily58, and `-Screenshots <folder>` to save images. The keyboard checks expect the right encoder to use its default volume action. Run the `tests/*.sh` simulations in WSL.
+After building, run `.\tests\ui.ps1` from the repository root to drive every page. Add `-Keyboard` to include read-only checks with one attached Lily58, and `-Screenshots <folder>` to save images. The keyboard checks expect the right encoder to use its default volume action. The window test never confirms a keyboard write.
+
+### Simulations
+
+Run these in WSL. They connect Studio's Windows device code to the firmware handlers in memory, so no keyboard is needed.
+
+| Script | Covers |
+| --- | --- |
+| `tests/keys.sh` | Saving, verifying and rolling back keys and encoder actions |
+| `tests/onboard.sh` | Saving lighting on current and older firmware |
+| `tests/preview.sh` | Live preview and restoring the previous lighting |
+| `tests/art.sh` | Sending and saving drawings |
+| `tests/unlock.sh` | Unlocking, relocking and the key test |
+
+`firmware/build.sh` runs the firmware host tests before it compiles. See the [firmware guide](../firmware/README.md).
+
+### Performance
+
+Run `.\studio\measure.ps1` after building. Use `-IdleSeconds` and `-Runs` to change its length. The last recorded run, on the full-colour drawing build, measured 15.55 ms selection p95, 113 MiB working set and no idle CPU over five seconds. The target is p95 under 50 ms. This was one short run, not the 60-second check below.
+
 
 Stop on a failed command. Use the same check, native test and build steps for future Windows CI. Keep device access out of unattended runs. The compiler-generated package instructions apply inside studio. The executable and local tools are ignored by Git.
 
 ## First working slice
+
+This was the original plan and is complete. The model has since grown: projects are version 5 and store any colour, separate backlight settings, the drawing and keys.
 
 1. Load a clearly marked sample board. Give each physical key a stable ID. Keep geometry, matrix coordinates and LED indices distinct. Never derive wire order from screen position.
 2. Select two keys, edit a colour on one layer, undo the gesture and reset an override to inherit the base. Show the effective colour on both halves. Use the same model for rendering, hit testing and edits.

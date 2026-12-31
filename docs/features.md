@@ -6,23 +6,27 @@ Use the [engineering and test plan](engineering.md) at each step.
 
 ## Progress toward replacing Vial
 
-Estimate as of 2026-12-31 is **about 50% complete**. Five working capabilities and five remaining milestones give a rough scope estimate. The milestones vary in effort. The numbered sections below track overlapping engineering and verification work.
+As of 2026-12-31 the main editing features work on the owner's keyboard. What remains is mostly interface polish, packaging and proving Studio in daily use. The numbered sections below track overlapping engineering and verification work.
 
 The following capabilities work with the owner's keyboard.
 
-- Windows detection, capability checks and live binding comparisons
-- Firmware on both controllers with split RGB synchronization and recovery images
-- Private profile files, offline binding edits and verified migration between Vial layout shapes
-- Live previews of any per-key and backlight colour, layer selection and separate brightness
-- Onboard lighting with USB on the left, verified after a power cycle with automatic Layer 1 colours
+- Windows detection, capability checks and live comparison of keys and encoder actions
+- Key and right encoder editing with a grouped picker, confirmation, readback and rollback
+- Key drafts read straight from the keyboard, and restore from a Vial backup
+- Any colour per key, separate backlight controls, Layer 1 colours and live preview
+- Onboard lighting that survives a power cycle, saved with an unlock inside Studio
+- Drag drawing in any colour on the left screen, kept as the startup picture
+- A key test covering all 58 keys and the encoder press
+- Studio projects holding lighting, the drawing and keys
+- Firmware updates that keep key bindings, with checksummed images and saved vendor recovery files
 
-| Remaining milestone | Completion check |
-| --- | --- |
-| 1. Display | Send artwork and layer labels to the left TFT and verify rotation, refresh and offline behaviour |
-| 2. Key and encoder programming | Write changes safely from Studio, read back and restore a backup without Vial |
-| 3. Advanced controls | Cover relied-on settings, unlock and diagnostics. The owner's backup uses no macros, combos, tap dance or overrides, so their editors are low priority |
-| 4. Interface and performance | Sidebar pages, readable key names and the dark visual redesign are done. Finish unsaved-change status, keyboard use, scaling and contrast |
-| 5. Release and recovery | Validate installation, rollback, disconnects and one week of Studio-only use |
+| Milestone | Status | Still to do |
+| --- | --- | --- |
+| 1. Display | Working | Verify physical rotation, and sleep and wake |
+| 2. Key and encoder programming | Working | Confirm a restore from a Studio project on the keyboard |
+| 3. Advanced controls | Mostly done | Decide which Vial keyboard settings are needed. The owner's backup uses no macros, combos, tap dance or overrides, so their editors are low priority |
+| 4. Interface and performance | In progress | Warn about unsaved changes, then check keyboard-only use, scaling and contrast |
+| 5. Release and recovery | Not started | Validate installation, rollback, disconnects and one week of Studio-only use |
 
 Optional features below are excluded.
 
@@ -32,7 +36,7 @@ Optional features below are excluded.
 - [x] Exercise multi-selection and layer switching via Windows UI Automation.
 - [x] Verify 58 distinct sample positions and a local lighting profile round trip.
 - [ ] Check keyboard navigation, scaling, contrast and a small image conversion.
-- [ ] Measure cold startup, edit latency and idle memory over repeated runs. Test packaging on a clean Windows machine.
+- [ ] Measure cold startup, edit latency and idle memory over repeated runs. Single runs are in the log. Test packaging on a clean Windows machine.
 - [x] Identify the attached Lily58 rev2 configuration collection through read-only Windows HID metadata and repeat the scan.
 - [x] Verify a non-mutating protocol query and physical unplug/reconnect. Keep configuration writes disabled.
 
@@ -68,46 +72,48 @@ Optional features below are excluded.
 ## 04 · Prove lighting and display control
 
 - [ ] Illuminate one LED at a time at low brightness. Record physical key to LED mappings separately from underglow.
-- [ ] Render a static palette and highlight navigation keys while holding a layer key.
+- [x] Show a saved base palette and different Layer 1 colours while holding its layer key. The owner confirmed both.
 - [x] Draw the built-in lily and live layer digit on the left TFT. The owner confirmed the digit changes from the right half.
 - [x] Send custom artwork from Studio to the left TFT. The owner confirmed it on the keyboard with Studio closed.
 - [x] Draw by dragging, with a 60-colour palette and sliders for any colour.
 - [x] Keep a drawing on the keyboard after power loss with the art-v3 firmware. The owner confirmed it on the keyboard.
 - [x] Show any drawing colour on the left TFT with the art-v2 firmware. The owner confirmed it on the keyboard.
-- [ ] Verify physical rotation, sleep and wake, and that the lily returns after power loss.
+- [ ] Verify physical rotation, and redraw after sleep and wake.
 
 **Pass when** all 58 positions match, releasing the layer restores the palette, and typing stays responsive while the screen updates.
 
 ## 05 · Connect Studio
 
 - [x] Detect the correct board, read capabilities and show firmware compatibility. Keep unknown devices read-only.
-- [ ] Prototype temporary colour and screen updates. Test reconnects, split synchronization and compatibility with existing Vial operations.
-- [ ] Separate preview from persistent saves. Validate payloads, handle interrupted writes and read back saved state.
+- [x] Show temporary colours and drawings on the keyboard, separately from permanent saves.
+- [x] Validate, confirm and read back every permanent save. Interrupted writes are covered by simulation.
+- [ ] Test repeated reconnects and unplugging during a real save.
 
 **Pass when** cancelling restores the previous state, unplugging during a save leaves a usable board, and a verified save survives power cycling.
 
 ## 06 · Ship the first usable customization tools
 
-- [x] **Select all keys** in Lighting and live per-key preview. Put it beside Clear selection, support Ctrl+A in the lighting editor, select all 58 keys without changing underglow and let Undo reverse a bulk colour change in one step.
+- [x] **Select all** in Lighting, with Ctrl+A. It selects all 58 keys, leaves the backlight alone and undoes a bulk colour change in one step.
 - [x] Lighting editor with multi-select, layer overrides, any colour, and separate switches and brightness for keys and backlight.
 - [x] Save any colour onto the keyboard with the rgb-v1 firmware. The owner confirmed it, including after a power cycle.
-- [ ] Display editor with a device-sized preview and supported text or layer widgets. Enable image transfer only after validating storage and upload support. Expose supported formats and size limits.
-- [ ] Provide named profiles, duplicate, export, validated import and restore. Mark what lives on the PC.
+- [x] Display editor with a device-sized preview, drag drawing and a live layer digit.
+- [x] Save and open named projects holding lighting, the drawing and keys, with validated import.
+- [ ] Warn before closing with unsaved changes, and show unsaved status on every page.
 
 **Pass when** the owner can save and switch two distinct designs without recompiling. Reopen Studio and verify the actual device state.
 
 ## 07 · Replace Vial’s configuration features
 
-- [ ] Read and edit key actions, transparent and disabled positions, layer actions and encoder bindings. Preserve unfamiliar values unchanged.
+- [x] Read and edit key actions, transparent and disabled positions, layer actions and encoder bindings. Unfamiliar values are kept unchanged.
 - [ ] Inventory each remaining Vial tab below against the actual board. Implement in order of owner usage. Record unsupported features and agreed exclusions.
 - [x] Save main-key changes from Studio with confirmation, readback and rollback. The owner confirmed a change and its undo on the keyboard.
 - [x] Save right encoder turns and press from Studio. The owner confirmed it on the keyboard.
 - [x] Assign any ordinary, media, mouse, layer or lighting key from a grouped picker, with modifier combinations.
 - [x] Start a key draft directly from the keyboard and keep it in a Studio project.
 - [ ] Restore keys on the keyboard from a saved Studio project. Simulated. Needs a hardware trial.
-- [x] Unlock and relock the keyboard from Studio when saving lighting. The owner confirmed it on the keyboard.
+- [x] Unlock and relock the keyboard from Studio when saving lighting or a drawing, or testing keys. The owner confirmed it on the keyboard.
 - [x] Test every physical switch and the encoder press in Studio. The owner found no issues.
-- [ ] Import a copy of the original backup, show a difference preview and verify a round trip. Block writes that would silently discard settings.
+- [x] Import a Vial backup, review the differences and restore its keys and encoder actions. The owner confirmed it after the rgb-v1 update. Macros and settings are never written.
 
 | Screenshot feature | Studio destination | Verification |
 | --- | --- | --- |
@@ -126,10 +132,17 @@ Optional features below are excluded.
 - [ ] Use Studio alone for a normal work week. Log gaps, resolve them and repeat failed tests.
 - [ ] Decide whether retaining the Vial protocol helps compatibility. Evaluate a QMK-only build separately if needed.
 
-**Pass when** the [completion criteria](../README.md) hold and the stock rollback path remains available.
+**Pass when** all [milestones](#progress-toward-replacing-vial) are complete and the stock rollback path remains available.
 
 ## Later options
 
 - [x] **Save TFT artwork in Studio profiles.** Raised from low priority once drawings became full colour.
+
+| Idea | Priority |
+| --- | --- |
+| Editors for macros, combos, tap dance and key overrides | Low. The owner does not use them |
+| Keys that act differently when tapped and held | Low. None are in use. Existing ones are kept |
+| Lighting effects such as breathing or rainbow | Low |
+| Importing photos or adding text to the display | Low. Drawing covers the current need |
 
 Application profiles, system metrics, media metadata and animations depend on measured hardware limits and user interest. Keep them outside the replacement milestone.

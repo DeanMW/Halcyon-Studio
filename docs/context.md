@@ -1,37 +1,100 @@
 # Context library
 
-[Home](../README.md) · [Feature guide](features.md) · [Design brief](design.md) · [Log](log.md)
+[Home](../README.md) · [Feature guide](features.md) · [Design brief](design.md) · [Engineering](engineering.md) · [Firmware](../firmware/README.md) · [Log](log.md)
+
+Start here to pick up the project. Updated 2026-12-31. The log keeps the history. This page describes the present.
 
 ## Owner priorities
 
 - Control individual key colours and customize the screen.
-- Eventually replace Vial. Start with a fresh, calm, Apple-inspired experience on Windows. The Vial screenshot documents capabilities and physical layout only.
-- Preserve existing typing behaviour through migration.
+- Replace Vial with a fresh, calm, Apple-inspired experience on Windows.
+- Preserve existing typing behaviour throughout.
+- Avoid feature creep. Judge the priority of new ideas and record the low ones in the [feature guide](features.md#later-options).
+- Commit each tested addition. Push only when the owner asks.
 
-## Evidence and unknowns
+The owner does not use macros, combos, tap dance or key overrides, so editors for them are low priority.
 
-| Subject | Evidence | Still to verify |
+## Current state
+
+| Area | State |
+| --- | --- |
+| Keys and right encoder | Read, edit, save, verify and roll back. Confirmed on the keyboard, including a restore from a Vial backup |
+| Lighting | Any colour per key, separate backlight, Layer 1 colours, live preview and onboard saving. Confirmed after a power cycle |
+| Display | Drag drawing in any colour, temporary send and startup drawing. Confirmed on the keyboard |
+| Unlock and key test | Both work from Studio. All 58 keys detected |
+| Interface | Four sidebar pages with one dark theme |
+| Packaging | Not started. Studio runs as a local build |
+
+### Installed on the owner's keyboard
+
+| Half | Module | Firmware |
 | --- | --- | --- |
-| Board | Vial screenshot identifies splitkb.com Halcyon Lily58 rev2. splitkb lists target `splitkb/halcyon/lily58/rev2`. | USB on left confirmed. Vendor recovery pair saved. Exact installed build and physical rollback unverified |
-| Windows HID | Connected board identified as Halcyon Lily58 rev2, VID/PID `8D1D:EA1D`, usage page/usage `FF60:0061`. Windows reports 33 bytes each for input and output including the report ID. | Other hardware variants and physical reconnect behaviour |
-| Layout | Screenshot shows layers 0–7, MO(1) and MO(2), right-side volume rotation and media play on press. | Private Vial export includes layers, encoder actions and advanced settings. Verify restore. Check physical positions against the device. |
-| Display | Owner confirmed left display. Vendor firmware targets TFT LCD. | Orientation, resolution and hardware test. |
-| Encoder | Owner confirmed right Rev 2 encoder (HLC_ENCODER_REV2). | Verify rotation and press after any firmware change. |
-| Lighting | Live Vial 6 query returned 8 layers and VialRGB 1 with brightness limit 128. LED metadata identified 58 key lights and 10 underglow LEDs. | Physical order, active effects, synchronization and persistence |
-| Desktop | Current environment is Windows. | Minimum Windows version, packaging and HID library |
+| Left, always USB | TFT display | art-v3 |
+| Right | Encoder Rev 2 | Guarded profile encoder build |
 
-## Current decisions
+Checksums, features and rollback notes are in [installed builds](../firmware/README.md#installed-builds).
 
-[Halcyon Studio](https://github.com/DeanMW/Halcyon-Studio) targets Windows first. Evaluate Blood 0.0.28 with native ui and ui.app on Windows x64. Keep C for QMK extensions. C# and WPF remain a fallback if Blood misses the feasibility gates. Maintain one desktop implementation. See the [engineering and test plan](engineering.md) for the first working slice, performance targets and release checks. Keep implementation small and reuse verified firmware features.
+### Where data lives
 
-**Check stock capabilities first.** Upstream [Vial](https://github.com/vial-kb/vial-qmk/blob/vial/quantum/vial.c) reports VialRGB support. [Direct per-LED control](https://github.com/vial-kb/vial-qmk/blob/vial/quantum/vialrgb.c) has a separate compile-time guard. Verify direct mode, LED mapping, split behaviour and persistence independently on this build. The Vial GUI does not establish protocol limits. A firmware drawing example also does not establish USB image upload support.
+| Data | Location |
+| --- | --- |
+| Drafts | Studio's memory. Lost on closing unless saved |
+| Studio projects | `.halcyon` files on the PC, currently version 5 |
+| Keys and encoder | The keyboard's Vial storage |
+| Startup lighting and drawing | Separate flash sectors on the left controller |
+| Live preview and sent drawings | Keyboard RAM. Lost at power off |
+| Backups, firmware images and tools | `.tools`, private and ignored by Git |
 
-## Implementation direction
+The full key backup is `.tools/pre-art.vil`. It exists only on the owner's PC, so a second copy elsewhere is advisable.
 
-- **Firmware** owns typing, onboard effects, display drawing and saved settings. Start from splitkb’s Vial-compatible branch for migration. Pin the tested source revisions and build options.
-- **Device connection** translates capabilities and versioned commands into app operations. Check existing Vial commands first. Prototype a compatible extension for missing operations and test for conflicts before committing to a transport.
-- **Target behaviour** · Studio edits a local draft. Preview is temporary. Save to keyboard writes supported settings and verifies them. Store large originals and PC-only preferences in the local profile.
-- **Optional PC features** such as application switching and system statistics come later. Define what the display shows when disconnected. Measure transfer speed and storage before promising live animation or image uploads.
+## Known gaps and next steps
+
+1. Warn about unsaved changes before closing and show unsaved status consistently.
+2. Check keyboard-only use, 200% scaling and contrast.
+3. Package the Windows app and rehearse recovery to stock firmware.
+4. Use only Studio for a normal work week.
+
+Not yet verified on hardware:
+
+- Display redraw after sleep and wake, and physical rotation.
+- Restoring keys from a Studio project. Restoring from a Vial backup is confirmed.
+- A real power cut during a save. Interrupted writes are covered by simulation.
+- Recovery to the vendor firmware.
+
+## Decisions
+
+| Decision | Reason |
+| --- | --- |
+| Blood 0.0.28 for the desktop app, C for device access and firmware | The native UI, device access and performance have held up so far. C# and WPF remain a fallback until packaging and accessibility checks pass |
+| Extend splitkb's Vial-compatible firmware | Existing keys and Vial backups keep working |
+| Keep USB on the left | The left controller stores startup lighting and the drawing |
+| Pin the display build ID to `0x008259AD` | Vial clears stored keys when a build ID changes. The two updates since the pin kept every binding |
+| Store colours as HSV within the firmware's 128 brightness limit | Any colour can be shown, and previews match the firmware's own conversion |
+| Send finished lighting frames to the keyboard | The firmware does not need to know about Studio's switches or inheritance |
+| Keep Send and Save separate for drawings | A quick look needs no unlock or flash write |
+| Ask before every keyboard save and read it back | A failed save must never look like success |
+| Refuse colours that older firmware cannot store | Studio does not silently approximate a design |
+
+## Hardware facts
+
+| Subject | Evidence |
+| --- | --- |
+| Board | splitkb Halcyon Lily58 rev2, target `splitkb/halcyon/lily58/rev2` |
+| Windows HID | VID/PID `8D1D:EA1D`, usage page/usage `FF60:0061`, 33-byte reports including the report ID |
+| Firmware interface | Vial 6, eight layers, VialRGB 1, brightness limit 128 |
+| LEDs | 68 in total: 58 keys and 10 underneath |
+| Matrix | 10 by 11 on Studio firmware. The original firmware used 12 by 6. Studio opens both |
+| Display | 135 by 240 TFT on the left. Studio draws a 9 by 11 picture and the firmware adds the live layer digit |
+| Encoder | Rev 2 on the right |
+| Flash | The build addresses 2 MiB. The vendor lists 16 MB |
+
+The exact firmware originally installed was never identified. The [vendor recovery pair](../firmware/README.md#vendor-recovery) is saved privately.
+
+## Why per-key lighting needs custom firmware
+
+On the original firmware the right side went dark in direct mode while typing still worked. The [direct effect](https://github.com/vial-kb/vial-qmk/blob/vial/quantum/rgb_matrix/animations/vialrgb_direct_anim.h) reads a local array, and upstream [split transactions](https://github.com/vial-kb/vial-qmk/blob/vial/quantum/split_common/transactions.c) do not send that array to the other half. The effect also waits for LED 68 on the left, where rendering ends at 34.
+
+Studio sync firmware fixes both. Studio requires a fresh reply from both halves and a complete LED map before live preview.
 
 ## Primary references
 
@@ -41,11 +104,4 @@
 | Firmware and branch selection | [splitkb compilation guide](https://docs.splitkb.com/product-guides/halcyon-series/resources/compiling-firmware-qmk) · [Userspace repository](https://github.com/splitkb/qmk_userspace) |
 | Screen drawing hooks | [Module documentation](https://github.com/splitkb/qmk_userspace/blob/halcyon/docs/MODULES.md) · [Display examples](https://github.com/splitkb/qmk_userspace/tree/halcyon/examples/display) |
 | LED effects and indicators | [QMK RGB Matrix](https://docs.qmk.fm/features/rgb_matrix) |
-
-These are starting points from the feasibility review. Record exact commits and test results in the log as work proceeds.
-
-## Split lighting limitation
-
-The owner observed that the right side went dark upon entering direct mode while typing still worked. Swatches did not visibly change the left side. The [VialRGB direct effect](https://github.com/vial-kb/vial-qmk/blob/vial/quantum/rgb_matrix/animations/vialrgb_direct_anim.h) reads a local array. Upstream [split transactions](https://github.com/vial-kb/vial-qmk/blob/vial/quantum/split_common/transactions.c) synchronize RGB Matrix configuration and suspend state. No transfer of the direct effect array is evident in that path. The installed firmware revision has not been matched to source. The pinned direct effect also waits for LED limit 68 on the left where rendering ends at 34. Both issues are addressed in the [experimental build](../firmware/README.md).
-
-Use VialRGB solid mode 2 for whole-board swatch previews. Experimental live per-key output requires a fresh paired Studio sync v1 reply and a complete LED map. The owner reported successful paired per-key operation. Exhaustive mapping, underglow controls and restoration still need individual checks. Mode readback alone is insufficient.
+| Vial protocol | [Vial](https://github.com/vial-kb/vial-qmk/blob/vial/quantum/vial.c) · [VialRGB](https://github.com/vial-kb/vial-qmk/blob/vial/quantum/vialrgb.c) |

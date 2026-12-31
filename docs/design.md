@@ -2,6 +2,18 @@
 
 [Home](../README.md) · [Feature guide](features.md)
 
+## What is built
+
+This brief describes the goal. As of 2026-12-31 Studio has the following.
+
+- A sidebar with Keys, Lighting, Display and Device. **Open...** and **Save as...** sit below and cover profiles.
+- One dark theme with neutral surfaces, grouped cards and a single blue accent. The owner prefers the dark look.
+- One main action per page, layer pickers, and centred panels for confirmations and failures.
+- Readable key names, with the exact Vial name shown for the selected key.
+- Drawing directly on the canvas, instead of the photo import described below.
+
+Still open are unsaved-change warnings, keyboard-only use, 200% scaling, contrast checks, light and high contrast themes, key search, and dragging to select several keys. An Actions page is not planned while macros and similar features are unused.
+
 ## A quiet workspace built around the keyboard
 
 Use Apple’s emphasis on hierarchy, direct manipulation and immediate feedback. Respect Windows conventions for window controls, keyboard shortcuts, focus and scaling.
