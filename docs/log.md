@@ -222,3 +222,7 @@ The owner drew a pink top row above the lily and sent it from Studio, which repo
 The Keys editor compares an eight-layer draft with the keyboard, lists each main-key change and asks before writing. The worker rereads all bindings first and stops if they changed since the comparison. It writes only the listed cells, then verifies all 480 matrix cells. A failed save restores the previous bindings and verifies them where the connection allows. Names Studio cannot encode block the whole save. The [pinned firmware](../firmware/README.md#reproduce-the-baseline) accepts single-key writes without a Vial unlock. Encoder bindings, module buttons, macros and settings are not written.
 
 Blood check, 39 tests and build passed. Run bash tests/keys.sh in WSL for the writer simulation on both matrix shapes, covering stale comparisons, lost replies, ignored writes, unplugging and restoration. The artwork, onboard and preview simulations also passed. Windows UI Automation read the real keyboard, showed one Q to Backspace change and cancelled. The keyboard still matched the backup. No key has been written to hardware yet.
+
+### Hardware trial
+
+The owner saved Q as Backspace from Studio and confirmed it on the keyboard. A later read with Vial closed found zero differences across all 464 main bindings, so the undo had also been saved from Studio. Pairing and onboard lighting still matched. Persistence of a Studio key save across a power cycle was not checked separately.
