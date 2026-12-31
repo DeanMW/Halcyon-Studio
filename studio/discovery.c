@@ -104,7 +104,7 @@ static int inspect(BYTE *out, size_t len, HANDLE *keep) {
     // The inspector and per-key preview opt into the Vial ID extension.
     if (len == 9 && !memcmp(r + 13, "HSRG", 4))
         out[8] = r[17] != 1 || r[18] > 1 ? 3 : 1 + r[18];
-    if (len == 9 && out[8] == 2 && !memcmp(r + 19, "HSP1", 4)) out[8] = 4;
+    if (len == 9 && out[8] == 2 && !memcmp(r + 19, "HSP", 3) && (r[22] == '1' || r[22] == '2')) out[8] = 4;
     if (keep && len == 648 && memcmp(r + 13, "HSRG\1\1", 6)) { result = -5; goto done; }
     if (!query(dev, 0x11, 0, 0, r) || r[0] != 0x11 || !r[1] || r[1] > 32) goto done;
     out[2] = r[1];
@@ -378,9 +378,11 @@ int studio_test_keys(int action, BYTE *out, size_t length) {
     return studio_unlock(0, &left, 1);
 }
 
-// The first 648 bytes are Studio's validated LED map, followed by 69 lighting bytes.
+// The first 648 bytes are Studio's validated LED map. Next come the version 1 record, a flag saying
+// that record is exact, then two finished HSV frames for version 2 firmware.
+enum { LIGHT_OLD = 648, LIGHT_EXACT = LIGHT_OLD + 69, LIGHT_FRAMES, LIGHT_SIZE = LIGHT_FRAMES + 2 * 68 * 3 };
 int studio_onboard(int save, BYTE *buf, size_t length) {
-    if (length != 717 || (save != 0 && save != 1)) return -1;
+    if (length != LIGHT_SIZE || (save != 0 && save != 1)) return -1;
     BYTE map[648], id[32];
     HANDLE dev = NULL;
     if (inspect(map, sizeof map, &dev)) return -1;
@@ -388,23 +390,29 @@ int studio_onboard(int save, BYTE *buf, size_t length) {
     BOOL relock = FALSE;
     if (memcmp(map, buf, sizeof map) || map[2] != 8 || map[3] != 1 || map[4] ||
         map[5] != 128 || map[6] != 68 || map[7] ||
-        !query(dev, 0xfe, 0, 0xa7, id) || memcmp(id+13, "HSRG\1\1HSP1", 10)) goto done;
-    BYTE *profile = buf + sizeof map;
+        !query(dev, 0xfe, 0, 0xa7, id) || memcmp(id+13, "HSRG\1\1HSP", 9)) goto done;
+    BYTE version = id[22] - '0';
+    if (version != 1 && version != 2) goto done;
+    if (version == 1 && !buf[LIGHT_EXACT]) { result = -7; goto done; }
+    BYTE profile[18 * 23] = {0};
+    int pieces = version == 1 ? 3 : 18;
+    if (version == 1) memcpy(profile, buf + LIGHT_OLD, 69);
+    else memcpy(profile, buf + LIGHT_FRAMES, LIGHT_SIZE - LIGHT_FRAMES);
     if (save && (!query(dev, 0xfe, 5, 0, id) || id[0] != 1 || id[1])) {
         result = -3;
         goto done;
     }
     relock = save;
     result = -4;
-    for (int step = save ? 0 : 4; step < 7; ++step) {
-        BYTE op = step < 3 ? 1 : step == 3 ? 2 : 0;
-        BYTE piece = step < 3 ? step : step == 3 ? 0 : step - 4;
-        BYTE req[33] = {0, 0xfe, 0x53, 'H', 'S', 1, op, piece}, reply[33];
+    for (int step = save ? 0 : pieces + 1; step < 2 * pieces + 1; ++step) {
+        BYTE op = step < pieces ? 1 : step == pieces ? 2 : 0;
+        BYTE piece = step < pieces ? step : step == pieces ? 0 : step - pieces - 1;
+        BYTE req[33] = {0, 0xfe, 0x53, 'H', 'S', version, op, piece}, reply[33];
         BYTE *chunk = profile + 23 * piece;
         if (op == 1) memcpy(req + 10, chunk, 23);
         if (op == 2) {
             unsigned crc = ~0u;
-            for (int i = 0; i < 69; ++i) {
+            for (int i = 0; i < pieces * 23; ++i) {
                 crc ^= profile[i];
                 for (int bit = 0; bit < 8; ++bit) crc = (crc >> 1) ^ ((crc & 1) ? 0xedb88320u : 0);
             }
@@ -600,7 +608,7 @@ done:
 // screen. Each operation opens its own handle and checks the map again.
 static struct {
     HANDLE thread;
-    BYTE bytes[717];
+    BYTE bytes[LIGHT_SIZE];
     int action, result;
     BOOL can_save;
 } lighting;

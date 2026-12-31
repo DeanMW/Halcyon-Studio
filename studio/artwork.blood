@@ -55,7 +55,7 @@ fn art_status(status: i32) -> str {
 
 // One background transfer at a time. The draft stays fixed until it finishes.
 fn send_artwork(mut s: State, msg: Msg, mut cmds: ui.Cmds<Msg>) needs { Discovery } {
-    let packet: [u8; 717] = [0; 717]
+    let packet: [u8; 1126] = [0; 1126]
     let action = 0i32
     if !s.sending_art {
         if msg != .SendArt || s.matches != 1 || s.section != .Display || s.saving != .Idle || s.preview.phase != .Local || s.snapshot.reading { return }

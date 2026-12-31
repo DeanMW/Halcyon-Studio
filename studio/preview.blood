@@ -15,10 +15,10 @@ fn put_colour(mut data: [u8], led: u64, colour: u32, level: u8) {
     data[led * 3 + 2] = (value_of(colour) * level.to_u32() / 100).to_u8()
 }
 
-fn preview_frame(colors: Palette, overlay: bool, preview: Preview, mut data: [u8]) {
+fn preview_frame(colors: Palette, overlay: bool, leds: [u8; 58], mut data: [u8]) {
     for i in 0..68 { put_colour(mut data, i, if colors.glow_on { colors.glow } else { 0 }, colors.glow_level) }
     for i in 0..58 {
-        put_colour(mut data, preview.leds[i].to_u64(), if colors.keys_on { colour_at(colors, overlay, i) } else { 0 }, colors.level)
+        put_colour(mut data, leds[i].to_u64(), if colors.keys_on { colour_at(colors, overlay, i) } else { 0 }, colors.level)
     }
 }
 
@@ -55,7 +55,7 @@ fn preview_step(mut s: State, msg: Msg, mut cmds: ui.Cmds<Msg>) needs { Discover
         if job == 2 || job == 5 { s.preview.phase = .Sending; s.preview.pending = false }
         if job == 3 { s.preview.phase = .Stopping }
         let frame: [u8; 648] = [0; 648]
-        if job == 5 { preview_frame(s.colors, s.overlay, s.preview, mut frame) }
+        if job == 5 { preview_frame(s.colors, s.overlay, s.preview.leds, mut frame) }
         let status = Discovery.preview(job, mut frame)
         if status == 1 {
             cmds.after(std.time.millis(16), .Poll)
@@ -102,7 +102,7 @@ test "frame maps layer overrides, inherited keys and backlight" {
     let leds: [u8; 58] = [0; 58]
     for i in 0..58 { leds[i] = (67 - i).to_u8() }
     let data: [u8; 204] = [0; 204]
-    preview_frame(colors, true, Preview { leds }, mut data)
+    preview_frame(colors, true, leds, mut data)
     assert data[201] == 141 && data[202] == 255 && data[203] == 108
     assert data[30] == 0x12 && data[31] == 0x34 && data[32] == 0x56
     assert data[0] == 155 && data[1] == 74 && data[2] == 52
@@ -128,13 +128,13 @@ test "keys and backlight dim and switch off independently" {
     for i in 0..58 { s.preview.leds[i] = i.to_u8() }
     let data: [u8; 204] = [0; 204]
     assert live_edit(mut s, .GlowPaint(OCEAN)) && live_edit(mut s, .Tune(.KeyLevel, 75, true))
-    preview_frame(s.colors, false, s.preview, mut data)
+    preview_frame(s.colors, false, s.preview.leds, mut data)
     assert data[2] == 39 && data[203] == 108
     assert live_edit(mut s, .GlowOn)
-    preview_frame(s.colors, false, s.preview, mut data)
+    preview_frame(s.colors, false, s.preview.leds, mut data)
     for i in 58..68 { assert data[i * 3 + 2] == 0 }
     assert data[2] == 39
     assert live_edit(mut s, .KeysOn) && live_edit(mut s, .GlowOn)
-    preview_frame(s.colors, false, s.preview, mut data)
+    preview_frame(s.colors, false, s.preview.leds, mut data)
     assert data[2] == 0 && data[203] == 108
 }

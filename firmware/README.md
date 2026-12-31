@@ -73,9 +73,11 @@ No logical EEPROM bytes are unallocated. This does not measure free physical fla
 
 Run `bash firmware/build.sh profile` with the same environment as sync. This is a separate build. Confirm actual flash geometry and backups before hardware testing. Both module builds target 2 MiB. The two 4 KiB sectors at offsets 0x1fc000 and 0x1fd000 hold alternating records. QMK wear leveling occupies 0x1fe000 through 0x1fffff. No logical EEPROM ranges change. Only the USB controller stores the profile. Keep USB on the left. The existing split transport sends the resulting colours to the other half.
 
-A record stores HSP1, a 32-bit sequence number, 69 payload bytes and CRC32. The 68 LED bytes follow physical LED order. Low nibble selects Slate, Ocean, Iris, Rose or Off (0-4). High nibble selects inheritance or a Layer 1 override (0-4). Byte 68 is brightness in quarter steps (1-4). Layer 1 takes effect while its bit is set. The previous valid record survives an interrupted replacement. The firmware skips identical saves.
+Format 2 (HSP2) stores two finished frames of 68 HSV values in physical LED order: base, then Layer 1. Studio applies brightness, switches and inheritance before sending. A record is HSP2, a 32-bit sequence number, 408 colour bytes, six zero bytes and CRC32. It spans two 256-byte flash pages. Values above the 128 brightness limit are rejected. Layer 1 takes effect while its bit is set. The previous valid record survives an interrupted replacement. The firmware skips identical saves.
 
-The extended Vial ID response advertises HSP1 at offset 19. Profile reports use FE 53 48 53 01, operation, piece, status, reserved and 23 data bytes. Operation 0 reads, 1 stages pieces 0-2 in order and 2 commits the staged bytes after checking their little-endian CRC32 at offset 9. Status 1 means success. Writes require an unlocked, connected controller. VialRGB mode 0x7ffe represents the active profile so temporary previews can restore it. Test boot, layer transitions, typing latency during erase, preview restoration and power loss on hardware before release.
+The extended Vial ID response advertises HSP2 at offset 19. Profile reports use FE 53 48 53 02, operation, piece, status, reserved and 23 data bytes. Operation 0 reads, 1 stages pieces 0-17 in order and 2 commits the staged bytes after checking their little-endian CRC32 at offset 9. Status 1 means success. Writes require an unlocked, connected controller. VialRGB mode 0x7ffe represents the active profile so temporary previews can restore it.
+
+Format 1 (HSP1) is used by profile-guarded, display-v1 and art-v1. It stored 68 swatch bytes (low nibble base 0-4, high nibble Layer 1 override 0-4) and one brightness byte in quarter steps, using report version 01 and three pieces. Format 2 firmware still displays an existing format 1 record until the next save. Going back is one way: format 1 firmware ignores HSP2 records and will not overwrite them, so after new saves it starts without onboard lighting and may refuse to store any. Key bindings are unaffected.
 
 ### Guarded profile trial
 
@@ -92,5 +94,7 @@ Before a physical trial, keep a current private Vial export and lighting file. F
 ### Temporary artwork transfer
 
 The updated display build advertises HSA1 at byte 23 of the extended Vial ID. The original display-v1 image does not. A 32-byte report begins with FE 54, ASCII HSA1 and an operation (1 to replace artwork in RAM or 0 to read it back). Bytes 7-31 contain 99 row-major cells with four 2-bit indices per byte, low pair first. The last two bits must be zero. Bit 7 of the operation acknowledges success. Studio compares all 25 bytes after sending. The live digit stays independent and the lily returns after power loss.
+
+The full-colour candidate is cached privately under .tools/experimental/rgb-v1. SHA-256 36b71574271024d0b6110d7fdeaf5db8bd98b96a47938e8e23c40105eb98f825. The image ends at 0x1001ae00. It keeps the artwork transfer and has not been flashed.
 
 The first artwork candidate is cached privately under .tools/experimental/art-v1. SHA-256 e1ff525f0f004d7a3172687d45ff990a3a74d514e820350ffdf13602e8cf9048. The image ends at 0x1001ad00. No artwork storage is allocated in flash.

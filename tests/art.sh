@@ -56,24 +56,25 @@ static int studio_inspect(BYTE *o, size_t n) { (void)o; (void)n; abort(); }
 static int studio_onboard(int s, BYTE *p, size_t n) { (void)s; (void)p; (void)n; abort(); }
 EOC
 sed -i '1i #include <stdlib.h>' "$work/test.c"
+sed -n '/^enum { LIGHT_OLD/p' "$root/studio/discovery.c" >> "$work/test.c"
 sed -n '/^static int send_art(/,$p' "$root/studio/discovery.c" >> "$work/test.c"
 cat >> "$work/test.c" <<'EOC'
 static int send(BYTE *p) {
-    assert(studio_lighting(5,p,717) == 1);
-    int result = studio_lighting(0,p,717);
+    assert(studio_lighting(5,p,LIGHT_SIZE) == 1);
+    int result = studio_lighting(0,p,LIGHT_SIZE);
     assert(!opened && !lighting.thread && !lighting.can_save);
     return result;
 }
 int main(void) {
-    BYTE p[717] = {0xe4};
+    BYTE p[LIGHT_SIZE] = {0xe4};
     p[24] = 0x30;
-    assert(studio_lighting(5,p,25) == -1 && studio_lighting(6,p,717) == -1);
+    assert(studio_lighting(5,p,25) == -1 && studio_lighting(6,p,LIGHT_SIZE) == -1);
     assert(send(p) == -1 && !sends);
     present = true;
     assert(send(p) == -2 && !sends && !custom_art);
     support = true;
     snapshot.thread = (void*)1;
-    assert(studio_lighting(5,p,717) == -1 && !sends);
+    assert(studio_lighting(5,p,LIGHT_SIZE) == -1 && !sends);
     snapshot.thread = NULL;
     assert(send(p) == 0 && sends == 2 && custom_art && !memcmp(artwork,p,25));
     assert(!display_module_housekeeping_task_user(false));
@@ -89,12 +90,12 @@ int main(void) {
     assert(send(p) == -4 && artwork[24] == 0x30);
     p[24] = 0;
     // A running transfer blocks a second one until its result is collected.
-    assert(studio_lighting(5,p,717) == 1);
+    assert(studio_lighting(5,p,LIGHT_SIZE) == 1);
     wait_result = WAIT_TIMEOUT;
-    assert(studio_lighting(0,p,717) == 1 && studio_lighting(5,p,717) == -1);
+    assert(studio_lighting(0,p,LIGHT_SIZE) == 1 && studio_lighting(5,p,LIGHT_SIZE) == -1);
     wait_result = WAIT_OBJECT_0;
-    assert(studio_lighting(0,p,717) == 0 && !artwork[24]);
-    assert(studio_lighting(3,p,717) == -1); // Artwork never authorizes a lighting save.
+    assert(studio_lighting(0,p,LIGHT_SIZE) == 0 && !artwork[24]);
+    assert(studio_lighting(3,p,LIGHT_SIZE) == -1); // Artwork never authorizes a lighting save.
     puts("PASS artwork capability check, transfer, readback, corruption, lost reply and busy state");
 }
 EOC

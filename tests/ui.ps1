@@ -122,6 +122,18 @@ try {
         Invoke-Name 'Cancel'; Assert-Name 'Key test cancelled'
     }
     Invoke-Name 'Lighting'; Assert-Name 'All keys'
+    if ($Keyboard) {
+        # Full-colour firmware asks to confirm. Older firmware must refuse a custom colour.
+        Invoke-Name 'Keys Green'; Invoke-Name 'Save to keyboard'
+        $refused = 'Nothing saved. Custom colours need a keyboard firmware update. Live preview works now.'
+        $timer = [Diagnostics.Stopwatch]::StartNew()
+        while (!(Find-Name $refused) -and !(Find-Name 'Save lighting')) {
+            if ($timer.Elapsed.TotalSeconds -gt 8) { throw 'No answer to a custom colour save' }
+            Start-Sleep -Milliseconds 50
+        }
+        if (Find-Name 'Save lighting') { Invoke-Name 'Cancel'; Assert-Name 'Lighting save cancelled'; $answer = 'offered' } else { $answer = 'refused by this firmware' }
+        Write-Output "Custom colour save $answer. Nothing was written."
+    }
     Write-Output "PASS window pages$(if ($Keyboard) { ' and read-only keyboard flows' })"
 } finally {
     if (!$app.HasExited) { [void]$app.CloseMainWindow(); [void]$app.WaitForExit(3000) }

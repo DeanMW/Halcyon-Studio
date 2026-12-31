@@ -55,7 +55,7 @@ Use USB on the left display half and close Vial. In **Device**, choose **Test ke
 
 ## Save lighting to the keyboard
 
-Use USB on the left display half. Open your intended profile or set the lighting in Studio. Stop any preview, then select **Save to keyboard** in Lighting. Studio compares the current draft with the onboard record. Matching settings skip the write. When they differ, review the summary. The installed firmware stores only Slate, Ocean, Iris, Rose and off, at one shared brightness of 25, 50, 75 or 100%. Studio refuses to save anything else instead of approximating it. Both the base palette and Layer 1 overrides will be saved.
+Use USB on the left display half. Open your intended profile or set the lighting in Studio. Stop any preview, then select **Save to keyboard** in Lighting. Studio compares the current draft with the onboard record. Matching settings skip the write. When they differ, review the summary. The full-colour firmware (rgb-v1) stores any colour, brightness and switch setting. Earlier firmware stores only Slate, Ocean, Iris, Rose and off, at one shared brightness of 25, 50, 75 or 100%. There Studio refuses to save anything else instead of approximating it.
 
 Choose **Cancel** to keep editing without writing. To proceed, close Vial and choose **Save lighting**. If the keyboard is locked, choose **Unlock and save** and hold the 5 and 6 keys for about eight seconds. Typing is paused until the unlock finishes. The firmware has no cancel command, so unplug the keyboard to stop partway. Keep USB connected until Studio confirms readback. Studio locks the keyboard again after the save. Key bindings and PC files are untouched. Use **Save as...** separately for a PC copy.
 

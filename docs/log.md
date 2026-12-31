@@ -298,3 +298,9 @@ The installed firmware still stores four colours and a shared quarter-step brigh
 Every page now shares one dark theme, a header with a single primary action, layer pickers and centred confirmations. Keyboard write code did not change.
 
 Blood check, 54 tests, build and all five host simulations passed. tests/ui.ps1 with -Keyboard passed, including a mouse drag posted to the window. The attached board still matched the key backup and saved lighting profile. Selection p95 rose from 6.73 to 14.93 ms in one run because of the slider tracks, with 113 MiB working set and no idle CPU over five seconds. The new colours have not been checked by eye on the keyboard.
+
+## Full-colour onboard lighting
+
+Onboard format 2 stores two finished 68-LED frames instead of four swatches, so any colour, brightness and switch setting can be saved. Studio detects the format. On older firmware it still saves lighting that fits exactly and otherwise writes nothing. An existing format 1 record keeps its look after the update.
+
+The firmware host test covers validation, locking, deduplication, interruption at every byte of a record, and moving from format 1. The onboard simulation runs Studio's sender against format 2 and a format 1 stand-in. The artwork simulation caught a buffer size mismatch in the artwork sender before release. The left display image built as rgb-v1 and its UF2 structure was checked. It has not been flashed. Blood check, 55 tests, build, all five simulations and tests/ui.ps1 with -Keyboard passed.

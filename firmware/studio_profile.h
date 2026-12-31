@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Included by studio_sync.c for the isolated profile build only.
+
+// Two finished frames of 68 HSV values in physical LED order: base, then Layer 1.
+// Studio applies brightness, switches and inheritance before sending. Six zero bytes pad the last piece.
+enum { LEDS = 68, FRAME = LEDS * 3, PIECE = 23, PIECES = 18, PROFILE_SIZE = PIECE * PIECES, CHECK = 8 + PROFILE_SIZE, RECORD_ROOM = 512 };
+_Static_assert(RGB_MATRIX_LED_COUNT == LEDS && PROFILE_SIZE == FRAME * 2 + 6 && CHECK + 4 <= RECORD_ROOM, "Profile geometry");
 #ifndef STUDIO_HOST_TEST
 #    include "hardware/flash.h"
 #    include "hardware/sync.h"
@@ -17,15 +22,11 @@ static void write_slot(unsigned n, const uint8_t *page) {
     uint32_t offset = SLOT_BASE + n * FLASH_SECTOR_SIZE;
     uint32_t irq = save_and_disable_interrupts();
     flash_range_erase(offset, FLASH_SECTOR_SIZE);
-    flash_range_program(offset, page, FLASH_PAGE_SIZE);
+    flash_range_program(offset, page, RECORD_ROOM);
     restore_interrupts(irq);
 }
 #endif
 
-// 68 LED bytes in physical order, then brightness in quarter steps.
-// Low nibble = base swatch (4 off), high = layer override (0 inherit, 1..4).
-enum { PROFILE_SIZE = 69, PIECE = 23, CHECK = 8 + PROFILE_SIZE };
-_Static_assert(RGB_MATRIX_LED_COUNT == 68 && PROFILE_SIZE == PIECE * 3, "Profile geometry");
 static uint8_t saved[PROFILE_SIZE], staged[PROFILE_SIZE], parts;
 static int current = -1;
 static bool active, overlay;
@@ -44,23 +45,40 @@ static uint32_t word(const uint8_t *p) {
     return v;
 }
 static bool valid_profile(const uint8_t *p) {
-    if (p[68] < 1 || p[68] > 4) return false;
-    for (unsigned i = 0; i < 68; ++i)
+    for (unsigned i = 2; i < FRAME * 2; i += 3)
+        if (p[i] > RGB_MATRIX_MAXIMUM_BRIGHTNESS) return false;
+    for (unsigned i = FRAME * 2; i < PROFILE_SIZE; ++i)
+        if (p[i]) return false;
+    return true;
+}
+// Version 1 records hold four swatches. Low nibble = base (4 off), high = layer
+// override (0 inherit), then brightness in quarter steps. Read only.
+enum { OLD_SIZE = 69 };
+static bool old_slot(const uint8_t *p) {
+    if (memcmp(p, "HSP1", 4) || checksum(p, 8 + OLD_SIZE) != word(p + 8 + OLD_SIZE)) return false;
+    if (p[8 + LEDS] < 1 || p[8 + LEDS] > 4) return false;
+    for (unsigned i = 8; i < 8 + LEDS; ++i)
         if ((p[i] & 15) > 4 || (p[i] >> 4) > 4) return false;
     return true;
 }
+static void read_slot(const uint8_t *p, uint8_t *out) {
+    static const uint8_t tones[5][3] = {{155,74,52}, {141,255,108}, {190,218,112}, {235,244,115}, {0,0,0}};
+    if (p[3] == '2') { memcpy(out, p + 8, PROFILE_SIZE); return; }
+    memset(out, 0, PROFILE_SIZE);
+    for (unsigned i = 0; i < LEDS * 2; ++i) {
+        uint8_t code = p[8 + i % LEDS], alt = code >> 4;
+        memcpy(out + i * 3, tones[i >= LEDS && alt ? alt - 1 : code & 15], 3);
+        out[i * 3 + 2] = out[i * 3 + 2] * p[8 + LEDS] / 4;
+    }
+}
 static bool valid_slot(const uint8_t *p) {
-    return !memcmp(p, "HSP1", 4) && valid_profile(p + 8) && checksum(p, CHECK) == word(p + CHECK);
+    if (old_slot(p)) return true;
+    return !memcmp(p, "HSP2", 4) && valid_profile(p + 8) && checksum(p, CHECK) == word(p + CHECK);
 }
 static void render_profile(void) {
-    static const HSV tones[] = {{155,74,52}, {141,255,108}, {190,218,112}, {235,244,115}, {0,0,0}};
     overlay = (layer_state & 2) != 0;
-    for (unsigned i = 0; i < 68; ++i) {
-        uint8_t code = saved[i], alt = code >> 4;
-        HSV color = tones[overlay && alt ? alt - 1 : code & 15];
-        color.v = color.v * saved[68] / 4;
-        g_direct_mode_colors[i] = color;
-    }
+    const uint8_t *p = saved + (overlay ? FRAME : 0);
+    for (unsigned i = 0; i < LEDS; ++i, p += 3) g_direct_mode_colors[i] = (HSV){p[0], p[1], p[2]};
 }
 bool studio_profile_active(void) { return active; }
 void studio_profile_select(bool enable) {
@@ -75,7 +93,7 @@ static void load_profile(void) {
     if (!is_keyboard_master()) return;
     current = valid_slot(slot(0)) ? 0 : -1;
     if (valid_slot(slot(1)) && (current < 0 || (int32_t)(word(slot(1)+4) - word(slot(0)+4)) > 0)) current = 1;
-    if (current >= 0) memcpy(saved, slot(current)+8, PROFILE_SIZE);
+    if (current >= 0) read_slot(slot(current), saved);
     studio_profile_select(true);
 }
 // A sector belongs to Studio only if it is blank or contains just our
@@ -83,19 +101,24 @@ static void load_profile(void) {
 static bool available_slot(const uint8_t *p) {
     for (unsigned i = CHECK + 4; i < FLASH_SECTOR_SIZE; ++i)
         if (p[i] != 0xff) return false;
-    if (!memcmp(p, "HSP1", 4)) return true;
+    if (!memcmp(p, "HSP2", 4)) return true;
+    if (!memcmp(p, "HSP1", 4)) {
+        for (unsigned i = 8 + OLD_SIZE + 4; i < CHECK + 4; ++i)
+            if (p[i] != 0xff) return false;
+        return true;
+    }
     unsigned i = 0;
-    while (i < 4 && p[i] == "HSP1"[i]) ++i;
+    while (i < 3 && p[i] == "HSP"[i]) ++i;
     for (; i < CHECK + 4; ++i)
         if (p[i] != 0xff) return false;
     return true;
 }
 static bool commit_profile(void) {
     if (current >= 0 && !memcmp(saved, staged, PROFILE_SIZE)) return true;
-    uint8_t page[256];
+    static uint8_t page[RECORD_ROOM];
     memset(page, 0xff, sizeof page);
     uint32_t seq = current < 0 ? 1 : word(slot(current)+4) + 1;
-    memcpy(page, "HSP1", 4);
+    memcpy(page, "HSP2", 4);
     memcpy(page+4, &seq, 4);
     memcpy(page+8, staged, PROFILE_SIZE);
     uint32_t crc = checksum(page, CHECK);
@@ -109,26 +132,26 @@ static bool commit_profile(void) {
     return true;
 }
 
-// FE 53 H S 1, operation, piece, status, reserved, 23 data bytes.
-// Commit carries a CRC32 over all three pieces at byte 9.
+// FE 53 H S 2, operation, piece, status, reserved, 23 data bytes.
+// Commit carries a CRC32 over all 18 pieces at byte 9.
 void studio_profile_command(uint8_t *msg, uint8_t len) {
-    if (len != 32 || memcmp(msg + 2, "HS\1", 3)) return;
+    if (len != 32 || memcmp(msg + 2, "HS\2", 3)) return;
     uint8_t op = msg[5], piece = msg[6];
     msg[7] = 0;
-    if (op == 0 && piece < 3 && current >= 0) {
+    if (op == 0 && piece < PIECES && current >= 0) {
         memcpy(msg+9, saved + piece*PIECE, PIECE);
         msg[7] = 1;
         return;
     }
     if (!vial_unlocked || !is_keyboard_master() || !is_transport_connected()) { parts = 0; return; }
-    if (op == 1 && piece < 3) {
+    if (op == 1 && piece < PIECES) {
         if (piece == 0) parts = 0;
         if (piece != parts) { parts = 0; return; }
         memcpy(staged + piece*PIECE, msg+9, PIECE);
         ++parts;
         msg[7] = 1;
     } else if (op == 2) {
-        bool ready = parts == 3;
+        bool ready = parts == PIECES;
         parts = 0;
         if (!ready || !valid_profile(staged) || checksum(staged, PROFILE_SIZE) != word(msg+9)) return;
         if (!commit_profile()) return;

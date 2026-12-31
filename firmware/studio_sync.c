@@ -61,7 +61,7 @@ void studio_capabilities(uint8_t *out) {
     if (response[0] == 1 && response[1] == !is_keyboard_left() && answer == ~challenge)
         out[5] = 1;
 #ifdef STUDIO_PROFILE
-    memcpy(out + 6, "HSP1", 4);
+    memcpy(out + 6, "HSP2", 4);
 #endif
 }
 

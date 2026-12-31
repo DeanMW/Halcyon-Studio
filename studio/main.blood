@@ -401,7 +401,7 @@ pub fn main() -> u8 {
                     preview_step(mut s, msg, mut cmds)
                 } else { handle(mut s, move msg) }
             })
-        let transfer: [u8; 717] = [0; 717]
+        let transfer: [u8; 1126] = [0; 1126]
         let _ = Discovery.lighting(4, mut transfer)
         let left: [u8; 1] = [0; 1]
         let _ = Discovery.unlock(2, mut left)
