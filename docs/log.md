@@ -156,3 +156,11 @@ Studio now supports both export shapes. Blood check, 27 tests, build, paired tri
 Owner reported the paired hardware trial appeared to work. Added manual layer switching, inheritance and undo while previewing. Four temporary brightness levels scale the HSV value. The ten underside lights share one temporary colour or Off. No profile or firmware changes. New controls await physical confirmation.
 
 Blood check, 29 tests and build passed. One Windows smoke run with 100 selections measured 5.12 ms p95, 201.29 MiB working set and no handle growth during the idle sample. The existing post-interaction issue reproduced at 2000 ms CPU over two seconds. The new executable is installed for the next launch.
+
+## Rendering and idle CPU
+
+Owner confirmed the live lighting controls appeared to work. A separate Studio benchmark with 100 UI Automation selections followed by 60 seconds of idle sampling found the busiest thread started in amdxc64.dll. The default hardware path used about 59 CPU seconds during the minute. The thread location alone does not establish a driver bug.
+
+Selected Blood 0.0.28 software rendering for Studio windows using the process-local BLOOD_UI_FORCE_WARP setting. Launch with --gpu to skip this override. No system graphics preferences changed. Blood check, 29 tests and build passed. With the new default the 60-second run measured 15.625 ms of post-input process CPU time, 109 MiB working set and 7.13 ms selection p95 versus 191.43 MiB and 8.59 ms on the previous path. These are single-machine measurements. Recheck animated and high-DPI workloads separately.
+
+Repeat from the project root using .\studio\measure.ps1 -IdleSeconds 2 -AfterInputSeconds 60 -Runs 1.

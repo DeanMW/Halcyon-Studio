@@ -36,6 +36,7 @@ fn palette(p: Profile) -> Option<Palette> {
 }
 
 extern service Files {
+    fn prepare_window() -> i32 = "studio_prepare_window"
     fn choose(action: i32, mut path: [u8]) -> i32 = "studio_choose_file"
 }
 

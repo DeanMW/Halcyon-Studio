@@ -4,6 +4,12 @@
 #include <shlwapi.h>
 #include <stdlib.h>
 
+// Select Blood's software renderer before the first window. Keep this local
+// to Studio and allow --gpu for comparisons on other driver versions.
+int studio_prepare_window(void) {
+    return _putenv_s("BLOOD_UI_FORCE_WARP", "1");
+}
+
 // 0 opens a project, Vial backup or legacy lighting file. 1 saves a project.
 // 2 exports a new copy of the current Vial document without overwriting.
 int studio_choose_file(int action, unsigned char *out, size_t capacity) {

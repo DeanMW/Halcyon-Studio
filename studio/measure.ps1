@@ -1,7 +1,8 @@
 param(
     [string]$Executable = "$PSScriptRoot\studio.exe",
     [ValidateRange(1,600)][int]$IdleSeconds = 60,
-    [ValidateRange(1,10)][int]$Runs = 1
+    [ValidateRange(1,10)][int]$Runs = 1,
+    [ValidateRange(1,600)][int]$AfterInputSeconds = 2
 )
 # UI Automation observes the updated selection count, not GPU presentation.
 $ErrorActionPreference = 'Stop'
@@ -46,7 +47,7 @@ for ($run = 1; $run -le $Runs; $run++) {
         Start-Sleep -Seconds 1
         $app.Refresh()
         $cpu = $app.TotalProcessorTime
-        Start-Sleep -Seconds 2
+        Start-Sleep -Seconds $AfterInputSeconds
         $app.Refresh()
         [pscustomobject]@{
             Run = $run
@@ -56,7 +57,8 @@ for ($run = 1; $run -le $Runs; $run++) {
             IdleDeltaMiB = [math]::Round(($mem - $memory) / 1MB, 2)
             HandleDelta = $handleDelta
             IdleCpuMs = $idle
-            PostAutomationCpuMsOver2s = ($app.TotalProcessorTime - $cpu).TotalMilliseconds
+            AfterInputSeconds = $AfterInputSeconds
+            PostAutomationCpuMs = ($app.TotalProcessorTime - $cpu).TotalMilliseconds
         }
     } finally {
         if (!$app.HasExited) { [void]$app.CloseMainWindow(); [void]$app.WaitForExit(3000) }
