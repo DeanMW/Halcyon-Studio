@@ -41,7 +41,7 @@ test "layout uses each profile ID once and keeps the inner and thumb keys in ord
 
 const TONES: [str; 4] = ["Slate", "Ocean", "Iris", "Rose"]
 
-@derive(Copy, Eq) pub enum Msg { Key(u64), Paint(u8), Layer, Clear, Undo, Inherit, Save, Load, Display, Rotate, Refresh, Preview, PerKey, Brightness, Glow, Poll, Export, Page, Keys, CopyKey, PasteKey, UndoKey, Assign(u64), ReadKeys, ReadPoll, CloseSnapshot, Difference }
+@derive(Copy, Eq) pub enum Msg { Key(u64), Paint(u8), Layer, Clear, Undo, Inherit, SaveLighting, ConfirmLighting, CancelLighting, LightingPoll, Save, Load, Display, Rotate, Refresh, Preview, PerKey, Brightness, Glow, Poll, Export, Page, Keys, CopyKey, PasteKey, UndoKey, Assign(u64), ReadKeys, ReadPoll, CloseSnapshot, Difference }
 @derive(Copy, Eq) struct Palette {
     level: u8 = 4
     glow: u8 = 0
@@ -49,6 +49,7 @@ const TONES: [str; 4] = ["Slate", "Ocean", "Iris", "Rose"]
     layer: [u8; 58] = [0; 58]
 }
 struct State {
+    saving: LightingSave = .Idle
     snapshot: Snapshot = Snapshot {}
     editor: Editor = Editor {}
     layout: Layout = Layout {}
@@ -111,7 +112,7 @@ fn edit(mut s: State, move msg: Msg) {
         .Page => {
             if s.snapshot.visible { s.snapshot.page = (s.snapshot.page + 1) % 8 }
             else if s.layout.layers > 0 { s.page = (s.page + 1) % s.layout.layers } }
-        .Save | .Load | .Export | .Refresh | .Preview | .PerKey | .Poll => {}
+        .SaveLighting | .ConfirmLighting | .CancelLighting | .LightingPoll | .Save | .Load | .Export | .Refresh | .Preview | .PerKey | .Poll => {}
         .Brightness | .Glow => {
             s.previous = .Some(s.colors)
             if msg == .Brightness { s.colors.level = if s.colors.level == 1 { 4 } else { s.colors.level - 1 } }
@@ -168,6 +169,11 @@ fn draw(s: State, mut v: ui.View<Msg>) {
     v.col("studio", ui.Box { gap: 20.0 }.with_pad_all(28.0)) { mut v =>
         let title = v.style(ui.Style { font: ui.Font { size_pt: 24.0 } })
         let plain = v.style(ui.Style {})
+        if s.saving != .Idle {
+            v.text("title", "Halcyon Studio", title)
+            lighting_dialog(s, mut v, plain)
+            return
+        }
         v.row("header", ui.Box { gap: 24.0 }) { mut v =>
             v.text("title", "Halcyon Studio", title)
             v.text("device", device_label(s.matches), plain)
@@ -200,7 +206,12 @@ fn draw(s: State, mut v: ui.View<Msg>) {
         } else if s.snapshot.visible { snapshot_controls(s, mut v, plain) } else {
             let section = if s.display { "Display" } else if s.editor.active { "Keys" } else { "Lighting" }
             let target = "Local preview"
-            v.text("status", "Lily58    /    $section    /    $target                     ${s.notice}", plain)
+            v.row("statusLine", ui.Box { gap: 12.0 }) { mut v =>
+                if s.matches == 1 && !s.display && !s.editor.active && !s.snapshot.reading {
+                    v.button("saveLighting", "Save to keyboard", .SaveLighting)
+                }
+                v.text("status", "$section    /    $target    /    ${s.notice}", plain)
+            }
             v.row("bar", ui.Box { gap: 12.0 }) { mut v =>
                 if s.editor.active {
                     v.button("lighting", "Back to lighting", .Keys)
@@ -305,12 +316,16 @@ pub fn main() -> u8 {
         if !gpu { let _ = Files.prepare_window() }
         let exit_code = ui.app.run("Halcyon Studio", 960.0, 680.0, State { matches: Discovery.scan() }, draw,
             |mut s, move msg, mut cmds| {
-                if msg == .ReadKeys || msg == .ReadPoll { read_snapshot(mut s, msg == .ReadKeys, mut cmds) }
+                if s.saving != .Idle || msg == .SaveLighting {
+                    save_lighting(mut s, msg, mut cmds)
+                } else if msg == .ReadKeys || msg == .ReadPoll { read_snapshot(mut s, msg == .ReadKeys, mut cmds) }
                 else if msg == .Refresh { s.matches = Discovery.scan() }
                 else if msg == .Poll || msg == .PerKey || msg == .Preview || s.preview.phase != .Local {
                     preview_step(mut s, msg, mut cmds)
                 } else { handle(mut s, move msg) }
             })
+        let transfer: [u8; 717] = [0; 717]
+        let _ = Discovery.lighting(4, mut transfer)
         let pending: [u8; 960] = [0; 960]
         let _ = Discovery.snapshot(2, mut pending)
         let scratch: [u8; 3] = [0; 3]

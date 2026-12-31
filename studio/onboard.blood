@@ -8,6 +8,97 @@ fn pack_lighting(colors: Palette, map: LedMap, mut packet: [u8]) {
     packet[716] = colors.level
 }
 
+@derive(Copy, Eq) enum LightingSave { Idle, Mapping, Comparing, Confirm, Writing }
+
+fn save_result(phase: LightingSave, status: i32) -> LightingSave {
+    if phase == .Comparing && (status == -5 || status == -6) { return .Confirm }
+    .Idle
+}
+
+fn onboard_status(status: i32) -> str {
+    match status {
+        0 => "Onboard lighting verified against profile."
+        -2 => "Requires matching Studio profile firmware and LED map."
+        -3 => "Keyboard locked. Unlock in Vial and close it before saving."
+        -4 => "Transfer incomplete. Compare again before retrying."
+        -5 => "No onboard profile found."
+        -6 => "Onboard lighting differs from this profile."
+        _ => "Keyboard or paired lighting map unavailable."
+    }
+}
+
+fn save_lighting(mut s: State, msg: Msg, mut cmds: ui.Cmds<Msg>) needs { Discovery } {
+    let packet: [u8; 717] = [0; 717]
+    let action = 0i32
+    if s.saving == .Idle {
+        if msg != .SaveLighting || s.matches != 1 || s.preview.phase != .Local || s.snapshot.reading || s.snapshot.visible || s.editor.active || s.display { return }
+        s.saving = .Mapping
+        action = 1
+    } else if s.saving == .Confirm {
+        if msg == .CancelLighting {
+            let _ = Discovery.lighting(4, mut packet)
+            s.saving = .Idle
+            s.notice = "Lighting save cancelled"
+            return
+        }
+        if msg != .ConfirmLighting { return }
+        s.saving = .Writing
+        action = 3
+    } else if msg != .LightingPoll { return }
+    loop {
+        let status = Discovery.lighting(action, mut packet)
+        if status == 1 { cmds.after(std.time.millis(20), .LightingPoll); return }
+        if s.saving == .Mapping && status == 0 {
+            if packet[6] == 68 && packet[7] == 0 {
+                if led_map(packet) is .Some(map) {
+                    if map.underglow == 10 {
+                        pack_lighting(s.colors, map, mut packet)
+                        s.saving = .Comparing
+                        action = 2
+                        continue
+                    }
+                }
+            }
+            s.saving = .Idle
+            s.notice = "Unsupported LED map. Nothing saved."
+            return
+        }
+        let phase = s.saving
+        s.saving = save_result(phase, status)
+        s.notice = if status == 0 && phase == .Comparing { "Keyboard already matches this lighting." }
+            else if status == 0 { "Lighting saved and verified. Relock in Vial." }
+            else { onboard_status(status) }
+        return
+    }
+}
+
+fn lighting_dialog(s: State, mut v: ui.View<Msg>, plain: ui.StyleId) {
+    if s.saving == .Confirm {
+        let level = s.colors.level.to_u64() * 25
+        let glow = if s.colors.glow == 4 { "Off" } else { TONES[s.colors.glow.to_u64()] }
+        v.text("question", "Save startup lighting to the USB controller?", plain)
+        v.text("details", "Base and Layer 1    /    Brightness $level%    /    Underglow $glow", plain)
+        v.text("scope", "This replaces startup lighting. Your key bindings and PC files stay unchanged.", plain)
+        v.text("unlock", "Use left USB. Unlock in Vial, then close Vial before confirming.", plain)
+        v.row("choices", ui.Box { gap: 12.0 }) { mut v =>
+            v.button("cancelLighting", "Cancel", .CancelLighting)
+            v.button("confirmLighting", "Save lighting", .ConfirmLighting)
+        }
+    } else {
+        let line = if s.saving == .Writing { "Saving and verifying lighting. Keep USB connected." } else { "Checking onboard lighting..." }
+        v.text("progress", line, plain)
+    }
+}
+
+test "only a missing or different onboard record can prompt for a lighting save" {
+    assert save_result(.Comparing, -6) == .Confirm
+    assert save_result(.Comparing, -5) == .Confirm
+    assert save_result(.Comparing, 0) == .Idle
+    assert save_result(.Comparing, -2) == .Idle
+    assert save_result(.Writing, -6) == .Idle
+    assert save_result(.Writing, -3) == .Idle
+}
+
 fn onboard(path: str, save: bool) -> u8 needs { Discovery, std.sys.Fs, std.sys.Stdio } {
     let size = std.sys.Fs.stat(path) catch { _ => return 1u8 }
     if size.len > 6291456 { return 1u8 }
@@ -29,15 +120,7 @@ fn onboard(path: str, save: bool) -> u8 needs { Discovery, std.sys.Fs, std.sys.S
             }
         }
     }
-    let line = match status {
-        0 => "Onboard lighting verified against profile."
-        -2 => "Requires matching Studio profile firmware and LED map."
-        -3 => "Keyboard locked. Unlock in Vial and close it before saving."
-        -4 => "Transfer incomplete. Compare again before retrying."
-        -5 => "No onboard profile found."
-        -6 => "Onboard lighting differs from this profile."
-        _ => "Keyboard or paired lighting map unavailable."
-    }
+    let line = onboard_status(status)
     std.sys.Stdio.write_out("$line\n") catch { _ => return 1u8 }
     if status == 0 { 0u8 } else { 1u8 }
 }

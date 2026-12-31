@@ -345,3 +345,45 @@ int studio_snapshot(int action, BYTE *out, size_t length) {
     memcpy(out, snapshot.bytes, length);
     return 0;
 }
+
+// GUI lighting transfer. Keep the validated packet across the confirmation
+// screen. Each operation opens its own handle and checks the map again.
+static struct {
+    HANDLE thread;
+    BYTE bytes[717];
+    int action, result;
+    BOOL can_save;
+} lighting;
+
+static DWORD WINAPI run_lighting(void *unused) {
+    (void)unused;
+    if (lighting.action == 1)
+        lighting.result = studio_inspect(lighting.bytes, 648);
+    else
+        lighting.result = studio_onboard(lighting.action == 3, lighting.bytes, sizeof lighting.bytes);
+    return 0;
+}
+
+// 0 poll, 1 read LED map, 2 compare, 3 save, 4 wait on exit.
+int studio_lighting(int action, BYTE *buf, size_t length) {
+    if (length != sizeof lighting.bytes || action < 0 || action > 4) return -1;
+    if (!action || action == 4) {
+        if (action == 4) lighting.can_save = FALSE;
+        if (!lighting.thread) return action == 4 ? 0 : -1;
+        DWORD wait = WaitForSingleObject(lighting.thread, action ? INFINITE : 0);
+        if (wait == WAIT_TIMEOUT) return 1;
+        CloseHandle(lighting.thread);
+        lighting.thread = NULL;
+        if (wait != WAIT_OBJECT_0) return -1;
+        if (lighting.action == 1 && !lighting.result) memcpy(buf, lighting.bytes, 648);
+        lighting.can_save = !action && lighting.action == 2 && (lighting.result == -5 || lighting.result == -6);
+        return lighting.result;
+    }
+    if (lighting.thread || snapshot.thread || live.thread || live.dev) return -1;
+    if (action == 3 && !lighting.can_save) return -1;
+    lighting.can_save = FALSE;
+    if (action == 2) memcpy(lighting.bytes, buf, length);
+    lighting.action = action;
+    lighting.thread = CreateThread(NULL, 0, run_lighting, NULL, 0, NULL);
+    return lighting.thread ? 1 : -1;
+}

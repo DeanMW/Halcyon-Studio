@@ -1,6 +1,7 @@
 namespace studio
 
 extern service Discovery {
+    fn lighting(action: i32, mut packet: [u8]) -> i32 = "studio_lighting"
     fn onboard(save: i32, mut packet: [u8]) -> i32 = "studio_onboard"
     fn snapshot(action: i32, mut bytes: [u8]) -> i32 = "studio_snapshot"
     fn preview(job: i32, mut buffer: [u8]) -> i32 = "studio_preview"

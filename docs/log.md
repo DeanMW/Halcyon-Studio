@@ -188,3 +188,9 @@ Flashed the verified guarded display and Rev 2 encoder images individually. Retu
 ## Persistent lighting hardware trial
 
 After a physical Vial unlock, Studio saved the test profile on the left USB controller and verified the readback twice. Windows observed USB removal and reconnection. With the apps closed the owner confirmed blue left and purple right returned, the top row turned pink while holding MO(1), and releasing it restored the base colours. A subsequent read-only comparison matched all 69 profile bytes, including quarter brightness and underglow off. Both halves reported sync and all 464 main bindings matched the pre-flash backup. Interrupted writes remain simulation-tested only.
+
+## Save to keyboard in Lighting
+
+The GUI compares the draft with the active controller before offering a background save. Matching profiles skip writing. Cancelling discards the pending transfer and retains the draft. The write rechecks the map, firmware and Vial lock and verifies all profile bytes. Vial still handles physical unlock.
+
+Blood check, 33 tests and build passed. Both offline HID harnesses passed, including simulated GUI confirmation, rejection of duplicate saves and cancellation. Windows UI Automation changed draft brightness, opened the comparison and cancelled. It verified the draft retained 75% brightness and the real onboard test profile still matched. The new GUI write was exercised in simulation only.

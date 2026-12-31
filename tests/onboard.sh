@@ -42,6 +42,23 @@ static bool transfer(HANDLE dev, bool sending, BYTE *p) {
 EOF
 sed -n '/^int studio_onboard(/,/^}/p' "$root/studio/discovery.c" >> "$work/test.c"
 cat >> "$work/test.c" <<'EOF'
+// Run the GUI worker synchronously. Polling still owns the job result.
+typedef unsigned DWORD;
+typedef int BOOL;
+#define WINAPI
+#define INFINITE 0xffffffffu
+#define WAIT_TIMEOUT 258
+#define WAIT_OBJECT_0 0
+#define WaitForSingleObject(h,ms) WAIT_OBJECT_0
+#define CreateThread(a,b,fn,c,d,e) (fn(NULL), (void*)1)
+static struct { HANDLE thread, dev; } live, snapshot;
+static int studio_inspect(BYTE *out, size_t n) {
+    HANDLE dev;
+    return inspect(out,n,&dev);
+}
+EOF
+sed -n '/^\/\/ GUI lighting transfer/,$p' "$root/studio/discovery.c" >> "$work/test.c"
+cat >> "$work/test.c" <<'EOF'
 int main(void) {
     memset(flash, 255, sizeof flash);
     BYTE p[717] = {0};
@@ -63,7 +80,22 @@ int main(void) {
     assert(studio_onboard(0,p,717) == 0 && writes == 1);
     corrupt=true;
     assert(studio_onboard(0,p,717) == -6);
-    puts("PASS desktop to firmware profile transfer, gates, reboot and readback mismatch");
+    corrupt=false;
+    vial_unlocked=true;
+    assert(studio_lighting(3,p,717) == -1);
+    assert(studio_lighting(1,p,717) == 1 && studio_lighting(0,p,717) == 0);
+    assert(studio_lighting(2,p,717) == 1 && studio_lighting(0,p,717) == 0);
+    assert(studio_lighting(3,p,717) == -1);
+    p[716]=3;
+    assert(studio_lighting(2,p,717) == 1 && studio_lighting(0,p,717) == -6);
+    assert(studio_lighting(4,p,717) == 0 && studio_lighting(3,p,717) == -1);
+    assert(writes == 1);
+    assert(studio_lighting(2,p,717) == 1 && studio_lighting(0,p,717) == -6);
+    memset(p,0,sizeof p);
+    assert(studio_lighting(3,p,717) == 1 && studio_lighting(0,p,717) == 0);
+    assert(saved[68] == 3 && writes == 2);
+    assert(studio_lighting(3,p,717) == -1);
+    puts("PASS profile transfer, reboot, readback mismatch, GUI cancellation and verified save");
 }
 EOF
 gcc -Wall -Wextra -Werror -std=c11 -I"$root/firmware" "$work/test.c" -o "$work/test"

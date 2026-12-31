@@ -45,6 +45,12 @@ The inspector reports **Studio sync v1 on both halves** only when experimental f
 
 Run `.\studio\studio.exe --led-map` to enumerate the firmware LED metadata and show the editor position ID, sample label and zero-based LED index. Labels come from the sample layout, not the current keymap. Studio rejects partial or ambiguous mappings. Neither inspection command sets colours or writes profiles.
 
+## Save lighting to the keyboard
+
+Use USB on the left display half. Open your intended profile or set the lighting in Studio. Stop any preview, then select **Save to keyboard** in Lighting. Studio compares the current draft with the onboard record. Matching settings skip the write. When they differ, review the brightness and underglow. Both the base palette and Layer 1 overrides will be saved.
+
+Choose **Cancel** to keep editing without writing. To proceed, unlock the keyboard in Vial under **Security**, hold the highlighted keys and close Vial. Choose **Save lighting** and keep USB connected until Studio confirms readback. Relock in Vial after the operation. Key bindings and PC files are untouched. Use **Save as...** separately for a PC copy.
+
 ## Experimental onboard lighting commands
 
 These require the [profile firmware](firmware/README.md#experimental-onboard-lighting). Sync-only firmware supports temporary previews. The guarded profile pair is installed on the owner’s Lily58 with USB on the left. Check for onboard support with `--inspect` before saving. No flash is performed by Studio.

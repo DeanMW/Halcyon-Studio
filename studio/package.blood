@@ -6,7 +6,7 @@ Package {
         Dep { name: "ui.app", source: .Blood, allow_ffi: true }
     ]
     ffi: Ffi {
-        symbols: ["studio_onboard", "studio_scan_hid", "studio_snapshot", "studio_inspect", "studio_preview", "studio_choose_file", "studio_prepare_window"]
+        symbols: ["studio_lighting", "studio_onboard", "studio_scan_hid", "studio_snapshot", "studio_inspect", "studio_preview", "studio_choose_file", "studio_prepare_window"]
         windows: Link { c_sources: ["discovery.c", "dialog.c"], libs: ["hid", "cfgmgr32", "shlwapi", "comdlg32"] }
     }
     entry: "studio.main"
