@@ -194,3 +194,7 @@ After a physical Vial unlock, Studio saved the test profile on the left USB cont
 The GUI compares the draft with the active controller before offering a background save. Matching profiles skip writing. Cancelling discards the pending transfer and retains the draft. The write rechecks the map, firmware and Vial lock and verifies all profile bytes. Vial still handles physical unlock.
 
 Blood check, 33 tests and build passed. Both offline HID harnesses passed, including simulated GUI confirmation, rejection of duplicate saves and cancellation. Windows UI Automation changed draft brightness, opened the comparison and cancelled. It verified the draft retained 75% brightness and the real onboard test profile still matched. The new GUI write was exercised in simulation only.
+
+## Lily TFT prototype
+
+Blood check, 33 tests and build passed. Windows UI Automation cycled all eight preview layers, wrapped, rotated and returned to the base lighting draft. The display build passed profile, split and TFT host simulations including 1000 idle calls with no additional drawing. Text size was 109384 bytes. The local .tools/experimental/display-v1 UF2 ends at 0x1001ac00, below the lighting region. SHA-256 6b8479366fce6680b3b4a55540d401b2d72e6630b4d897124c8abf8b8cf33674. No hardware flash performed.

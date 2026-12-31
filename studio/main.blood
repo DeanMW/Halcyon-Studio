@@ -62,6 +62,7 @@ struct State {
     notice: str = "Local profile"
     display: bool = false
     landscape: bool = false
+    display_layer: u64 = 0
     overlay: bool = false
 }
 
@@ -127,7 +128,10 @@ fn edit(mut s: State, move msg: Msg) {
         .Paint(tone) => paint(mut s, tone, false)
         .Display => s.display = !s.display
         .Rotate => s.landscape = !s.landscape
-        .Layer => s.overlay = !s.overlay
+        .Layer => {
+            if s.display { s.display_layer = (s.display_layer + 1) % 8 }
+            else { s.overlay = !s.overlay }
+        }
         .Clear => { for i in 0..58 { s.selected[i] = false } }
         .Undo => {
             if s.previous is .Some(old) { s.colors = old; s.notice = "Undo applied" }
@@ -216,7 +220,7 @@ fn draw(s: State, mut v: ui.View<Msg>) {
                 if s.editor.active {
                     v.button("lighting", "Back to lighting", .Keys)
                 } else {
-                    let layer = if s.overlay { "Layer 1" } else { "Base layer" }
+                    let layer = if s.display { "Preview layer ${s.display_layer}" } else if s.overlay { "Layer 1" } else { "Base layer" }
                     v.button("layer", layer, .Layer)
                     v.button("section", if s.display { "Back to lighting" } else { "Display preview" }, .Display)
                     if !s.display {

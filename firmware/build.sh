@@ -11,7 +11,7 @@ target=splitkb/halcyon/lily58/rev2
 mode=${1:-baseline}
 case "$mode" in
     baseline) ;;
-    sync|profile)
+    sync|profile|display)
         # Work only in a copy. Both halves must have matching transaction IDs.
         work=$(mktemp -d)
         echo "Isolated $mode build: $work"
@@ -25,7 +25,7 @@ case "$mode" in
         sed -i '/case vial_get_keyboard_id: {/a\            bool studio_probe = length >= 23 \&\& msg[2] == 0xa7;
             /msg\[12\] = 1;/a\            extern void studio_capabilities(uint8_t *); if (studio_probe) studio_capabilities(msg + 13);
         ' "$vial"
-        if [[ $mode == profile ]]; then
+        if [[ $mode == profile || $mode == display ]]; then
             cp "$here/studio_profile.h" "$keymap/"
             printf '\n#define STUDIO_PROFILE\n' >> "$keymap/config.h"
             gcc -std=c11 -Wall -Wextra -Werror "$here/test_profile.c" -o "$work/test_profile"
@@ -35,6 +35,14 @@ case "$mode" in
             sed -i '/static uint16_t get_mode(void) {/a\    extern bool studio_profile_active(void); if (studio_profile_active()) return 0x7ffe;
                 /static void set_mode(uint16_t mode) {/a\    extern void studio_profile_select(bool); studio_profile_select(mode == 0x7ffe); if (mode == 0x7ffe) return;
             ' "$root/quantum/vialrgb.c"
+        fi
+        if [[ $mode == display ]]; then
+            tft="$QMK_USERSPACE/users/halcyon_modules/splitkb/hlc_tft_display"
+            python3 "$here/display_art.py" "$tft/studio_art.h"
+            cp "$here/studio_display.c" "$tft/"
+            gcc -std=c11 -Wall -Wextra -Werror -I"$tft" "$here/test_display.c" -o "$work/test_display"
+            "$work/test_display"
+            printf '\nSRC += $(USER_PATH)/splitkb/hlc_tft_display/studio_display.c\n' >> "$tft/rules.mk"
         fi
         # The left render range ends at 34. Waiting for all 68 prevents flushing.
         effect="$root/quantum/rgb_matrix/animations/vialrgb_direct_anim.h"
@@ -46,10 +54,11 @@ case "$mode" in
         printf '\n#define SPLIT_TRANSACTION_IDS_USER STUDIO_RGB_SYNC\n' >> "$keymap/config.h"
         printf '\nSRC += studio_sync.c\n' >> "$keymap/rules.mk"
         ;;
-    *) echo "Use baseline, sync or profile" >&2; exit 2 ;;
+    *) echo "Use baseline, sync, profile or display" >&2; exit 2 ;;
 esac
 cd "$root"
 for module in TFT_DISPLAY ENCODER ENCODER_REV2; do
+    if [[ $mode == display && $module != TFT_DISPLAY ]]; then continue; fi
     name="${mode}_${module}"
     qmk compile -j 4 -kb "$target" -km vial_hlc -e "HLC_$module=1" \
         -e VERSION_H_FLAGS=--skip-git -e "TARGET=$name"
@@ -70,10 +79,14 @@ for module in TFT_DISPLAY ENCODER ENCODER_REV2; do
     fi
     if [[ $module == TFT_DISPLAY ]]; then
         require_symbol qp_st7789_make_spi_device
+        if [[ $mode == display ]]; then
+            require_symbol display_module_housekeeping_task_user
+            require_symbol suspend_wakeup_init_user
+        fi
     else
         require_symbol encoder_map
     fi
-    if [[ $mode == profile ]]; then
+    if [[ $mode == profile || $mode == display ]]; then
         require_symbol studio_profile_command
         require_symbol studio_profile_active
         # Reject any image reaching the first profile sector.

@@ -82,3 +82,9 @@ The extended Vial ID response advertises HSP1 at offset 19. Profile reports use 
 [splitkb's wired controller specification](https://splitkb.com/collections/keyboard-parts/products/wired-halcyon-controller) lists 128 Mbit (16 MB) flash. The pinned QMK configuration addresses 2 MiB. The vendor rating is not a measurement of an individual unit. Before erasing a sector the guarded build checks the unused bytes are blank and the record area is blank, marked HSP1 or contains only a partial HSP1 signature. Unexpected contents block the write.
 
 Use `.\firmware\trial.ps1 -Layout .tools\sync-readback.vil -CheckProfileImages -AfterInstall` on the existing sync pair. The two guarded images are under `.tools\experimental\profile-guarded`. After a profile installation run `.\firmware\trial.ps1 -Layout .tools\sync-readback.vil -RequireProfile` on left USB. This checks both peers for sync and the USB controller for profile support. It does not establish that the peer also has profile storage or that a profile survives a power cycle.
+
+## Left display trial
+
+Use the profile build environment and Python 3, then run `bash firmware/build.sh display`. This produces only the left TFT image. It retains the guarded profile and sync code. The right encoder stays on its current build. The generator reads Studio's indexed lily and digit tables. Quantum Painter draws the portrait image once and updates the 45 by 75 digit region on changes to the highest active layer. Wake and transfer failures trigger full repaint. The default vendor screen including lock indicators is replaced in this build. Rotation remains a desktop simulation.
+
+Before a physical trial, keep a current private Vial export and lighting file. Firmware changes may reset bindings. Recheck both against the hardware after boot. Verify orientation, digit visibility, stacked layers, release, wake, typing and lighting. The previous guarded TFT image remains the fallback.
