@@ -51,3 +51,7 @@ Close Vial and Studio. From the project root run `.\firmware\trial.ps1`. Supply 
 The trial files are under `.tools\experimental\sync-v1\`. The left display uses `sync_TFT_DISPLAY.uf2` and the right encoder uses `sync_ENCODER_REV2.uf2`. Keep both vendor recovery files available. The script never enters bootloader mode or copies firmware.
 
 After installing both halves, reconnect USB on the left. Run `.\firmware\trial.ps1 -AfterInstall`. If it fails, stop before previewing. Check typing on both halves, layer keys, display, encoder rotation and press. In Studio set two different colours on opposite halves and choose **Preview per key**. Check both keys, the ten underglow LEDs and typing. Stop preview and verify restoration. Repeat with normal window close. Record any differences before proceeding to persistence tests.
+
+### Layout compatibility after the trial
+
+Studio sync v1 uses a 10 by 11 matrix. The original installed firmware used 12 by 6. Studio opens both, preserving the imported shape when editing. For Vial restoration, match the export shape to the firmware. The [installation log](../docs/log.md#studio-sync-v1-installed) records the verified conversion. Check the target layout before loading any backup even when the keyboard UID matches.

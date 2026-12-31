@@ -63,7 +63,16 @@ fn compare_layout(path: str) -> u8 needs { Discovery, std.sys.Fs, std.sys.Stdio 
             let labels = decode_keys(buf)
             let n = differences(labels, layout)
             std.sys.Stdio.write_out("464 main bindings | $n label differences\n") catch { _ => return 1u8 }
-            return if n == 0 { 0u8 } else { 2u8 }
+            if n == 0 { return 0u8 }
+            for layer in 0..8 {
+                let changed = 0u64
+                for key in 0..58 {
+                    let i = layer * 58 + key
+                    if labels[i] != layout.labels[i] { changed += 1 }
+                }
+                std.sys.Stdio.write_out("Layer $layer | $changed of 58 different\n") catch { _ => return 1u8 }
+            }
+            return 2u8
         }
     }
     std.sys.Stdio.write_out("Expected an eight-layer Lily58 Vial file.\n") catch { _ => return 1u8 }

@@ -142,3 +142,11 @@ Blood check, 26 tests and build passed. Run `bash tests/preview.sh` in WSL for t
 ## Hardware trial preparation
 
 The [read-only Windows check](../firmware/README.md#windows-hardware-trial) verified both cached pairs and found zero label differences across 464 main bindings. The backup has eight encoder layers. The current firmware correctly failed the paired post-install check. No firmware changes were made.
+
+## Studio sync v1 installed
+
+Flashed the left display and right Rev 2 encoder, then returned USB to the left. Both controllers confirmed sync v1. The original 12x6 reader misreported 307 differences because the sync build uses 10x11. Corrected offsets revealed three main differences (left Shift, Ctrl and layer 1 Delete). Vial exports also showed module button, encoder and layout option differences.
+
+Kept the original private backup. Migrated each half's five main rows to columns 0-5 and the first five entries of its sixth row to columns 6-10 of the first row of that half. Other module cells are -1. Restored through Vial with owner approval. A fresh export after reopening Vial matched the migrated file byte for byte. Use the private .tools/sync-readback.vil with this firmware and the original vial-layout.vil for the original matrix. Do not interchange these exports in Vial.
+
+Studio now supports both export shapes. Blood check, 27 tests, build, paired trial, both 464-key comparisons and LED mapping passed. USB on the right was unverified before reconnecting on the left. Physical display, typing, encoder and colour behaviour still need observation.

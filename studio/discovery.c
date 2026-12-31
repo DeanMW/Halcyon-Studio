@@ -253,7 +253,7 @@ int studio_preview(int job, BYTE *buf, size_t length) {
     return 1;
 }
 
-// Read five switch rows per half, skipping the module rows in the 12x6 Vial
+// Read five switch rows per half, skipping module rows or columns in the Vial
 // matrix. A snapshot is published only after every echoed range is verified.
 static struct {
     HANDLE thread;
@@ -263,20 +263,20 @@ static struct {
 static DWORD WINAPI read_keys(void *unused) {
     (void)unused;
     HANDLE dev = NULL;
-    BYTE info[8];
+    BYTE info[9];
     if (inspect(info, sizeof info, &dev)) return 1;
     DWORD result = 1;
-    if (info[2] != 8) goto done;
-    for (unsigned half = 0; half < 16; ++half) {
-        for (unsigned off = 0; off < 60; off += 28) {
-            unsigned offset = half * 72 + off;
-            BYTE n = off == 56 ? 4 : 28;
-            BYTE request[33] = {0, 0x12, (BYTE)(offset >> 8), (BYTE)offset, n};
-            BYTE reply[33];
-            if (!transfer(dev, TRUE, request) || !transfer(dev, FALSE, reply) ||
-                memcmp(request, reply, 5)) goto done;
-            memcpy(snapshot.bytes + half * 60 + off, reply + 5, n);
-        }
+    if (info[2] != 8 || info[8] == 3) goto done;
+    // Stock 12x6 has a module row per half. Sync v1 uses five extra
+    // columns per row (10x11). Normalize both to ten rows of six keys.
+    for (unsigned row = 0; row < 80; ++row) {
+        unsigned offset = info[8] ? row * 22 : (row + row / 5) * 12;
+        BYTE n = 12;
+        BYTE request[33] = {0, 0x12, (BYTE)(offset >> 8), (BYTE)offset, n};
+        BYTE reply[33];
+        if (!transfer(dev, TRUE, request) || !transfer(dev, FALSE, reply) ||
+            memcmp(request, reply, 5)) goto done;
+        memcpy(snapshot.bytes + row * 12, reply + 5, n);
     }
     result = 0;
 done:

@@ -12,6 +12,7 @@ struct Layout {
     source: str = ""
     labels: Vec<str> = Vec.new()
     layers: u64 = 0
+    wide: bool = false
 }
 
 fn read_layout(text: str) -> Option<Layout> {
@@ -20,24 +21,29 @@ fn read_layout(text: str) -> Option<Layout> {
     let count = doc.layout.len()
     if doc.version != 1 || count == 0 || count > 32 { return .None }
     let labels: Vec<str> = Vec.new()
+    let rows = doc.layout[0].len()
+    if rows != 10 && rows != 12 { return .None }
+    let wide = rows == 10
+    let cols = if wide { 11u64 } else { 6u64 }
     for layer in doc.layout {
-        if layer.len() != 12 { return .None }
+        if layer.len() != rows { return .None }
         let start = labels.len()
         for i in 0..58 { labels.push("") }
-        for r in 0..12 {
-            if layer[r].len() != 6 { return .None }
-            for c in 0..6 {
+        for r in 0..rows {
+            if layer[r].len() != cols { return .None }
+            for c in 0..cols {
                 let cell = layer[r][c]
-                if (r % 6 == 4 && c == 0) || (r % 6 == 5 && c == 5) {
+                let hole = if wide { (r % 5 == 4 && c == 0) || (c >= 6 && r % 5 != 0) }
+                    else { (r % 6 == 4 && c == 0) || (r % 6 == 5 && c == 5) }
+                if hole {
                     if cell.as_i64() != .Some(-1) { return .None }
                     continue
                 }
                 let code = cell.as_str()
                 if code is .Some(name) {
                     if name.len == 0 || name.len > 256 { return .None }
-                    // Vial inserts a module row after each half's five key rows.
-                    if r % 6 == 5 { continue }
-                    let row = if r < 5 { r } else { r - 1 }
+                    if c >= 6 || (!wide && r % 6 == 5) { continue }
+                    let row = if wide || r < 5 { r } else { r - 1 }
                     if profile_id(row.to_u8(), c.to_u8()) is .Some(id) {
                         labels[start + id] = name.clone()
                     } else { return .None }
@@ -45,7 +51,7 @@ fn read_layout(text: str) -> Option<Layout> {
             }
         }
     }
-    .Some(Layout { source: text.clone(), labels: move labels, layers: count })
+    .Some(Layout { source: text.clone(), labels: move labels, layers: count, wide: wide })
 }
 
 fn check_layout(path: str) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
@@ -65,20 +71,39 @@ test "reject incomplete layouts and unsupported versions" {
     assert read_layout("{\"version\":1,\"uid\":0,\"layout\":[[]]}") is .None
 }
 
-fn sample_layout() -> str {
+fn sample_layout() -> str { sample_matrix(false) }
+
+fn sample_matrix(wide: bool) -> str {
+    let rows = if wide { 10u64 } else { 12u64 }
+    let cols = if wide { 11u64 } else { 6u64 }
     let source = "{\"version\":1,\"uid\":18446744073709551614,\"extra\":true,\"layout\":[["
-    for r in 0..12 {
+    for r in 0..rows {
         if r != 0 { source.push(",") }
         source.push("[")
-        for c in 0..6 {
+        for c in 0..cols {
             if c != 0 { source.push(",") }
-            if (r % 6 == 4 && c == 0) || (r % 6 == 5 && c == 5) { source.push("-1") }
+            let vacant = if wide { (c == 0 && (r == 4 || r == 9)) || (c > 5 && r != 0 && r != 5) }
+                else { (r % 6 == 4 && c == 0) || (r % 6 == 5 && c == 5) }
+            if vacant { source.push("-1") }
             else { source.push("\"$r-$c\"") }
         }
         source.push("]")
     }
     source.push("]]}")
     move source
+}
+
+test "sync matrix edits the right thumb and preserves module columns" {
+    let source = sample_matrix(true)
+    if read_layout(source) is .Some(layout) {
+        assert layout.labels[6] == "5-5" && layout.labels[54] == "9-5"
+        if replace_binding(layout, 0, 54, "KC_ENTER")? is .Some(changed) {
+            assert changed.labels[54] == "KC_ENTER"
+            if replace_binding(changed, 0, 54, "9-5")? is .Some(back) {
+                assert back.source == source
+            } else { assert false }
+        } else { assert false }
+    } else { assert false }
 }
 
 test "module rows stay separate from the 58 mirrored keys and opaque metadata survives" {

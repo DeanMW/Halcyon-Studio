@@ -12,7 +12,7 @@ fn replace_binding(layout: Layout, page: u64, id: u64, code: str) -> Option<Layo
     for row in 0..10 {
         for col in 0..6 {
             if profile_id(row.to_u8(), col.to_u8()) != .Some(id) { continue }
-            let vial_row = if row < 5 { row } else { row + 1 }
+            let vial_row = if layout.wide || row < 5 { row } else { row + 1 }
             let cell = matrix.index(vial_row)?.index(col)?
             if cell.as_str()? != old { return .None }
             let start = cell.offset()
