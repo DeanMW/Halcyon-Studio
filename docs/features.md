@@ -102,7 +102,7 @@ Optional features below are excluded.
 - [x] Start a key draft directly from the keyboard and keep it in a Studio project.
 - [ ] Restore keys on the keyboard from a saved Studio project. Simulated. Needs a hardware trial.
 - [x] Unlock and relock the keyboard from Studio when saving lighting. The owner confirmed it on the keyboard.
-- [ ] Test every physical switch and the encoder press in Studio. Simulated. Needs a hardware trial.
+- [x] Test every physical switch and the encoder press in Studio. The owner found no issues.
 - [ ] Import a copy of the original backup, show a difference preview and verify a round trip. Block writes that would silently discard settings.
 
 | Screenshot feature | Studio destination | Verification |
