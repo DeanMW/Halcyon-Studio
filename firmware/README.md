@@ -55,3 +55,16 @@ After installing both halves, reconnect USB on the left. Run `.\firmware\trial.p
 ### Layout compatibility after the trial
 
 Studio sync v1 uses a 10 by 11 matrix. The original installed firmware used 12 by 6. Studio opens both, preserving the imported shape when editing. For Vial restoration, match the export shape to the firmware. The [installation log](../docs/log.md#studio-sync-v1-installed) records the verified conversion. Check the target layout before loading any backup even when the keyboard UID matches.
+
+## Studio sync v1 storage budget
+
+The installed display and Rev 2 encoder builds have identical logical EEPROM boundaries. These values come from compiling the pinned nvm_dynamic_keymap.c with each variant's cflags.txt and inspecting the resulting constants. Addresses are decimal and inclusive.
+
+| Bytes | Purpose |
+| --- | --- |
+| 0-36 | QMK configuration |
+| 37-40 | VIA magic and layout options |
+| 41-3120 | Dynamic keymap, encoders and Vial settings |
+| 3121-4095 | 975 bytes reserved for macros |
+
+No logical EEPROM bytes are unallocated. This does not measure free physical flash. Increasing EECONFIG_USER_DATA_SIZE moves the VIA configuration and subsequent data. Reducing DYNAMIC_KEYMAP_EEPROM_MAX_ADDR would reduce macro capacity. Before changing either, check migration with populated macros and confirm that readback, rollback and power loss preserve existing bindings and settings. Studio project version 3 requires no firmware change.
