@@ -42,7 +42,7 @@ case "$mode" in
             grep -Fq 'random.randrange' "$root/util/build_id.py"
             printf 'print("#define BUILD_ID ((uint32_t)0x008259AD)")\n' > "$root/util/build_id.py"
             sed -i '/case vial_get_keyboard_id: {/i\        case 0x54: { extern void studio_art_command(uint8_t *, uint8_t); studio_art_command(msg, length); break; }
-                /studio_capabilities(msg + 13);/a\            if (studio_probe \&\& length >= 27) memcpy(msg + 23, "HSA2", 4);
+                /studio_capabilities(msg + 13);/a\            if (studio_probe \&\& length >= 27) memcpy(msg + 23, "HSA3", 4);
             ' "$vial"
             tft="$QMK_USERSPACE/users/halcyon_modules/splitkb/hlc_tft_display"
             python3 "$here/display_art.py" "$tft/studio_art.h"
@@ -98,9 +98,9 @@ for module in TFT_DISPLAY ENCODER ENCODER_REV2; do
     if [[ $mode == profile || $mode == display ]]; then
         require_symbol studio_profile_command
         require_symbol studio_profile_active
-        # Reject any image reaching the first profile sector.
+        # Reject any image reaching the drawing and lighting sectors.
         end=$(arm-none-eabi-objdump -h "$elf" | awk '$5 ~ /^10/ && /[0-9]/ {print $5, $3}' | while read -r addr size; do echo $((16#$addr + 16#$size)); done | sort -n | tail -1)
-        [[ -n $end && $end -le $((0x101fc000)) ]]
+        [[ -n $end && $end -le $((0x101fa000)) ]]
     fi
     arm-none-eabi-size "$elf"
     sha256sum "$name.uf2"

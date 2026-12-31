@@ -97,6 +97,14 @@ The art-v2 build advertises HSA2 at byte 23 of the extended Vial ID. A 32-byte r
 
 The art-v1 and rgb-v1 builds advertise HSA1. Their operation (1 to replace, 0 to read) is followed by 99 cells of 2-bit ink numbers, four per byte, low pair first, with the last two bits zero.
 
+### Startup drawing
+
+The art-v3 build advertises HSA3 and uses that tag in its reports. Operations 0-2 are unchanged. Operation 3 keeps the shown drawing for startup and is refused while the keyboard is locked. Operation 4 reads the kept copy by piece. Studio sends, shows, keeps, reads both copies back and locks the keyboard again.
+
+A record is HSPA, a 32-bit sequence number, the 312 artwork bytes and CRC32. Two 4 KiB sectors at 0x1fa000 and 0x1fb000 alternate, directly below the lighting sectors, which have not moved. The previous drawing survives an interrupted save. Sectors with unexpected contents are never erased. Identical saves are skipped. Without a valid record the lily is shown. The build now rejects images reaching 0x1fa000.
+
+The candidate is cached privately under .tools/experimental/art-v3. SHA-256 f9db5da82258841918f6507a76acbee3c383681fdda4e1102f742f7fbd1bdac7. The image ends at 0x1001b000. It has not been flashed. Going back to art-v2 is safe: it ignores the drawing sectors.
+
 ### Keeping key bindings across updates
 
 Vial gives each build a random ID and resets the stored keymap, encoder and macros when that ID changes. This caused every binding reset seen after flashing. Display builds now pin the ID to 0x008259AD, the value in rgb-v1 on the owner's left half, and the build fails if it is missing. Pick a new ID whenever the EEPROM layout changes, because old data would then be misread. A backup is still required before flashing.

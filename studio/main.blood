@@ -39,7 +39,7 @@ test "layout uses each profile ID once and keeps the inner and thumb keys in ord
     }
 }
 
-@derive(Copy, Eq) pub enum Msg { Key(u64), Paint(u32), GlowPaint(u32), Tune(Dial, u8, bool), KeysOn, GlowOn, Overlay(bool), Layer(u64), SelectAll, Clear, Undo, Inherit, SaveLighting, ConfirmLighting, CancelLighting, UnlockKeyboard, LightingPoll, Save, Load, Go(Section), Rotate, Ink(u32), Dot(u64, u64, bool), Lily, Blank, UndoArt, SendArt, ArtPoll, Refresh, Preview, Poll, Export, Page(u64), CopyKey, PasteKey, UndoKey, Assign(u64), Group(u64), Mod(u64), SaveKeys, ConfirmKeys, CancelKeys, KeysPoll, ReadKeys, ReadPoll, TestKeys, StartTest, StopTest, TestPoll, CloseSnapshot, EditSnapshot, Difference }
+@derive(Copy, Eq) pub enum Msg { Key(u64), Paint(u32), GlowPaint(u32), Tune(Dial, u8, bool), KeysOn, GlowOn, Overlay(bool), Layer(u64), SelectAll, Clear, Undo, Inherit, SaveLighting, ConfirmLighting, CancelLighting, UnlockKeyboard, LightingPoll, Save, Load, Go(Section), Rotate, Ink(u32), Dot(u64, u64, bool), Lily, Blank, UndoArt, SendArt, SaveArt, ConfirmArt, CancelArt, ArtPoll, Refresh, Preview, Poll, Export, Page(u64), CopyKey, PasteKey, UndoKey, Assign(u64), Group(u64), Mod(u64), SaveKeys, ConfirmKeys, CancelKeys, KeysPoll, ReadKeys, ReadPoll, TestKeys, StartTest, StopTest, TestPoll, CloseSnapshot, EditSnapshot, Difference }
 @derive(Copy, Eq) struct Palette {
     keys_on: bool = true
     glow_on: bool = true
@@ -71,7 +71,7 @@ struct State {
     landscape: bool = false
     display_layer: u64 = 0
     art: Artwork = Artwork {}
-    sending_art: bool = false
+    art_phase: ArtPhase = .Idle
     overlay: bool = false
 }
 
@@ -174,7 +174,7 @@ fn edit(mut s: State, move msg: Msg) {
         .Rotate => s.landscape = !s.landscape
         .Ink(i) => s.art.ink = i
         .Dot(_, _, _) | .Lily | .Blank | .UndoArt => draw_art(mut s, msg)
-        .SendArt | .ArtPoll => {}
+        .SendArt | .SaveArt | .ConfirmArt | .CancelArt | .ArtPoll => {}
         .Layer(i) => s.display_layer = i
         .SelectAll => {
             if s.section == .Lighting { for i in 0..58 { s.selected[i] = true } }
@@ -254,7 +254,7 @@ const PAGE_TITLES: [str; 4] = ["Keys", "Lighting", "Display", "Device"]
 
 fn sidebar(s: State, mut v: ui.View<Msg>, l: Look) {
     // Page and file changes wait until the keyboard is idle.
-    let idle = s.preview.phase == .Local && !s.snapshot.reading && !s.sending_art
+    let idle = s.preview.phase == .Local && !s.snapshot.reading && s.art_phase == .Idle
     v.col("sidebar", ui.Box { w: .Fixed(176.0), h: .Fill, gap: 4.0, style: l.sidebar }.with_pad_all(14.0)) { mut v =>
         v.text_box("brand", "Halcyon Studio", .Fill, .Fixed(34.0), l.heading)
         for i in 0..4 {
@@ -272,6 +272,7 @@ fn sidebar(s: State, mut v: ui.View<Msg>, l: Look) {
 
 fn draw(s: State, mut v: ui.View<Msg>) {
     let l = look(mut v)
+    if s.art_phase != .Idle && s.art_phase != .Sending { sheet(s, mut v, l) { mut v => art_dialog(s, mut v, l) }; return }
     if s.saving != .Idle { sheet(s, mut v, l) { mut v => lighting_dialog(s, mut v, l) }; return }
     if s.key_save.phase != .Idle { sheet(s, mut v, l) { mut v => keys_dialog(s, mut v, l) }; return }
     if s.check.phase == .Ask || s.check.phase == .Unlocking { sheet(s, mut v, l) { mut v => test_dialog(s, mut v, l) }; return }
@@ -389,7 +390,7 @@ pub fn main() -> u8 {
         if !gpu { let _ = Files.prepare_window() }
         let exit_code = ui.app.run("Halcyon Studio", 1140.0, 740.0, State { matches: Discovery.scan() }, draw,
             |mut s, move msg, mut cmds| {
-                if s.sending_art || msg == .SendArt || msg == .ArtPoll {
+                if s.art_phase != .Idle || msg == .SendArt || msg == .SaveArt || msg == .ArtPoll {
                     send_artwork(mut s, msg, mut cmds)
                 } else if s.check.phase != .Idle || msg == .TestKeys || msg == .TestPoll {
                     test_keys(mut s, msg, mut cmds)

@@ -47,11 +47,14 @@ fn tft(c: u32) -> ui.Color {
 }
 
 fn display_view(s: State, mut v: ui.View<Msg>, l: Look) {
-    let status = if s.sending_art { "Sending artwork..." } else { s.notice.clone() }
-    header(mut v, l, "Display", status, if s.matches == 1 && !s.sending_art { "Send to keyboard" } else { "" }, .SendArt)
+    let ready = s.matches == 1 && s.art_phase == .Idle
+    let status = if s.art_phase == .Sending { "Sending artwork..." } else { s.notice.clone() }
+    header(mut v, l, "Display", status, if ready { "Save to keyboard" } else { "" }, .SaveArt)
     v.row("tools", ui.Box { gap: 8.0, h: .Fixed(30.0), align: .Center }) { mut v =>
         layer_picker(mut v, l, 8, s.display_layer, |i| .Layer(i))
         push(mut v, "rotate", "Rotate preview", l.plain, .Rotate)
+        v.spacer("push", .Fill, .Fixed(1.0))
+        if ready { push(mut v, "sendArt", "Send to keyboard", l.plain, .SendArt) }
     }
     let cols = if s.landscape { 16u64 } else { 9u64 }
     let rows = if s.landscape { 9u64 } else { 16u64 }
@@ -116,7 +119,7 @@ fn display_view(s: State, mut v: ui.View<Msg>, l: Look) {
                 push(mut v, "lily", "Restore lily", l.plain, .Lily)
                 push(mut v, "blank", "Clear artwork", l.plain, .Blank)
             }
-            v.text("note", "Sent artwork is temporary: the lily returns after power loss. Save as... keeps your drawing in a file. The layer and rotation here only change this preview.", l.muted)
+            v.text("note", "Send shows the drawing until the keyboard loses power. Save to keyboard keeps it. Save as... keeps it in a file. The layer and rotation here only change this preview.", l.muted)
         }
     }
 }

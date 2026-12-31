@@ -26,8 +26,8 @@ static DWORD wait_result;
 #define CreateThread(a,b,fn,c,d,e) (fn(NULL), (void*)1)
 static struct { HANDLE thread, dev; } live, snapshot;
 static BYTE reply[33];
-static bool present, corrupt, dropped;
-static int support; // 0 no artwork, 1 four inks, 2 full colour
+static bool present, corrupt, dropped, lock_stuck, corrupt_kept;
+static int support; // 0 no artwork, 1 four inks, 2 full colour, 3 full colour with storage
 static BYTE old_art[25];
 static unsigned sends;
 static int inspect(BYTE *out, size_t n, HANDLE *dev) {
@@ -39,9 +39,12 @@ static int inspect(BYTE *out, size_t n, HANDLE *dev) {
     return 0;
 }
 static bool query(HANDLE dev, int cmd, int sub, int index, BYTE *r) {
-    assert(dev && cmd == 254 && !sub && index == 167);
+    assert(dev && cmd == 254);
     memset(r,0,32);
-    if (support) memcpy(r+23, support == 1 ? "HSA1" : "HSA2", 4);
+    if (sub == 5) { r[0] = art_unlocked; return true; }
+    if (sub == 8) { if (!lock_stuck) art_unlocked = false; return true; }
+    assert(!sub && index == 167);
+    if (support) { memcpy(r+23,"HSA",3); r[26] = '0' + support; }
     return true;
 }
 static bool transfer(HANDLE dev, bool sending, BYTE *p) {
@@ -54,8 +57,14 @@ static bool transfer(HANDLE dev, bool sending, BYTE *p) {
         assert(!memcmp(p+3,"HSA1",4) && p[7] < 2);
         if (p[7]) memcpy(old_art,p+8,25); else memcpy(reply+8,old_art,25);
         reply[7] |= 0x80;
-    } else studio_art_command(reply+1,32);
+    } else {
+        assert(p[6] == '0' + support && (support == 3 || p[7] < 3));
+        reply[6] = '3'; // The temporary part of format 2 is unchanged in format 3.
+        studio_art_command(reply+1,32);
+        reply[6] = p[6];
+    }
     if (corrupt && !p[7]) reply[20] ^= 1;
+    if (corrupt_kept && p[7] == 4) reply[20] ^= 1;
     return true;
 }
 static int studio_inspect(BYTE *o, size_t n) { (void)o; (void)n; abort(); }
@@ -65,17 +74,18 @@ sed -i '1i #include <stdlib.h>' "$work/test.c"
 sed -n '/^enum { LIGHT_OLD/p' "$root/studio/discovery.c" >> "$work/test.c"
 sed -n '/^static int send_art(/,$p' "$root/studio/discovery.c" >> "$work/test.c"
 cat >> "$work/test.c" <<'EOC'
-static int send(BYTE *p) {
-    assert(studio_lighting(5,p,LIGHT_SIZE) == 1);
+static int run(int action, BYTE *p) {
+    assert(studio_lighting(action,p,LIGHT_SIZE) == 1);
     int result = studio_lighting(0,p,LIGHT_SIZE);
     assert(!opened && !lighting.thread && !lighting.can_save);
     return result;
 }
+static int send(BYTE *p) { return run(5,p); }
 int main(void) {
     BYTE p[LIGHT_SIZE] = {0xe4};
     p[24] = 0x30;
     for (int i=0; i<99; ++i) { p[26+i*3] = i; p[27+i*3] = 255; p[28+i*3] = 200-i; }
-    assert(studio_lighting(5,p,25) == -1 && studio_lighting(6,p,LIGHT_SIZE) == -1);
+    assert(studio_lighting(5,p,25) == -1 && studio_lighting(7,p,LIGHT_SIZE) == -1);
     assert(send(p) == -1 && !sends);
     present = true;
     assert(send(p) == -2 && !sends && !custom_art);
@@ -106,7 +116,29 @@ int main(void) {
     wait_result = WAIT_OBJECT_0;
     assert(studio_lighting(0,p,LIGHT_SIZE) == 0 && artwork[0] == 50);
     assert(studio_lighting(3,p,LIGHT_SIZE) == -1); // Artwork never authorizes a lighting save.
-    puts("PASS artwork capability check, transfer, readback, corruption, lost reply, busy state and older firmware");
+    // Keeping a drawing needs storage support and an unlocked keyboard, then locks it again.
+    sends = 0;
+    assert(run(6,p) == -8 && !sends);
+    support = 3;
+    p[26] = 60;
+    assert(run(6,p) == -3 && !sends && !have_art && artwork[0] == 50);
+    assert(send(p) == 0 && artwork[0] == 60 && !have_art);
+    art_unlocked = true;
+    p[26] = 70;
+    sends = 0;
+    assert(run(6,p) == 0 && sends == 41 && have_art && !memcmp(kept_art,p+26,297) && !art_unlocked);
+    art_unlocked = lock_stuck = true;
+    assert(run(6,p) == 2 && art_unlocked);
+    lock_stuck = false;
+    corrupt_kept = true;
+    assert(run(6,p) == -4 && !art_unlocked);
+    corrupt_kept = false;
+    art_unlocked = true;
+    dropped = true;
+    p[26] = 80;
+    assert(run(6,p) == -4 && kept_art[0] == 70);
+    dropped = false;
+    puts("PASS artwork capability check, transfer, readback, corruption, lost reply, busy state, older firmware, verified save and relock");
 }
 EOC
 gcc -Wall -Wextra -Werror -std=c11 -I"$root/firmware" -I"$work" "$work/test.c" -o "$work/test"

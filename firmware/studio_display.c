@@ -11,13 +11,17 @@ static uint8_t last_digit = 255;
 enum { ART_CELLS = 99, ART_PIECE = 24, ART_PIECES = 13, ART_SIZE = ART_PIECE * ART_PIECES };
 _Static_assert(ART_SIZE == ART_CELLS * 3 + 15, "Artwork geometry");
 static uint8_t artwork[ART_SIZE], art_staged[ART_SIZE], art_parts;
-static bool custom_art;
+static bool custom_art, art_loaded;
+// Flash storage lives with the lighting profile in studio_profile.h.
+extern bool studio_art_save(const uint8_t *art);
+extern const uint8_t *studio_art_stored(void);
 
-// 99 row-major HSV cells, then 15 zero bytes, in 13 pieces of 24. FE 54 HSA2,
+// 99 row-major HSV cells, then 15 zero bytes, in 13 pieces of 24. FE 54 HSA3,
 // operation, piece, data. Operation 1 stages pieces in order, 2 shows them, 0 reads back.
-// Keep the physical layer digit outside the upload. No flash writes.
+// Operation 3 keeps the shown drawing for startup and needs an unlocked keyboard. 4 reads the
+// kept copy. The physical layer digit stays outside the upload.
 void studio_art_command(uint8_t *msg, uint8_t len) {
-    if (len != 32 || memcmp(msg + 2, "HSA2", 4)) return;
+    if (len != 32 || memcmp(msg + 2, "HSA3", 4)) return;
     uint8_t op = msg[6], piece = msg[7];
     if (op == 0 && custom_art && piece < ART_PIECES) {
         memcpy(msg + 8, artwork + piece * ART_PIECE, ART_PIECE);
@@ -36,6 +40,12 @@ void studio_art_command(uint8_t *msg, uint8_t len) {
             custom_art = true;
             last_digit = 255;
         }
+    } else if (op == 3) {
+        if (!custom_art || !studio_art_save(artwork)) return;
+    } else if (op == 4 && piece < ART_PIECES) {
+        const uint8_t *kept = studio_art_stored();
+        if (!kept) return;
+        memcpy(msg + 8, kept + piece * ART_PIECE, ART_PIECE);
     } else return;
     msg[6] |= 0x80;
 }
@@ -60,6 +70,14 @@ bool display_module_housekeeping_task_user(bool second_display) {
     if (second_display) {
         last_digit = 255;
         return true;
+    }
+    if (!art_loaded) {
+        art_loaded = true;
+        const uint8_t *kept = studio_art_stored();
+        if (kept && !custom_art) {
+            memcpy(artwork, kept, ART_SIZE);
+            custom_art = true;
+        }
     }
     uint8_t layer = get_highest_layer(layer_state | default_layer_state);
     if (layer >= 8) layer = 0;

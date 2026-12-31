@@ -3,6 +3,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 #define STUDIO_HOST_TEST
 #define LCD_WIDTH 135
 #define LCD_HEIGHT 240
@@ -33,6 +34,15 @@ static bool qp_surface_draw(int from, int to, int x, int y, bool full) {
     return !fail;
 }
 static bool qp_flush(int target) { return target == lcd; }
+// Stand-in for the flash record, which test_profile.c covers.
+static uint8_t kept_art[312];
+static bool have_art, art_unlocked;
+bool studio_art_save(const uint8_t *art) {
+    if (!art_unlocked) return false;
+    memcpy(kept_art, art, sizeof kept_art);
+    return have_art = true;
+}
+const uint8_t *studio_art_stored(void) { return have_art ? kept_art : NULL; }
 #include "studio_display.c"
 
 static void check(unsigned mask, unsigned layer) {
@@ -64,10 +74,10 @@ int main(void) {
     // Any colour per cell, shown only after every piece arrives in order.
     uint8_t cells[ART_SIZE] = {0};
     for (unsigned i=0; i<ART_CELLS; ++i) { cells[i*3] = i; cells[i*3+1] = 200; cells[i*3+2] = 255-i; }
-    uint8_t packet[32] = {254,84,'H','S','A','2'};
+    uint8_t packet[32] = {254,84,'H','S','A','3'};
 #define SEND(operation, index) (packet[6]=(operation), packet[7]=(index), studio_art_command(packet,32), packet[6] == ((operation)|0x80))
 #define LOAD(index) memcpy(packet+8, cells+(index)*ART_PIECE, ART_PIECE)
-    assert(!SEND(0,0) && !SEND(2,0) && !SEND(1,1) && !SEND(1,ART_PIECES) && !SEND(3,0));
+    assert(!SEND(0,0) && !SEND(2,0) && !SEND(1,1) && !SEND(1,ART_PIECES) && !SEND(3,0) && !SEND(4,0) && !SEND(5,0));
     for (unsigned i=0; i<ART_PIECES-1; ++i) { LOAD(i); assert(SEND(1,i)); }
     assert(!SEND(2,0) && !custom_art);
     cells[ART_SIZE-1] = 1;
@@ -90,6 +100,16 @@ int main(void) {
     layer_state = 4;
     assert(!display_module_housekeeping_task_user(false));
     assert(last_digit == 2 && screen[10][8] == 255-98);
-    puts("PASS TFT bounds, layers, wake, retry, full-colour artwork upload and readback");
+    // Keep it, then restart: the drawing replaces the lily without Studio.
+    assert(!SEND(3,0) && !SEND(4,0) && !have_art);
+    art_unlocked = true;
+    assert(SEND(3,0) && SEND(4,12) && !memcmp(packet+8, cells+12*ART_PIECE, ART_PIECE) && !SEND(4,ART_PIECES));
+    custom_art = art_loaded = false;
+    last_digit = 255;
+    memset(artwork, 0, sizeof artwork);
+    memset(hues, 0, sizeof hues);
+    assert(!display_module_housekeeping_task_user(false));
+    for (unsigned i=0; i<ART_CELLS; ++i) assert(hues[i/9][i%9] == i);
+    puts("PASS TFT bounds, layers, wake, retry, full-colour artwork upload, readback and startup drawing");
     return 0;
 }

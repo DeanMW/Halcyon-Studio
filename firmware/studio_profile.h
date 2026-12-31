@@ -13,12 +13,13 @@ _Static_assert(RGB_MATRIX_LED_COUNT == LEDS && PROFILE_SIZE == FRAME * 2 + 6 && 
 #    ifdef VIAL_INSECURE
 #        error "Profile storage requires Vial locking"
 #    endif
-#    define SLOT_BASE (WEAR_LEVELING_RP2040_FLASH_BASE - 2 * FLASH_SECTOR_SIZE)
-_Static_assert(SLOT_BASE == 0x1fc000 && FLASH_SECTOR_SIZE == 4096 && FLASH_PAGE_SIZE == 256, "Review flash layout");
-static const uint8_t *slot(unsigned n) {
+// Four sectors: 0-1 hold the drawing, 2-3 the lighting that earlier builds already use.
+#    define SLOT_BASE (WEAR_LEVELING_RP2040_FLASH_BASE - 4 * FLASH_SECTOR_SIZE)
+_Static_assert(SLOT_BASE == 0x1fa000 && FLASH_SECTOR_SIZE == 4096 && FLASH_PAGE_SIZE == 256, "Review flash layout");
+static const uint8_t *sector(unsigned n) {
     return (const uint8_t *)(XIP_BASE + SLOT_BASE + n * FLASH_SECTOR_SIZE);
 }
-static void write_slot(unsigned n, const uint8_t *page) {
+static void write_sector(unsigned n, const uint8_t *page) {
     uint32_t offset = SLOT_BASE + n * FLASH_SECTOR_SIZE;
     uint32_t irq = save_and_disable_interrupts();
     flash_range_erase(offset, FLASH_SECTOR_SIZE);
@@ -26,6 +27,10 @@ static void write_slot(unsigned n, const uint8_t *page) {
     restore_interrupts(irq);
 }
 #endif
+
+enum { ART_SLOTS = 0, LIGHT_SLOTS = 2 };
+static const uint8_t *slot(unsigned n) { return sector(LIGHT_SLOTS + n); }
+static void write_slot(unsigned n, const uint8_t *page) { write_sector(LIGHT_SLOTS + n, page); }
 
 static uint8_t saved[PROFILE_SIZE], staged[PROFILE_SIZE], parts;
 static int current = -1;
@@ -158,4 +163,47 @@ void studio_profile_command(uint8_t *msg, uint8_t len) {
         studio_profile_select(true);
         msg[7] = 1;
     }
+}
+
+// The startup drawing: HSPA, a 32-bit sequence number, the display's 312 artwork
+// bytes and CRC32. Two sectors alternate, so an interrupted save keeps the old one.
+enum { ART_BYTES = 312, ART_CHECK = 8 + ART_BYTES };
+_Static_assert(ART_CHECK + 4 <= RECORD_ROOM, "Artwork record");
+static bool valid_art(const uint8_t *p) {
+    return !memcmp(p, "HSPA", 4) && checksum(p, ART_CHECK) == word(p + ART_CHECK);
+}
+static int newest_art(void) {
+    const uint8_t *a = sector(ART_SLOTS), *b = sector(ART_SLOTS + 1);
+    if (!valid_art(b)) return valid_art(a) ? 0 : -1;
+    return !valid_art(a) || (int32_t)(word(b + 4) - word(a + 4)) > 0 ? 1 : 0;
+}
+const uint8_t *studio_art_stored(void) {
+    int n = newest_art();
+    return n < 0 ? NULL : sector(ART_SLOTS + n) + 8;
+}
+// Write only to a sector that is blank or holds nothing but our own record.
+static bool available_art(const uint8_t *p) {
+    unsigned i = ART_CHECK + 4;
+    for (; i < FLASH_SECTOR_SIZE; ++i) if (p[i] != 0xff) return false;
+    if (!memcmp(p, "HSPA", 4)) return true;
+    for (i = 0; i < 4 && p[i] == "HSPA"[i]; ++i) {}
+    for (; i < ART_CHECK + 4; ++i) if (p[i] != 0xff) return false;
+    return true;
+}
+bool studio_art_save(const uint8_t *art) {
+    if (!vial_unlocked || !is_keyboard_master()) return false;
+    int n = newest_art();
+    if (n >= 0 && !memcmp(sector(ART_SLOTS + n) + 8, art, ART_BYTES)) return true;
+    static uint8_t page[RECORD_ROOM];
+    memset(page, 0xff, sizeof page);
+    uint32_t seq = n < 0 ? 1 : word(sector(ART_SLOTS + n) + 4) + 1;
+    memcpy(page, "HSPA", 4);
+    memcpy(page + 4, &seq, 4);
+    memcpy(page + 8, art, ART_BYTES);
+    uint32_t crc = checksum(page, ART_CHECK);
+    memcpy(page + ART_CHECK, &crc, 4);
+    unsigned target = ART_SLOTS + (n == 0);
+    if (!available_art(sector(target))) return false;
+    write_sector(target, page);
+    return !memcmp(sector(target), page, sizeof page);
 }

@@ -326,3 +326,9 @@ Blood check, 58 tests, build, all five simulations and the firmware host tests p
 ## Full-colour artwork hardware trial
 
 Installed the checksum-verified art-v2 image on the left half only. With the build ID pinned, all 464 main labels and 24 encoder actions matched straight after the flash, the first update without a binding reset. Peer checks failed until USB was reconnected, as before. The owner then reported that everything works correctly. Artwork is still held in RAM on the keyboard and is lost at power off.
+
+## Keeping drawings
+
+The owner asked why drawings disappear at power off. They were held only in RAM. Studio profiles (version 5) now include the drawing, and Display has a Save to keyboard action that keeps it for startup. Send to keyboard stays as the quick temporary option. Failed sends and saves show a panel until dismissed.
+
+The firmware host tests cover locking, interruption at every byte of a record, unexpected sector contents, corruption and that the lighting record is untouched. The artwork simulation covers older firmware, both readbacks and relocking. Blood check, 60 tests, build, all five simulations and tests/ui.ps1 with -Keyboard passed. The art-v3 image was built and its UF2 structure checked. It has not been flashed, so saving a drawing on hardware is unverified.

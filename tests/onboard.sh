@@ -74,12 +74,12 @@ static int studio_inspect(BYTE *out, size_t n) {
 }
 EOF
 cat >> "$work/test.c" <<'EOF'
-static int send_art(const BYTE *p) { (void)p; assert(false); return -1; }
+static int send_art(const BYTE *p, BOOL save) { (void)p; (void)save; assert(false); return -1; }
 EOF
 sed -n '/^\/\/ GUI lighting transfer/,$p' "$root/studio/discovery.c" >> "$work/test.c"
 cat >> "$work/test.c" <<'EOF'
 int main(void) {
-    memset(flash, 255, sizeof flash);
+    memset(flash, 255, 2 * FLASH_SECTOR_SIZE);
     BYTE p[LIGHT_SIZE] = {0};
     memcpy(p,map_data,648);
     p[718] = 7; p[719] = 255; p[720] = 128;

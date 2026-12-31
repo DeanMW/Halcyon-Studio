@@ -35,7 +35,7 @@ Validate a file without opening the GUI with `.\studio\studio.exe --check-layout
 
 Open **Display** to draw on the 9 by 11 canvas. Click a square or drag across several. Pick any colour from the palette or mix one with the colour, strength and brightness sliders. **Undo** reverses a whole stroke. The **Layer** picker and **Rotate preview** change only the on-screen preview of the [135 by 240 TFT](https://splitkb.com/products/halcyon-tft-lcd-display-module), which is shown in RGB565 colours.
 
-**Send to keyboard** shows the drawing on the left screen and checks it by reading it back. It stays until power is lost, then the lily returns. Any colour needs the art-v2 [left-display firmware](firmware/README.md#left-display-trial). Earlier artwork firmware accepts only the lily's four colours, and Studio sends nothing else to it. **Save as...** keeps the drawing in your Studio profile with the lighting and keys.
+**Send to keyboard** shows the drawing on the left screen and checks it by reading it back. It stays until power is lost. **Save to keyboard** also keeps it as the startup drawing, after a confirmation and the same 5 and 6 key unlock as lighting. Saving needs the art-v3 firmware. Any colour needs art-v2 or later. See the [left-display firmware](firmware/README.md#left-display-trial) notes. Earlier artwork firmware accepts only the lily's four colours, and Studio sends nothing else to it. **Save as...** keeps the drawing in your Studio profile with the lighting and keys.
 
 ## Live keyboard lighting
 

@@ -153,6 +153,9 @@ fn pack_art(art: Artwork, mut packet: [u8]) {
 fn art_status(status: i32) -> str {
     match status {
         0 => "Artwork sent and verified. Clears on power loss."
+        2 => "Drawing saved, but the keyboard is still unlocked. Unplug it to lock."
+        -3 => "Keyboard locked. Nothing saved."
+        -8 => "Nothing saved. Keeping a drawing needs a keyboard firmware update. Send to keyboard still works."
         -2 => "This keyboard firmware cannot receive artwork."
         -7 => "Not sent. These colours need a keyboard firmware update. The lily's four colours work now."
         -4 => "Artwork transfer incomplete. Send again to retry."
@@ -160,21 +163,93 @@ fn art_status(status: i32) -> str {
     }
 }
 
+@derive(Copy, Eq) enum ArtPhase { Idle, Sending, Confirm, Saving, Locked, Unlocking, Failed }
+
 // One background transfer at a time. The draft stays fixed until it finishes.
+// Sending is temporary. Saving asks first, unlocks if needed and locks again.
 fn send_artwork(mut s: State, msg: Msg, mut cmds: ui.Cmds<Msg>) needs { Discovery } {
-    let packet: [u8; 1126] = [0; 1126]
+    let left: [u8; 1] = [0; 1]
     let action = 0i32
-    if !s.sending_art {
-        if msg != .SendArt || s.matches != 1 || s.section != .Display || s.saving != .Idle || s.preview.phase != .Local || s.snapshot.reading { return }
-        pack_art(s.art, mut packet)
-        action = 5
-    } else if msg != .ArtPoll { return }
+    if msg == .CancelArt && (s.art_phase == .Confirm || s.art_phase == .Locked) { s.notice = "Drawing not saved to the keyboard" }
+    if msg == .CancelArt && (s.art_phase == .Confirm || s.art_phase == .Locked || s.art_phase == .Failed) { s.art_phase = .Idle; return }
+    match s.art_phase {
+        .Idle => {
+            if s.matches != 1 || s.section != .Display || s.saving != .Idle || s.preview.phase != .Local || s.snapshot.reading { return }
+            if msg == .SaveArt { s.art_phase = .Confirm; return }
+            if msg != .SendArt { return }
+            s.art_phase = .Sending
+            action = 5
+        }
+        .Confirm => {
+            if msg != .ConfirmArt { return }
+            s.art_phase = .Saving
+            action = 6
+        }
+        .Locked => {
+            if msg != .UnlockKeyboard { return }
+            if Discovery.unlock(1, mut left) != 1 { s.art_phase = .Failed; s.notice = unlock_status(-1); return }
+            s.art_phase = .Unlocking
+            s.unlock_left = 0
+            cmds.after(std.time.millis(50), .ArtPoll)
+            return
+        }
+        .Unlocking => {
+            if msg != .ArtPoll { return }
+            let status = Discovery.unlock(0, mut left)
+            if status == 1 {
+                s.unlock_left = left[0].to_u64()
+                cmds.after(std.time.millis(50), .ArtPoll)
+                return
+            }
+            if status != 0 { s.art_phase = .Failed; s.notice = unlock_status(status); return }
+            s.art_phase = .Saving
+            action = 6
+        }
+        .Failed => return
+        .Sending | .Saving => { if msg != .ArtPoll { return } }
+    }
+    let packet: [u8; 1126] = [0; 1126]
+    if action != 0 { pack_art(s.art, mut packet) }
     let status = Discovery.lighting(action, mut packet)
-    s.sending_art = status == 1
-    if s.sending_art {
-        s.notice = "Sending artwork..."
-        cmds.after(std.time.millis(20), .ArtPoll)
-    } else { s.notice = art_status(status) }
+    if status == 1 { cmds.after(std.time.millis(20), .ArtPoll); return }
+    let saving = s.art_phase == .Saving
+    s.art_phase = art_result(saving, status)
+    s.notice = if saving && status == 0 { "Drawing saved and verified. Keyboard locked." } else { art_status(status) }
+}
+
+fn art_result(saving: bool, status: i32) -> ArtPhase {
+    if status == 0 { .Idle } else if saving && status == -3 { .Locked } else { .Failed }
+}
+
+fn art_dialog(s: State, mut v: ui.View<Msg>, l: Look) {
+    match s.art_phase {
+        .Confirm => {
+            v.text("question", "Save this drawing to the keyboard?", l.title)
+            v.text("scope", "It replaces the lily or any saved drawing and stays after power loss. The layer digit stays live. Keys and lighting are unchanged.", l.body)
+            v.text("unlock", "Keep USB in the left half. Studio will ask you to unlock the keyboard if needed.", l.muted)
+            choices(mut v, l, .CancelArt, "Save drawing", .ConfirmArt)
+        }
+        .Locked => {
+            v.text("question", "Unlock the keyboard to save?", l.title)
+            v.text("hold", "After you click Unlock and save, hold the 5 and 6 keys for about 8 seconds.", l.body)
+            v.text("pause", "The keyboard cannot type until this finishes. To stop partway, unplug it.", l.muted)
+            choices(mut v, l, .CancelArt, "Unlock and save", .UnlockKeyboard)
+        }
+        .Unlocking => unlock_progress(s.unlock_left, mut v, l)
+        .Failed => {
+            v.text("question", "The drawing needs attention", l.title)
+            v.text("problem", s.notice, l.body)
+            v.text("draft", "Your drawing is still open in Studio.", l.muted)
+            v.row("choices", ui.Box { justify: .End }) { mut v => push(mut v, "confirm", "OK", l.primary, .CancelArt) }
+        }
+        _ => v.text("progress", "Saving and verifying the drawing. Keep USB connected.", l.body)
+    }
+}
+
+test "only a locked keyboard offers to unlock, and problems stay on screen" {
+    assert art_result(true, 0) == .Idle && art_result(false, 0) == .Idle
+    assert art_result(true, -3) == .Locked && art_result(false, -3) == .Failed
+    for code in [-1i32, -2, -4, -7, -8, 2] { assert art_result(true, code) == .Failed && art_result(false, code) == .Failed }
 }
 
 test "drawing changes one cell and undo restores it without touching lighting" {
@@ -274,5 +349,5 @@ test "artwork packs both formats and marks inexact ink numbers" {
 
 test "transfer results never report an unverified send as success" {
     assert art_status(0) == "Artwork sent and verified. Clears on power loss."
-    for code in [-1i32, -2, -3, -4, -7] { assert art_status(code) != art_status(0) }
+    for code in [-1i32, -2, -3, -4, -7, -8, 2] { assert art_status(code) != art_status(0) }
 }

@@ -13,16 +13,17 @@ static HSV g_direct_mode_colors[68];
 static bool vial_unlocked, master = true;
 static unsigned layer_state, writes, limit = 512;
 #define FLASH_SECTOR_SIZE 4096
-static uint8_t flash[2][FLASH_SECTOR_SIZE];
+static uint8_t memory[4][FLASH_SECTOR_SIZE];
+static uint8_t (*const flash)[FLASH_SECTOR_SIZE] = memory + 2; // Lighting sectors
 static bool is_transport_connected(void) { return true; }
 static bool is_keyboard_master(void) { return master; }
 static void rgb_matrix_enable_noeeprom(void) {}
 static void rgb_matrix_mode_noeeprom(int m) { assert(m == 1); }
-static const uint8_t *slot(unsigned n) { return flash[n]; }
-static void write_slot(unsigned n, const uint8_t *page) {
+static const uint8_t *sector(unsigned n) { return memory[n]; }
+static void write_sector(unsigned n, const uint8_t *page) {
     ++writes;
-    memset(flash[n], 255, FLASH_SECTOR_SIZE);
-    memcpy(flash[n], page, limit);
+    memset(memory[n], 255, FLASH_SECTOR_SIZE);
+    memcpy(memory[n], page, limit);
 }
 #include "studio_profile.h"
 
@@ -55,7 +56,7 @@ static void old_record(uint8_t *p, uint32_t seq) {
 }
 int main(void) {
     assert(checksum((const uint8_t *)"123456789",9) == 0xcbf43926);
-    memset(flash, 255, sizeof flash);
+    memset(flash, 255, 2 * FLASH_SECTOR_SIZE);
     load_profile();
     assert(!active && !command(0,0,false) && !command(1,0,false));
     vial_unlocked = true;
@@ -104,7 +105,7 @@ int main(void) {
     assert(saved[0] == 0);
 
     // A version 1 record keeps its look, then alternates with new records.
-    memset(flash, 255, sizeof flash);
+    memset(flash, 255, 2 * FLASH_SECTOR_SIZE);
     old_record(flash[0], 6);
     old_record(flash[1], 7);
     flash[1][8] = 0x55;
@@ -131,6 +132,35 @@ int main(void) {
     assert(save(false) && current == 1 && !memcmp(flash[1], "HSP2", 4));
     load_profile();
     assert(saved[0] == 98);
-    puts("PASS profile validation, lock, layers, deduplication, interrupted writes, readback, recovery and version 1 upgrade");
+    // The drawing has its own sectors and never disturbs the lighting record.
+    uint8_t art[ART_BYTES], light[2 * FLASH_SECTOR_SIZE];
+    memcpy(light, flash, sizeof light);
+    memset(memory, 255, 2 * FLASH_SECTOR_SIZE);
+    for (unsigned i=0;i<ART_BYTES;++i) art[i] = i;
+    unsigned count = writes;
+    vial_unlocked = false;
+    assert(!studio_art_stored() && !studio_art_save(art) && writes == count);
+    vial_unlocked = true;
+    memory[0][4095] = 0;
+    assert(!studio_art_save(art) && writes == count);
+    memory[0][4095] = 255;
+    memory[0][9] = 0;
+    assert(!studio_art_save(art) && writes == count);
+    memory[0][9] = 255;
+    assert(studio_art_save(art) && studio_art_save(art) && writes == count + 1);
+    assert(!memcmp(studio_art_stored(), art, ART_BYTES));
+    art[0] = 77;
+    for (limit=0;limit<ART_CHECK+4;++limit) {
+        assert(!studio_art_save(art));
+        assert(studio_art_stored()[0] == 0);
+    }
+    limit = 512;
+    assert(studio_art_save(art) && studio_art_stored() == memory[1] + 8 && studio_art_stored()[0] == 77);
+    art[0] = 78;
+    assert(studio_art_save(art) && studio_art_stored() == memory[0] + 8);
+    memory[0][100] ^= 1;
+    assert(studio_art_stored()[0] == 77);
+    assert(!memcmp(light, flash, sizeof light));
+    puts("PASS profile validation, lock, layers, deduplication, interrupted writes, readback, recovery, version 1 upgrade and startup drawing");
     return 0;
 }

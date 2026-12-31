@@ -134,6 +134,8 @@ try {
         Invoke-Name 'Compare with keyboard'; Assert-Name 'Keyboard compared with your draft    /    0 key differences    /    1 encoder difference'
         Test-Page 'compare'
         Invoke-Name 'Back to editing'; Invoke-Name 'Undo binding'; Assert-Name 'Turn right    Vol +'; Invoke-Name 'Show layer 1'; Test-Page 'keys-layer-1'
+        Invoke-Name 'Display'; Invoke-Name 'Save to keyboard'; Assert-Name 'Save drawing'; Test-Page 'save-drawing'
+        Invoke-Name 'Cancel'; Assert-Name 'Drawing not saved to the keyboard'
         Invoke-Name 'Device'; Invoke-Name 'Test keys'; Assert-Name 'Unlock and test'; Test-Page 'key-test'
         Invoke-Name 'Cancel'; Assert-Name 'Key test cancelled'
     }
