@@ -88,3 +88,9 @@ Use `.\firmware\trial.ps1 -Layout .tools\sync-readback.vil -CheckProfileImages -
 Use the profile build environment and Python 3, then run `bash firmware/build.sh display`. This produces only the left TFT image. It retains the guarded profile and sync code. The right encoder stays on its current build. The generator reads Studio's indexed lily and digit tables. Quantum Painter draws the portrait image once and updates the 45 by 75 digit region on changes to the highest active layer. Wake and transfer failures trigger full repaint. The default vendor screen including lock indicators is replaced in this build. Rotation remains a desktop simulation.
 
 Before a physical trial, keep a current private Vial export and lighting file. Firmware changes may reset bindings. Recheck both against the hardware after boot. Verify orientation, digit visibility, stacked layers, release, wake, typing and lighting. The previous guarded TFT image remains the fallback.
+
+### Temporary artwork transfer
+
+The updated display build advertises HSA1 at byte 23 of the extended Vial ID. The original display-v1 image does not. A 32-byte report begins with FE 54, ASCII HSA1 and an operation (1 to replace artwork in RAM or 0 to read it back). Bytes 7-31 contain 99 row-major cells with four 2-bit indices per byte, low pair first. The last two bits must be zero. Bit 7 of the operation acknowledges success. Studio compares all 25 bytes after sending. The live digit stays independent and the lily returns after power loss.
+
+The first artwork candidate is cached privately under .tools/experimental/art-v1. SHA-256 e1ff525f0f004d7a3172687d45ff990a3a74d514e820350ffdf13602e8cf9048. The image ends at 0x1001ad00. No artwork storage is allocated in flash.

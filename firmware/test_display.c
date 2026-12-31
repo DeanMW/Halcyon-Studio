@@ -59,5 +59,26 @@ int main(void) {
     fail = false;
     check(2,1);
     assert(frames == 13 && display_module_housekeeping_task_user(true));
-    puts("PASS TFT bounds, eight layers, release, idle, wake, transfer retry");
+    uint8_t packet[32] = {254,84,'H','S','A','1',1,0xe4};
+    packet[31] = 0xff;
+    studio_art_command(packet,32);
+    assert(!custom_art && packet[6] == 1);
+    packet[31] = 0x30;
+    studio_art_command(packet,31);
+    assert(!custom_art);
+    studio_art_command(packet,32);
+    assert(custom_art && packet[6] == 0x81);
+    assert(!display_module_housekeeping_task_user(false));
+    assert(screen[0][0] == 38 && screen[0][1] == 237 && screen[0][2] == 205);
+    assert(screen[0][3] == 255 && screen[10][8] == 255 && last_digit == 1);
+    packet[6] = 1;
+    studio_art_command(packet,32);
+    assert(last_digit == 1);
+    memset(packet+6,0,26);
+    studio_art_command(packet,32);
+    assert(packet[6] == 0x80 && packet[7] == 0xe4 && packet[31] == 0x30);
+    layer_state = 4;
+    assert(!display_module_housekeeping_task_user(false));
+    assert(last_digit == 2 && screen[10][8] == 255);
+    puts("PASS TFT bounds, layers, wake, retry, artwork upload and readback");
 }

@@ -4,9 +4,36 @@
 #    include "hlc_tft_display.h"
 #endif
 #include "studio_art.h"
+#include <string.h>
 
 _Static_assert(LCD_WIDTH == 135 && LCD_HEIGHT == 240, "Portrait Halcyon TFT only");
 static uint8_t last_digit = 255;
+static uint8_t artwork[25];
+static bool custom_art;
+
+// 99 row-major cells, four 2-bit palette indices per byte, low pair first.
+// Keep the physical layer digit outside the upload. No flash writes.
+void studio_art_command(uint8_t *msg, uint8_t len) {
+    if (len != 32 || memcmp(msg + 2, "HSA1", 4)) return;
+    if (msg[6] == 1) {
+        if (msg[31] & 0xc0) return;
+        if (!custom_art || memcmp(artwork, msg + 7, sizeof artwork)) {
+            memcpy(artwork, msg + 7, sizeof artwork);
+            custom_art = true;
+            last_digit = 255;
+        }
+    } else if (msg[6] == 0 && custom_art) {
+        memcpy(msg + 7, artwork, sizeof artwork);
+    } else return;
+    msg[6] |= 0x80;
+}
+
+static uint8_t art_pixel(unsigned x, unsigned y) {
+    if (y >= 11) return 0;
+    if (!custom_art) return studio_LILY[y][x];
+    unsigned i = y * 9 + x;
+    return (artwork[i / 4] >> (2 * (i % 4))) & 3;
+}
 
 static bool tile(unsigned x, unsigned y, uint8_t ink) {
     // Quantum Painter uses 8-bit HSV. Studio previews the corresponding RGB565.
@@ -33,7 +60,7 @@ bool display_module_housekeeping_task_user(bool second_display) {
     if (full) {
         for (unsigned y = 0; y < 16; ++y)
             for (unsigned x = 0; x < 9; ++x)
-                if (!tile(x, y, y < 11 ? studio_LILY[y][x] : 0)) return false;
+                if (!tile(x, y, art_pixel(x, y))) return false;
     }
     for (unsigned y = 0; y < 5; ++y)
         for (unsigned x = 0; x < 3; ++x)

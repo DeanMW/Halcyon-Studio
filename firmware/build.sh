@@ -37,6 +37,9 @@ case "$mode" in
             ' "$root/quantum/vialrgb.c"
         fi
         if [[ $mode == display ]]; then
+            sed -i '/case vial_get_keyboard_id: {/i\        case 0x54: { extern void studio_art_command(uint8_t *, uint8_t); studio_art_command(msg, length); break; }
+                /studio_capabilities(msg + 13);/a\            if (studio_probe \&\& length >= 27) memcpy(msg + 23, "HSA1", 4);
+            ' "$vial"
             tft="$QMK_USERSPACE/users/halcyon_modules/splitkb/hlc_tft_display"
             python3 "$here/display_art.py" "$tft/studio_art.h"
             cp "$here/studio_display.c" "$tft/"
@@ -80,6 +83,7 @@ for module in TFT_DISPLAY ENCODER ENCODER_REV2; do
     if [[ $module == TFT_DISPLAY ]]; then
         require_symbol qp_st7789_make_spi_device
         if [[ $mode == display ]]; then
+            require_symbol studio_art_command
             require_symbol display_module_housekeeping_task_user
             require_symbol suspend_wakeup_init_user
         fi
