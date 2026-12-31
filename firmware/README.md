@@ -93,7 +93,15 @@ Before a physical trial, keep a current private Vial export and lighting file. F
 
 ### Temporary artwork transfer
 
-The updated display build advertises HSA1 at byte 23 of the extended Vial ID. The original display-v1 image does not. A 32-byte report begins with FE 54, ASCII HSA1 and an operation (1 to replace artwork in RAM or 0 to read it back). Bytes 7-31 contain 99 row-major cells with four 2-bit indices per byte, low pair first. The last two bits must be zero. Bit 7 of the operation acknowledges success. Studio compares all 25 bytes after sending. The live digit stays independent and the lily returns after power loss.
+The art-v2 build advertises HSA2 at byte 23 of the extended Vial ID. A 32-byte report is FE 54, ASCII HSA2, operation, piece and 24 data bytes. Operation 1 stages pieces 0-12 in order, 2 shows the staged drawing and 0 reads it back. The 312 bytes are 99 row-major HSV cells and 15 zero bytes. Bit 7 of the operation acknowledges success. An interrupted upload never reaches the screen. Studio compares every byte after sending. The live digit stays independent and the lily returns after power loss.
+
+The art-v1 and rgb-v1 builds advertise HSA1. Their operation (1 to replace, 0 to read) is followed by 99 cells of 2-bit ink numbers, four per byte, low pair first, with the last two bits zero.
+
+### Keeping key bindings across updates
+
+Vial gives each build a random ID and resets the stored keymap, encoder and macros when that ID changes. This caused every binding reset seen after flashing. Display builds now pin the ID to 0x008259AD, the value in rgb-v1 on the owner's left half, and the build fails if it is missing. Pick a new ID whenever the EEPROM layout changes, because old data would then be misread. A backup is still required before flashing.
+
+The candidate is cached privately under .tools/experimental/art-v2. SHA-256 d4ad1bd0ba16bb4a9640c1feb8157075c126b0fb294369091bd07ab29ea94739. The image ends at 0x1001ae00. It has not been flashed.
 
 The full-colour candidate is cached privately under .tools/experimental/rgb-v1. SHA-256 36b71574271024d0b6110d7fdeaf5db8bd98b96a47938e8e23c40105eb98f825. The image ends at 0x1001ae00. It keeps the artwork transfer. It is installed on the owner’s left half.
 

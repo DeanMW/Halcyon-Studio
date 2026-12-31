@@ -160,7 +160,7 @@ fn slider(mut v: ui.View<Msg>, l: Look, label: str, name: str, dial: Dial, value
                 }
             }
         }
-        let shown = if max == 100 { "$value%" } else if dial == .KeyHue || dial == .GlowHue { "${value * 360 / 256}°" } else { "${value * 100 / 255}%" }
+        let shown = if max == 100 { "$value%" } else if dial == .KeyHue || dial == .GlowHue || dial == .InkHue { "${value * 360 / 256}°" } else { "${value * 100 / 255}%" }
         v.text_box("value", shown, .Fixed(44.0), .Hug, l.muted)
     }
 }

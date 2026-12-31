@@ -22,14 +22,16 @@ const DIGITS: [[u8; 5]; 8] = [
     [5,5,7,1,1], [7,4,7,1,7], [7,4,7,5,7], [7,1,2,2,2]
 ]
 
-fn pixel(art: Artwork, x: u64, y: u64, layer: u64) -> u8 {
+const CELL: f32 = 28.0
+
+fn pixel(art: Artwork, x: u64, y: u64, layer: u64) -> u32 {
     if y < 11 { return art.cells[y][x] }
-    if x < 3 || x > 5 { return 0 }
+    if x < 3 || x > 5 { return NAVY }
     let bit = if x == 3 { 4u8 } else if x == 4 { 2u8 } else { 1u8 }
-    if DIGITS[layer][y - 11] / bit % 2 == 1 { 3u8 } else { 0u8 }
+    if DIGITS[layer][y - 11] / bit % 2 == 1 { CREAM } else { NAVY }
 }
 
-// Simulate RGB565 quantization locally. The keyboard receives palette indices.
+// Simulate RGB565 quantization locally. The keyboard receives HSV.
 fn pack565(r: u8, g: u8, b: u8) -> u16 {
     (r.to_u16() / 8) * 2048 + (g.to_u16() / 4) * 32 + b.to_u16() / 8
 }
@@ -39,24 +41,17 @@ fn preview_color(word: u16) -> ui.Color {
         ((word / 32 % 64) * 255 / 63).to_u8(), ((word % 32) * 255 / 31).to_u8(), 1.0)
 }
 
+fn tft(c: u32) -> ui.Color {
+    let part = hsv_rgb(hue_of(c), sat_of(c), value_of(c))
+    preview_color(pack565(part[0].to_u8(), part[1].to_u8(), part[2].to_u8()))
+}
+
 fn display_view(s: State, mut v: ui.View<Msg>, l: Look) {
     let status = if s.sending_art { "Sending artwork..." } else { s.notice.clone() }
     header(mut v, l, "Display", status, if s.matches == 1 && !s.sending_art { "Send to keyboard" } else { "" }, .SendArt)
     v.row("tools", ui.Box { gap: 8.0, h: .Fixed(30.0), align: .Center }) { mut v =>
         layer_picker(mut v, l, 8, s.display_layer, |i| .Layer(i))
         push(mut v, "rotate", "Rotate preview", l.plain, .Rotate)
-    }
-    let palette = [pack565(13, 21, 38), pack565(237, 114, 163),
-                   pack565(74, 205, 162), pack565(255, 237, 208)]
-    let styles = [ui.StyleId.none(); 4]
-    let swatches = [ui.StyleId.none(); 4]
-    for i in 0..4 {
-        let fill = preview_color(palette[i])
-        let text = if i == 0 { preview_color(65535) } else { preview_color(palette[0]) }
-        styles[i] = v.style(ui.Style { bg: .Some(fill) })
-        let chosen = s.art.ink.to_u64() == i
-        swatches[i] = v.style(ui.Style { bg: .Some(fill), radius: 8.0, color: .Some(text), pad: ui.Insets.xy(8.0, 9.0), font: ui.Font.aligned(12.0, 0, .Center),
-            border_w: if chosen { 3.0 } else { 1.0 }, border: .Some(rgb(if chosen { ACCENT } else { 0x636366 })) })
     }
     let cols = if s.landscape { 16u64 } else { 9u64 }
     let rows = if s.landscape { 9u64 } else { 16u64 }
@@ -67,21 +62,55 @@ fn display_view(s: State, mut v: ui.View<Msg>, l: Look) {
                     for col in 0..cols {
                         let x = if s.landscape { row } else { col }
                         let y = if s.landscape { 15 - col } else { row }
-                        let ink = pixel(s.art, x, y, s.display_layer).to_u64()
+                        let c = pixel(s.art, x, y, s.display_layer)
+                        let fill = v.style(ui.Style { bg: .Some(tft(c)), hover_bg: .Some(tft(c)), pressed_bg: .Some(tft(c)) })
                         if y < 11 {
-                            v.button_box("px$col", "", .Fixed(24.0), .Fixed(24.0), styles[ink], .Dot(x, y))
-                            v.describe_label("Row ${y + 1}, column ${x + 1}, ${INKS[ink]}")
-                        } else { v.rect("px$col", ui.Box.fixed(24.0, 24.0).with_style(styles[ink])) }
+                            v.button_box("px$col", "", .Fixed(CELL), .Fixed(CELL), fill, .Dot(x, y, true))
+                            v.describe_label("Row ${y + 1}, column ${x + 1}, ${colour_name(c)}")
+                            v.on_drag(|ev: ui.DragEvent| -> Option<Msg> {
+                                if ev.kind is .Cancel || ev.kind is .End { return .None }
+                                .Some(drag_cell(s.landscape, x, y, ev.x - ev.rect.x, ev.y - ev.rect.y, ev.kind is .Start))
+                            })
+                        } else { v.rect("px$col", ui.Box.fixed(CELL, CELL).with_style(fill)) }
                     }
                 }
             }
         }
         v.col("inspector", ui.Box { w: .Fixed(420.0), gap: 12.0, style: l.card }) { mut v =>
             v.text("artTitle", "Artwork", l.heading)
-            v.text("ink", "Drawing with ${INKS[s.art.ink.to_u64()]}. Click a square to colour it.", l.body)
-            v.row("inks", ui.Box { gap: 8.0 }) { mut v =>
-                for i in 0..4 { v.button_box("ink$i", INKS[i], .Fixed(84.0), .Fixed(36.0), swatches[i], .Ink(i.to_u8())) }
+            v.row("inkRow", ui.Box { gap: 10.0, h: .Fixed(28.0), align: .Center }) { mut v =>
+                let now = v.style(ui.Style { bg: .Some(tft(s.art.ink)), radius: 7.0, border_w: 1.0, border: .Some(rgb(0x8e8e93)) })
+                v.rect("inkNow", ui.Box { w: .Fixed(44.0), h: .Fixed(28.0), style: now })
+                v.text_box("ink", "Drawing with ${colour_name(s.art.ink)}. Click or drag on the canvas.", .Fill, .Hug, l.body)
             }
+            v.col("palette", ui.Box { gap: 5.0 }) { mut v =>
+                for row in 0..5 {
+                    v.row("shade$row", ui.Box { gap: 5.0 }) { mut v =>
+                        for col in 0..12 {
+                            let c = swatch(row, col)
+                            let chosen = c == s.art.ink
+                            let dot = v.style(ui.Style { bg: .Some(tft(c)), radius: 6.0, pad: ui.Insets.zero(), border_w: if chosen { 3.0 } else { 1.0 }, border: .Some(rgb(if chosen { TEXT } else { 0x545458 })) })
+                            v.button_box("ink$col", "", .Fixed(27.0), .Fixed(27.0), dot, .Ink(c))
+                            v.describe_label(swatch_name(row, col))
+                            v.describe(if chosen { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
+                        }
+                    }
+                }
+            }
+            let hues = [rgb(0); 48]
+            let sats = hues
+            let values = hues
+            let h = hue_of(s.art.ink)
+            let sat = sat_of(s.art.ink)
+            for i in 0..48 {
+                let at = i.to_u32() * 255 / 47
+                hues[i] = hsv(at, 255, 255)
+                sats[i] = hsv(h, at, 255)
+                values[i] = hsv(h, sat, at)
+            }
+            slider(mut v, l, "Colour", "Drawing colour", .InkHue, h.to_u64(), 255, hues)
+            slider(mut v, l, "Strength", "Drawing colour strength", .InkSat, sat.to_u64(), 255, sats)
+            slider(mut v, l, "Brightness", "Drawing brightness", .InkValue, value_of(s.art.ink).to_u64(), 255, values)
             v.row("artTools", ui.Box { gap: 8.0 }) { mut v =>
                 push(mut v, "undoArt", "Undo", l.plain, .UndoArt)
                 push(mut v, "lily", "Restore lily", l.plain, .Lily)
@@ -107,10 +136,10 @@ test "display layer changes leave lighting and artwork intact" {
     edit(mut s, .Go(.Display))
     edit(mut s, .Rotate)
     assert s.landscape && s.section == .Display
-    assert pixel(s.art, 5, 12, s.display_layer) == 3
+    assert pixel(s.art, 5, 12, s.display_layer) == CREAM
     edit(mut s, .Layer(1))
-    assert pixel(s.art, 5, 12, s.display_layer) == 0
-    assert pixel(s.art, 4, 12, s.display_layer) == 3
+    assert pixel(s.art, 5, 12, s.display_layer) == NAVY
+    assert pixel(s.art, 4, 12, s.display_layer) == CREAM
     for y in 0..11 {
         for x in 0..9 { assert pixel(s.art, x, y, 0) == pixel(s.art, x, y, 7) }
     }

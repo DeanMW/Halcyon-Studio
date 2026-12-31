@@ -312,3 +312,13 @@ The owner confirmed live preview with custom colours on art-v1. Installed the ch
 Follow-up read-only checks passed pairing 5 out of 5, matched all 464 main labels and 24 encoder actions, found the keyboard locked and found HSP2 advertised. The stored colours differ from the old lighting profile as expected. They were not compared with a saved copy of the new design.
 
 The owner had missed the status line when the older firmware refused a custom colour. A lighting save that fails now stays on screen until dismissed. The inspector also names onboard format 2.
+
+## Drag drawing and full-colour artwork
+
+The owner asked to draw by dragging and to use any colour. A stroke now follows the mouse, fills gaps left by fast movement, lifts at the canvas edge and undoes in one step. The canvas squares grew from 24 to 28 points. The Display page has 60 named colours and three sliders. Mixed colours are shown as RGB hex.
+
+Artwork cells are now 24-bit HSV. The HSA2 transfer stages 13 pieces before anything is shown. On HSA1 firmware Studio still sends drawings that use only the lily's four colours and otherwise sends nothing. Studio now uses the firmware's integer HSV conversion for previews.
+
+Found the cause of the binding resets after each flash: Vial's random build ID. Display builds now keep the installed ID. The effect on hardware is unverified.
+
+Blood check, 58 tests, build, all five simulations and the firmware host tests passed. tests/ui.ps1 with -Keyboard passed, including two posted mouse moves drawing nine squares without a gap. The art-v2 image was built and its UF2 structure checked. It has not been flashed. Selection p95 was 15.55 ms with 113 MiB working set and no idle CPU over five seconds.

@@ -9,7 +9,7 @@
 enum { lcd_surface = 1, lcd = 2 };
 static unsigned layer_state, default_layer_state = 1, tiles, frames;
 static bool fail;
-static uint8_t screen[16][9];
+static uint8_t screen[16][9], hues[16][9];
 static uint8_t get_highest_layer(unsigned mask) {
     uint8_t result = 0;
     while (mask >>= 1) ++result;
@@ -18,7 +18,9 @@ static uint8_t get_highest_layer(unsigned mask) {
 static bool qp_rect(int surface, unsigned x, unsigned y, unsigned r, unsigned b,
                     uint8_t h, uint8_t s, uint8_t v, bool fill) {
     assert(surface == lcd_surface && r < LCD_WIDTH && b < LCD_HEIGHT && fill);
-    assert(r == x+14 && b == y+14 && x%15 == 0 && y%15 == 0 && h && s);
+    assert(r == x+14 && b == y+14 && x%15 == 0 && y%15 == 0);
+    (void)s;
+    hues[y/15][x/15] = h;
     screen[y/15][x/15] = v;
     ++tiles;
     return true;
@@ -59,27 +61,35 @@ int main(void) {
     fail = false;
     check(2,1);
     assert(frames == 13 && display_module_housekeeping_task_user(true));
-    uint8_t packet[32] = {254,84,'H','S','A','1',1,0xe4};
-    packet[31] = 0xff;
-    studio_art_command(packet,32);
-    assert(!custom_art && packet[6] == 1);
-    packet[31] = 0x30;
+    // Any colour per cell, shown only after every piece arrives in order.
+    uint8_t cells[ART_SIZE] = {0};
+    for (unsigned i=0; i<ART_CELLS; ++i) { cells[i*3] = i; cells[i*3+1] = 200; cells[i*3+2] = 255-i; }
+    uint8_t packet[32] = {254,84,'H','S','A','2'};
+#define SEND(operation, index) (packet[6]=(operation), packet[7]=(index), studio_art_command(packet,32), packet[6] == ((operation)|0x80))
+#define LOAD(index) memcpy(packet+8, cells+(index)*ART_PIECE, ART_PIECE)
+    assert(!SEND(0,0) && !SEND(2,0) && !SEND(1,1) && !SEND(1,ART_PIECES) && !SEND(3,0));
+    for (unsigned i=0; i<ART_PIECES-1; ++i) { LOAD(i); assert(SEND(1,i)); }
+    assert(!SEND(2,0) && !custom_art);
+    cells[ART_SIZE-1] = 1;
+    for (unsigned i=0; i<ART_PIECES; ++i) { LOAD(i); assert(SEND(1,i)); }
+    assert(!SEND(2,0) && !custom_art);
+    cells[ART_SIZE-1] = 0;
+    for (unsigned i=0; i<ART_PIECES; ++i) { LOAD(i); assert(SEND(1,i)); }
+    packet[6] = 2;
     studio_art_command(packet,31);
-    assert(!custom_art);
-    studio_art_command(packet,32);
-    assert(custom_art && packet[6] == 0x81);
+    assert(!custom_art && SEND(2,0) && custom_art);
     assert(!display_module_housekeeping_task_user(false));
-    assert(screen[0][0] == 38 && screen[0][1] == 237 && screen[0][2] == 205);
-    assert(screen[0][3] == 255 && screen[10][8] == 255 && last_digit == 1);
-    packet[6] = 1;
-    studio_art_command(packet,32);
-    assert(last_digit == 1);
-    memset(packet+6,0,26);
-    studio_art_command(packet,32);
-    assert(packet[6] == 0x80 && packet[7] == 0xe4 && packet[31] == 0x30);
+    for (unsigned i=0; i<ART_CELLS; ++i) assert(hues[i/9][i%9] == i && screen[i/9][i%9] == 255-i);
+    assert(last_digit == 1 && screen[11][0] == 38);
+    for (unsigned i=0; i<ART_PIECES; ++i) { LOAD(i); assert(SEND(1,i)); }
+    assert(SEND(2,0) && last_digit == 1);
+    for (unsigned i=0; i<ART_PIECES; ++i) {
+        memset(packet+8,0,24);
+        assert(SEND(0,i) && !memcmp(packet+8, cells+i*ART_PIECE, ART_PIECE));
+    }
     layer_state = 4;
     assert(!display_module_housekeeping_task_user(false));
-    assert(last_digit == 2 && screen[10][8] == 255);
-    puts("PASS TFT bounds, layers, wake, retry, artwork upload and readback");
+    assert(last_digit == 2 && screen[10][8] == 255-98);
+    puts("PASS TFT bounds, layers, wake, retry, full-colour artwork upload and readback");
     return 0;
 }

@@ -47,17 +47,27 @@ function Invoke-Name($name) {
     throw "Cannot press: $name"
 }
 function Assert-Name($name) { [void](Wait-Name $name) }
+function Drag-Mouse($x1, $y1, $x2, $y2, $steps) {
+    $h = $app.MainWindowHandle
+    [StudioWindow]::Mouse($h, 0x200, $false, $x1, $y1)
+    [StudioWindow]::Mouse($h, 0x201, $true, $x1, $y1)
+    foreach ($i in 1..$steps) {
+        [StudioWindow]::Mouse($h, 0x200, $true, $x1 + ($x2 - $x1) * $i / $steps, $y1 + ($y2 - $y1) * $i / $steps)
+        Start-Sleep -Milliseconds 15
+    }
+    [StudioWindow]::Mouse($h, 0x202, $false, $x2, $y2)
+}
 # Drag a slider from one position to another, 0 to 1 across its width.
 function Move-Slider($name, $from, $to) {
     $r = (Wait-Name $name).Current.BoundingRectangle
     $y = $r.Top + $r.Height / 2
-    [StudioWindow]::Mouse($app.MainWindowHandle, 0x200, $false, $r.Left + $r.Width * $from, $y)
-    [StudioWindow]::Mouse($app.MainWindowHandle, 0x201, $true, $r.Left + $r.Width * $from, $y)
-    foreach ($i in 1..10) {
-        [StudioWindow]::Mouse($app.MainWindowHandle, 0x200, $true, $r.Left + $r.Width * ($from + ($to - $from) * $i / 10), $y)
-        Start-Sleep -Milliseconds 15
-    }
-    [StudioWindow]::Mouse($app.MainWindowHandle, 0x202, $false, $r.Left + $r.Width * $to, $y)
+    Drag-Mouse ($r.Left + $r.Width * $from) $y ($r.Left + $r.Width * $to) $y 10
+}
+# Draw from the centre of one named square to the centre of another.
+function Draw-Line($from, $to, $steps) {
+    $a = (Wait-Name $from).Current.BoundingRectangle
+    $b = (Wait-Name $to).Current.BoundingRectangle
+    Drag-Mouse ($a.Left + $a.Width / 2) ($a.Top + $a.Height / 2) ($b.Left + $b.Width / 2) ($b.Top + $b.Height / 2) $steps
 }
 # Every button must fit inside the window.
 function Test-Page($label) {
@@ -104,6 +114,12 @@ try {
     Invoke-Name 'Display'; Invoke-Name 'Cream'; Invoke-Name 'Row 1, column 1, Navy'; Assert-Name 'Row 1, column 1, Cream'
     Test-Page 'display'
     Invoke-Name 'Undo'; Assert-Name 'Row 1, column 1, Navy'
+    # Two mouse moves cross nine squares, so any gap in the line would show.
+    Invoke-Name 'Orange'; Draw-Line 'Row 1, column 1, Navy' 'Row 1, column 9, Navy' 2
+    foreach ($i in 1..9) { Assert-Name "Row 1, column $i, Orange" }
+    Move-Slider 'Drawing brightness' 0.95 0.5; Draw-Line 'Row 11, column 1, Navy' 'Row 11, column 9, Navy' 4
+    Test-Page 'display-drawn'
+    Invoke-Name 'Undo'; Assert-Name 'Row 11, column 5, Navy'; Assert-Name 'Row 1, column 5, Orange'
     Invoke-Name 'Show layer 3'; Invoke-Name 'Rotate preview'; Test-Page 'display-landscape'; Invoke-Name 'Device'; Assert-Name 'Refresh devices'
     Test-Page 'device'
     Invoke-Name 'Keys'

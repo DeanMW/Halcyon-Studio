@@ -1,24 +1,117 @@
 namespace studio
 
-// Local 9 by 11 draft using the display's four palette indices.
+// Local 9 by 11 draft. A cell is 0xHHSSVV like a light, using the full 0-255 value range.
 // The live layer digit below it is drawn by the firmware and is never sent.
-const INKS: [str; 4] = ["Navy", "Pink", "Green", "Cream"]
+const NAVY: u32 = 0x9ca826
+const CREAM: u32 = 0x1a2fff
+const INKS: [u32; 4] = [NAVY, 0xf284ed, 0x72a3cd, CREAM]
+const INK_NAMES: [str; 4] = ["Navy", "Lily pink", "Lily green", "Cream"]
+const HUE_NAMES: [str; 12] = ["Red", "Orange", "Yellow", "Lime", "Green", "Mint", "Cyan", "Sky", "Blue", "Purple", "Magenta", "Rose"]
+const SHADES: [str; 4] = ["Light ", "", "Deep ", "Dark "]
+const SHADE_SV: [u32; 4] = [0x6eff, 0xffff, 0xffa5, 0xff50]
+const GREYS: [str; 8] = ["White", "Grey 85%", "Grey 70%", "Grey 55%", "Grey 40%", "Grey 25%", "Grey 12%", "Black"]
+const GREY_VALUES: [u32; 8] = [255, 217, 178, 140, 102, 64, 31, 0]
 
 @derive(Copy, Eq) struct Artwork {
-    ink: u8 = 1
-    cells: [[u8; 9]; 11] = LILY
-    previous: Option<[[u8; 9]; 11]> = .None
+    ink: u32 = 0xf284ed
+    cells: [[u32; 9]; 11] = lily()
+    previous: Option<[[u32; 9]; 11]> = .None
+    anchor: [[u32; 9]; 11] = [[NAVY; 9]; 11]
+    last: Option<[u64; 2]> = .None
+}
+
+fn lily() -> [[u32; 9]; 11] {
+    let cells: [[u32; 9]; 11] = [[NAVY; 9]; 11]
+    for y in 0..11 { for x in 0..9 { cells[y][x] = INKS[LILY[y][x].to_u64()] } }
+    cells
+}
+
+// Palette rows 0-3 are shades of 12 hues. Row 4 holds greys, then the lily's own colours.
+fn swatch(row: u64, col: u64) -> u32 {
+    if row < 4 { return col.to_u32() * 21 * 65536 + SHADE_SV[row] }
+    if col < 8 { GREY_VALUES[col] } else { INKS[col - 8] }
+}
+
+fn swatch_name(row: u64, col: u64) -> str {
+    if row < 4 { return "${SHADES[row]}${HUE_NAMES[col]}" }
+    if col < 8 { GREYS[col].clone() } else { INK_NAMES[col - 8].clone() }
+}
+
+fn hex2(n: u32) -> str {
+    let digits = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "A", "B", "C", "D", "E", "F"]
+    "${digits[(n / 16).to_u64()]}${digits[(n % 16).to_u64()]}"
+}
+
+fn hex_code(c: u32) -> str {
+    let part = hsv_rgb(hue_of(c), sat_of(c), value_of(c))
+    "#${hex2(part[0])}${hex2(part[1])}${hex2(part[2])}"
+}
+
+// Palette colours have names. Anything mixed with the sliders is shown as RGB.
+fn colour_name(c: u32) -> str {
+    for row in 0..5 { for col in 0..12 { if swatch(row, col) == c { return swatch_name(row, col) } } }
+    hex_code(c)
+}
+
+fn tune_ink(mut s: State, msg: Msg, value: u8) {
+    let .Tune(dial, _, _) = msg else { return }
+    let n = value.to_u32()
+    let h = hue_of(s.art.ink)
+    let sat = sat_of(s.art.ink)
+    let v = value_of(s.art.ink)
+    // Moving hue or strength from black or grey should show a colour straight away.
+    if dial != .InkValue && v == 0 { v = 255 }
+    match dial {
+        .InkHue => { h = n; if sat == 0 { sat = 255 } }
+        .InkSat => sat = n
+        _ => v = n
+    }
+    s.art.ink = h * 65536 + sat * 256 + v
+}
+
+// Which cell a drag has reached, from the pressed cell and the distance moved.
+// Anything outside the canvas returns an impossible cell, which lifts the pen.
+fn drag_cell(landscape: bool, x: u64, y: u64, dx: f32, dy: f32, fresh: bool) -> Msg {
+    let across = std.f32.floor(dx / CELL).to_i64()
+    let down = std.f32.floor(dy / CELL).to_i64()
+    let nx = x.to_i64() + if landscape { down } else { across }
+    let ny = if landscape { y.to_i64() - across } else { y.to_i64() + down }
+    if nx < 0 || nx > 8 || ny < 0 || ny > 10 { return .Dot(99, 99, false) }
+    .Dot(nx.to_u64(), ny.to_u64(), fresh)
+}
+
+// Fill the straight line from the last cell, so a fast drag leaves no gaps.
+fn stroke(mut cells: [[u32; 9]; 11], from: [u64; 2], x: u64, y: u64, ink: u32) {
+    let ax = from[0].to_i64()
+    let ay = from[1].to_i64()
+    let dx = x.to_i64() - ax
+    let dy = y.to_i64() - ay
+    let wide = if dx < 0 { -dx } else { dx }
+    let tall = if dy < 0 { -dy } else { dy }
+    let steps = if wide > tall { wide } else { tall }
+    if steps == 0 { cells[y][x] = ink; return }
+    for i in 0..steps + 1 {
+        // Adding a large multiple keeps the rounding symmetric for negative steps.
+        let px = ax + (dx * i * 2 + steps + steps * 2000) / (steps * 2) - 1000
+        let py = ay + (dy * i * 2 + steps + steps * 2000) / (steps * 2) - 1000
+        cells[py.to_u64()][px.to_u64()] = ink
+    }
 }
 
 fn draw_art(mut s: State, msg: Msg) {
     let next = s.art.cells
+    let fresh = true
     match msg {
-        .Dot(x, y) => {
-            if x >= 9 || y >= 11 { return }
-            next[y][x] = s.art.ink
+        .Dot(x, y, start) => {
+            if x >= 9 || y >= 11 { s.art.last = .None; return }
+            fresh = start
+            let from = [x, y]
+            if !start { if s.art.last is .Some(old) { from = old } }
+            stroke(mut next, from, x, y, s.art.ink)
+            s.art.last = .Some([x, y])
         }
-        .Lily => next = LILY
-        .Blank => next = [[0; 9]; 11]
+        .Lily => next = lily()
+        .Blank => next = [[NAVY; 9]; 11]
         .UndoArt => {
             if s.art.previous is .Some(old) { s.art.cells = old; s.notice = "Artwork undo applied" }
             s.art.previous = .None
@@ -26,28 +119,42 @@ fn draw_art(mut s: State, msg: Msg) {
         }
         _ => return
     }
+    // One undo step covers the whole stroke, even if it starts on a matching cell.
+    if fresh { s.art.anchor = s.art.cells }
     if next == s.art.cells { return }
-    s.art.previous = .Some(s.art.cells)
+    s.art.previous = .Some(s.art.anchor)
     s.art.cells = next
     s.notice = "Artwork changed"
 }
 
-// Row-major cells, four per byte, low pair first. The last two bits stay zero.
+// Older firmware takes 99 two-bit ink numbers, low pair first, with the last two bits zero.
+// Byte 25 says whether those are exact. Then come 99 HSV cells for full-colour firmware.
 fn pack_art(art: Artwork, mut packet: [u8]) {
-    for i in 0..25 { packet[i] = 0 }
+    for i in 0..26 { packet[i] = 0 }
     let shift: [u8; 4] = [1, 4, 16, 64]
+    let exact = true
     for y in 0..11 {
         for x in 0..9 {
             let i = y * 9 + x
-            packet[i / 4] += art.cells[y][x] * shift[i % 4]
+            let c = art.cells[y][x]
+            let found = false
+            for n in 0..4 {
+                if INKS[n] == c { packet[i / 4] += n.to_u8() * shift[i % 4]; found = true }
+            }
+            if !found { exact = false }
+            packet[26 + i * 3] = hue_of(c).to_u8()
+            packet[27 + i * 3] = sat_of(c).to_u8()
+            packet[28 + i * 3] = value_of(c).to_u8()
         }
     }
+    packet[25] = if exact { 1 } else { 0 }
 }
 
 fn art_status(status: i32) -> str {
     match status {
         0 => "Artwork sent and verified. Clears on power loss."
         -2 => "This keyboard firmware cannot receive artwork."
+        -7 => "Not sent. These colours need a keyboard firmware update. The lily's four colours work now."
         -4 => "Artwork transfer incomplete. Send again to retry."
         _ => "Keyboard unavailable. Artwork not sent."
     }
@@ -73,53 +180,99 @@ fn send_artwork(mut s: State, msg: Msg, mut cmds: ui.Cmds<Msg>) needs { Discover
 test "drawing changes one cell and undo restores it without touching lighting" {
     let s = State {}
     let colors = s.colors
-    edit(mut s, .Ink(3))
-    edit(mut s, .Dot(8, 10))
-    assert s.art.cells[10][8] == 3 && s.art.cells[1][4] == 1
-    assert pixel(s.art, 8, 10, 0) == 3
+    edit(mut s, .Ink(CREAM))
+    edit(mut s, .Dot(8, 10, true))
+    assert s.art.cells[10][8] == CREAM && pixel(s.art, 8, 10, 0) == CREAM
     // Repeating the same cell must not consume the undo step.
-    edit(mut s, .Dot(8, 10))
+    edit(mut s, .Dot(8, 10, true))
     edit(mut s, .UndoArt)
-    assert s.art.cells == LILY && s.colors == colors
+    assert s.art.cells == lily() && s.colors == colors
     edit(mut s, .UndoArt)
-    assert s.art.cells == LILY
+    assert s.art.cells == lily()
+}
+
+test "a fast drag draws an unbroken line and undoes in one step" {
+    let s = State {}
+    edit(mut s, .Blank)
+    edit(mut s, .Ink(0x55ffff))
+    edit(mut s, .Dot(0, 0, true))
+    edit(mut s, .Dot(8, 0, false))
+    edit(mut s, .Dot(8, 10, false))
+    edit(mut s, .Dot(0, 2, false))
+    for x in 0..9 { assert s.art.cells[0][x] == 0x55ffff }
+    for y in 0..11 { assert s.art.cells[y][8] == 0x55ffff }
+    // The diagonal back touches every column exactly within its rows.
+    for x in 0..9 {
+        let hits = 0u64
+        for y in 1..11 { if s.art.cells[y][x] == 0x55ffff { hits += 1 } }
+        assert hits > 0
+    }
+    edit(mut s, .UndoArt)
+    assert s.art.cells == [[NAVY; 9]; 11]
+}
+
+test "leaving the canvas lifts the pen" {
+    let s = State {}
+    edit(mut s, .Blank)
+    edit(mut s, .Dot(0, 0, true))
+    edit(mut s, .Dot(99, 99, false))
+    edit(mut s, .Dot(8, 0, false))
+    assert s.art.cells[0][0] == s.art.ink && s.art.cells[0][4] == NAVY && s.art.cells[0][8] == s.art.ink
+    edit(mut s, .UndoArt)
+    assert s.art.cells[0][0] == NAVY && s.art.cells[0][8] == NAVY
+}
+
+test "a drag maps to cells in both orientations" {
+    assert drag_cell(false, 4, 5, 5.0, 5.0, true) == .Dot(4, 5, true)
+    assert drag_cell(false, 4, 5, CELL * 2.5, -1.0, false) == .Dot(6, 4, false)
+    // Landscape columns run bottom to top along the artwork.
+    assert drag_cell(true, 4, 5, CELL * 1.5, CELL * 1.5, false) == .Dot(5, 4, false)
+    assert drag_cell(false, 0, 0, -1.0, 0.0, false) == .Dot(99, 99, false)
+    assert drag_cell(false, 8, 10, 0.0, CELL, false) == .Dot(99, 99, false)
+}
+
+test "sliders reach any drawing colour and names match the palette" {
+    let s = State {}
+    edit(mut s, .Ink(0))
+    edit(mut s, .Tune(.InkHue, 85, true))
+    assert s.art.ink == 0x55ffff && s.colors == Palette {} && s.previous == .None
+    edit(mut s, .Tune(.InkSat, 0, true))
+    edit(mut s, .Tune(.InkValue, 0, true))
+    assert value_of(s.art.ink) == 0
+    assert colour_name(CREAM) == "Cream" && colour_name(0x00ffff) == "Red" && colour_name(0xff) == "White" && colour_name(0) == "Black"
+    assert colour_name(0x55ffff) == "#00FF00"
+    for a in 0..60 { for b in 0..a { assert swatch(a / 12, a % 12) != swatch(b / 12, b % 12) } }
 }
 
 test "clear and lily each undo in one step and the digit stays live" {
     let s = State {}
     edit(mut s, .Blank)
-    assert pixel(s.art, 4, 3, 0) == 0 && pixel(s.art, 3, 11, 0) == 3
+    assert pixel(s.art, 4, 3, 0) == NAVY && pixel(s.art, 3, 11, 0) == CREAM
     edit(mut s, .UndoArt)
-    assert s.art.cells == LILY
+    assert s.art.cells == lily()
     edit(mut s, .Blank)
     edit(mut s, .Lily)
-    assert s.art.cells == LILY
+    assert s.art.cells == lily()
     edit(mut s, .UndoArt)
-    assert s.art.cells == [[0; 9]; 11]
+    assert s.art.cells == [[NAVY; 9]; 11]
 }
 
-test "artwork outside the canvas is ignored" {
-    let s = State {}
-    edit(mut s, .Dot(9, 0))
-    edit(mut s, .Dot(0, 11))
-    assert s.art.cells == LILY && s.art.previous == .None
-}
-
-test "artwork packs low pair first and leaves the final two bits clear" {
-    let art = Artwork { cells: [[0; 9]; 11] }
-    for x in 0..4 { art.cells[0][x] = x.to_u8() }
-    art.cells[1][0] = 2
-    art.cells[10][8] = 3
-    let packet: [u8; 717] = [255; 717]
+test "artwork packs both formats and marks inexact ink numbers" {
+    let art = Artwork { cells: [[NAVY; 9]; 11] }
+    for x in 0..4 { art.cells[0][x] = INKS[x] }
+    art.cells[1][0] = INKS[2]
+    art.cells[10][8] = CREAM
+    let packet: [u8; 1126] = [255; 1126]
     pack_art(art, mut packet)
     // Cells 0-3 hold 0,1,2,3. Cell 9 is the second pair of byte 2. Cell 98 is the third pair of byte 24.
-    assert packet[0] == 228 && packet[1] == 0 && packet[2] == 8 && packet[24] == 48
-    art.cells = [[3; 9]; 11]
+    assert packet[0] == 228 && packet[1] == 0 && packet[2] == 8 && packet[24] == 48 && packet[25] == 1
+    assert packet[26] == 0x9c && packet[27] == 0xa8 && packet[28] == 0x26 && packet[322] == 255
+    art.cells[5][5] = 0x55ffff
     pack_art(art, mut packet)
-    assert packet[0] == 255 && packet[23] == 255 && packet[24] == 63
+    assert packet[25] == 0 && packet[26 + 50 * 3] == 0x55
 }
 
 test "transfer results never report an unverified send as success" {
     assert art_status(0) == "Artwork sent and verified. Clears on power loss."
-    for code in [-1i32, -2, -3, -4] { assert art_status(code) != art_status(0) }
+    for code in [-1i32, -2, -3, -4, -7] { assert art_status(code) != art_status(0) }
 }

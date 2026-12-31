@@ -33,7 +33,9 @@ To back up keys without Vial, read the keyboard, then choose **Save as...**. To 
 
 Validate a file without opening the GUI with `.\studio\studio.exe --check-layout "path\to\backup.vil"`. The validator checks main-key layout structure, not every Vial setting or firmware compatibility.
 
-Open **Display** for a built-in lily with a layer indicator. Use the **Layer** picker to show layers 0 through 7 independently of the lighting draft, or rotate the sample. The [left-display firmware](firmware/README.md#left-display-trial) installed on the owner’s keyboard draws the same artwork in portrait orientation and follows the active layer without Studio running. This simulates the [135 by 240 TFT](https://splitkb.com/products/halcyon-tft-lcd-display-module) using RGB565 colours. Artwork import, hardware upload and saving orientation are outside this prototype.
+Open **Display** to draw on the 9 by 11 canvas. Click a square or drag across several. Pick any colour from the palette or mix one with the colour, strength and brightness sliders. **Undo** reverses a whole stroke. The **Layer** picker and **Rotate preview** change only the on-screen preview of the [135 by 240 TFT](https://splitkb.com/products/halcyon-tft-lcd-display-module), which is shown in RGB565 colours.
+
+**Send to keyboard** shows the drawing on the left screen and checks it by reading it back. It stays until power is lost, then the lily returns. Any colour needs the art-v2 [left-display firmware](firmware/README.md#left-display-trial). Earlier artwork firmware accepts only the lily's four colours, and Studio sends nothing else to it. Drawings are not stored in Studio profiles yet.
 
 ## Live keyboard lighting
 

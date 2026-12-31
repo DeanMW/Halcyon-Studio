@@ -585,18 +585,29 @@ int studio_write_keys(int action, const BYTE *buf, size_t length) {
     return wait == WAIT_OBJECT_0 ? writer.result : -4;
 }
 
+// Input: 25 bytes of four-ink cells, a flag saying they are exact, then 99 HSV cells.
 static int send_art(const BYTE *pixels) {
     HANDLE dev = NULL;
     BYTE info[9], id[32];
     if (inspect(info, sizeof info, &dev)) return -1;
     int status = -2;
-    if (!query(dev, 0xfe, 0, 0xa7, id) || memcmp(id+23, "HSA1", 4)) goto done;
+    if (!query(dev, 0xfe, 0, 0xa7, id) || memcmp(id+23, "HSA", 3) || (id[26] != '1' && id[26] != '2')) goto done;
+    BOOL colour = id[26] == '2';
+    if (!colour && !pixels[25]) { status = -7; goto done; }
     status = -4;
-    for (int op = 1; op >= 0; --op) {
-        BYTE req[33] = {0, 0xfe, 0x54, 'H','S','A','1', (BYTE)op}, reply[33];
-        if (op) memcpy(req+8, pixels, 25);
-        if (!transfer(dev, TRUE, req) || !transfer(dev, FALSE, reply) ||
-            memcmp(req, reply, 7) || reply[7] != (op | 0x80) || memcmp(reply+8, pixels, 25)) goto done;
+    BYTE cells[13 * 24] = {0};
+    if (colour) memcpy(cells, pixels + 26, 99 * 3);
+    // Full colour stages 13 pieces, shows them, then reads 13 back. Four inks use one report each way.
+    for (int step = 0; step < (colour ? 27 : 2); ++step) {
+        BYTE op = colour ? (step < 13 ? 1 : step == 13 ? 2 : 0) : !step;
+        BYTE piece = colour ? (step < 13 ? step : step == 13 ? 0 : step - 14) : 0;
+        BYTE req[33] = {0, 0xfe, 0x54, 'H','S','A', id[26], op}, reply[33];
+        const BYTE *data = colour ? cells + piece * 24 : pixels;
+        int at = colour ? 9 : 8, size = 33 - at;
+        if (colour) req[8] = piece;
+        if (op == 1) memcpy(req+at, data, size);
+        if (!transfer(dev, TRUE, req) || !transfer(dev, FALSE, reply) || memcmp(req, reply, 7) ||
+            reply[7] != (op | 0x80) || (colour && reply[8] != piece) || (op != 2 && memcmp(reply+at, data, size))) goto done;
     }
     status = 0;
 done:
@@ -642,7 +653,7 @@ int studio_lighting(int action, BYTE *buf, size_t length) {
     if (lighting.thread || snapshot.thread || live.thread || live.dev) return -1;
     if (action == 3 && !lighting.can_save) return -1;
     lighting.can_save = FALSE;
-    if (action == 5) memcpy(lighting.bytes, buf, 25);
+    if (action == 5) memcpy(lighting.bytes, buf, 26 + 99 * 3);
     if (action == 2) memcpy(lighting.bytes, buf, length);
     lighting.action = action;
     lighting.thread = CreateThread(NULL, 0, run_lighting, NULL, 0, NULL);

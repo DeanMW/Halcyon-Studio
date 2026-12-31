@@ -12,7 +12,7 @@ const FULL: u32 = 115
 const PRESETS: [u32; 10] = [0x00ff73, 0x14ff73, 0x2aff73, 0x55ff73, OCEAN, IRIS, ROSE, 0x000073, SLATE, 0]
 const PRESET_NAMES: [str; 10] = ["Red", "Orange", "Yellow", "Green", "Ocean", "Iris", "Rose", "White", "Slate", "Off"]
 
-@derive(Copy, Eq) pub enum Dial { KeyHue, KeySat, KeyLevel, GlowHue, GlowSat, GlowLevel }
+@derive(Copy, Eq) pub enum Dial { KeyHue, KeySat, KeyLevel, GlowHue, GlowSat, GlowLevel, InkHue, InkSat, InkValue }
 
 fn hue_of(c: u32) -> u32 { (c >> 16) & 255 }
 fn sat_of(c: u32) -> u32 { (c >> 8) & 255 }
@@ -29,21 +29,27 @@ fn dialled(c: u32, hue: bool, value: u8) -> u32 {
     hue_of(c) * 65536 + n * 256 + FULL
 }
 
-fn hsv(h: u32, s: u32, v: u32) -> ui.Color {
-    let part = h * 6
-    let f = part % 256
-    let p = v * (255 - s) / 255
-    let q = v * (255 - s * f / 255) / 255
-    let t = v * (255 - s * (255 - f) / 255) / 255
-    let rgb = match part / 256 {
-        0 => [v, t, p]
+// The same integer conversion as the keyboard firmware, so previews match the TFT.
+fn hsv_rgb(h: u32, s: u32, v: u32) -> [u32; 3] {
+    if s == 0 { return [v, v, v] }
+    let sector = h * 6 / 255
+    let rest = (h * 2 - sector * 85) * 3
+    let p = (v * (255 - s)) >> 8
+    let q = (v * (255 - ((s * rest) >> 8))) >> 8
+    let t = (v * (255 - ((s * (255 - rest)) >> 8))) >> 8
+    match sector {
         1 => [q, v, p]
         2 => [p, v, t]
         3 => [p, q, v]
         4 => [t, p, v]
-        _ => [v, p, q]
+        5 => [v, p, q]
+        _ => [v, t, p]
     }
-    ui.Color.srgb(rgb[0].to_u8(), rgb[1].to_u8(), rgb[2].to_u8(), 1.0)
+}
+
+fn hsv(h: u32, s: u32, v: u32) -> ui.Color {
+    let c = hsv_rgb(h, s, v)
+    ui.Color.srgb(c[0].to_u8(), c[1].to_u8(), c[2].to_u8(), 1.0)
 }
 
 // LEDs look brighter than their value, so scale the board limit to full screen brightness.

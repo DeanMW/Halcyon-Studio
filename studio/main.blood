@@ -39,7 +39,7 @@ test "layout uses each profile ID once and keeps the inner and thumb keys in ord
     }
 }
 
-@derive(Copy, Eq) pub enum Msg { Key(u64), Paint(u32), GlowPaint(u32), Tune(Dial, u8, bool), KeysOn, GlowOn, Overlay(bool), Layer(u64), SelectAll, Clear, Undo, Inherit, SaveLighting, ConfirmLighting, CancelLighting, UnlockKeyboard, LightingPoll, Save, Load, Go(Section), Rotate, Ink(u8), Dot(u64, u64), Lily, Blank, UndoArt, SendArt, ArtPoll, Refresh, Preview, Poll, Export, Page(u64), CopyKey, PasteKey, UndoKey, Assign(u64), Group(u64), Mod(u64), SaveKeys, ConfirmKeys, CancelKeys, KeysPoll, ReadKeys, ReadPoll, TestKeys, StartTest, StopTest, TestPoll, CloseSnapshot, EditSnapshot, Difference }
+@derive(Copy, Eq) pub enum Msg { Key(u64), Paint(u32), GlowPaint(u32), Tune(Dial, u8, bool), KeysOn, GlowOn, Overlay(bool), Layer(u64), SelectAll, Clear, Undo, Inherit, SaveLighting, ConfirmLighting, CancelLighting, UnlockKeyboard, LightingPoll, Save, Load, Go(Section), Rotate, Ink(u32), Dot(u64, u64, bool), Lily, Blank, UndoArt, SendArt, ArtPoll, Refresh, Preview, Poll, Export, Page(u64), CopyKey, PasteKey, UndoKey, Assign(u64), Group(u64), Mod(u64), SaveKeys, ConfirmKeys, CancelKeys, KeysPoll, ReadKeys, ReadPoll, TestKeys, StartTest, StopTest, TestPoll, CloseSnapshot, EditSnapshot, Difference }
 @derive(Copy, Eq) struct Palette {
     keys_on: bool = true
     glow_on: bool = true
@@ -113,6 +113,7 @@ fn tune(mut s: State, dial: Dial, value: u8) {
             let colour = dialled(current_colour(s), dial == .KeyHue, value)
             paint(mut s, colour, false)
         }
+        .InkHue | .InkSat | .InkValue => {}
     }
 }
 
@@ -162,6 +163,7 @@ fn edit(mut s: State, move msg: Msg) {
             else if i < s.layout.layers { s.page = i }
         }
         .SaveLighting | .ConfirmLighting | .CancelLighting | .UnlockKeyboard | .LightingPoll | .Save | .Load | .Export | .Refresh | .Preview | .Poll => {}
+        .Tune(.InkHue, value, _) | .Tune(.InkSat, value, _) | .Tune(.InkValue, value, _) => tune_ink(mut s, msg, value)
         .Paint(_) | .GlowPaint(_) | .Tune(_, _, _) | .KeysOn | .GlowOn | .Inherit => edit_light(mut s, msg)
         .Overlay(on) => s.overlay = on
         .Key(i) => {
@@ -171,7 +173,7 @@ fn edit(mut s: State, move msg: Msg) {
         }
         .Rotate => s.landscape = !s.landscape
         .Ink(i) => s.art.ink = i
-        .Dot(_, _) | .Lily | .Blank | .UndoArt => draw_art(mut s, msg)
+        .Dot(_, _, _) | .Lily | .Blank | .UndoArt => draw_art(mut s, msg)
         .SendArt | .ArtPoll => {}
         .Layer(i) => s.display_layer = i
         .SelectAll => {

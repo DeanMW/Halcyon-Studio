@@ -8,37 +8,47 @@
 
 _Static_assert(LCD_WIDTH == 135 && LCD_HEIGHT == 240, "Portrait Halcyon TFT only");
 static uint8_t last_digit = 255;
-static uint8_t artwork[25];
+enum { ART_CELLS = 99, ART_PIECE = 24, ART_PIECES = 13, ART_SIZE = ART_PIECE * ART_PIECES };
+_Static_assert(ART_SIZE == ART_CELLS * 3 + 15, "Artwork geometry");
+static uint8_t artwork[ART_SIZE], art_staged[ART_SIZE], art_parts;
 static bool custom_art;
 
-// 99 row-major cells, four 2-bit palette indices per byte, low pair first.
+// 99 row-major HSV cells, then 15 zero bytes, in 13 pieces of 24. FE 54 HSA2,
+// operation, piece, data. Operation 1 stages pieces in order, 2 shows them, 0 reads back.
 // Keep the physical layer digit outside the upload. No flash writes.
 void studio_art_command(uint8_t *msg, uint8_t len) {
-    if (len != 32 || memcmp(msg + 2, "HSA1", 4)) return;
-    if (msg[6] == 1) {
-        if (msg[31] & 0xc0) return;
-        if (!custom_art || memcmp(artwork, msg + 7, sizeof artwork)) {
-            memcpy(artwork, msg + 7, sizeof artwork);
+    if (len != 32 || memcmp(msg + 2, "HSA2", 4)) return;
+    uint8_t op = msg[6], piece = msg[7];
+    if (op == 0 && custom_art && piece < ART_PIECES) {
+        memcpy(msg + 8, artwork + piece * ART_PIECE, ART_PIECE);
+    } else if (op == 1 && piece < ART_PIECES) {
+        if (piece == 0) art_parts = 0;
+        if (piece != art_parts) { art_parts = 0; return; }
+        memcpy(art_staged + piece * ART_PIECE, msg + 8, ART_PIECE);
+        ++art_parts;
+    } else if (op == 2) {
+        bool ready = art_parts == ART_PIECES;
+        art_parts = 0;
+        for (unsigned i = ART_CELLS * 3; i < ART_SIZE; ++i) if (art_staged[i]) ready = false;
+        if (!ready) return;
+        if (!custom_art || memcmp(artwork, art_staged, ART_SIZE)) {
+            memcpy(artwork, art_staged, ART_SIZE);
             custom_art = true;
             last_digit = 255;
         }
-    } else if (msg[6] == 0 && custom_art) {
-        memcpy(msg + 7, artwork, sizeof artwork);
     } else return;
     msg[6] |= 0x80;
 }
 
-static uint8_t art_pixel(unsigned x, unsigned y) {
-    if (y >= 11) return 0;
-    if (!custom_art) return studio_LILY[y][x];
-    unsigned i = y * 9 + x;
-    return (artwork[i / 4] >> (2 * (i % 4))) & 3;
+// Quantum Painter uses 8-bit HSV. Studio previews the corresponding RGB565.
+static const uint8_t inks[][3] = {{156,168,38}, {242,132,237}, {114,163,205}, {26,47,255}};
+
+static const uint8_t *art_pixel(unsigned x, unsigned y) {
+    if (y >= 11) return inks[0];
+    return custom_art ? artwork + (y * 9 + x) * 3 : inks[studio_LILY[y][x]];
 }
 
-static bool tile(unsigned x, unsigned y, uint8_t ink) {
-    // Quantum Painter uses 8-bit HSV. Studio previews the corresponding RGB565.
-    static const uint8_t hsv[][3] = {{156,168,38}, {242,132,237}, {114,163,205}, {26,47,255}};
-    const uint8_t *c = hsv[ink];
+static bool tile(unsigned x, unsigned y, const uint8_t *c) {
     return qp_rect(lcd_surface, x*15, y*15, x*15+14, y*15+14, c[0], c[1], c[2], true);
 }
 
@@ -64,7 +74,7 @@ bool display_module_housekeeping_task_user(bool second_display) {
     }
     for (unsigned y = 0; y < 5; ++y)
         for (unsigned x = 0; x < 3; ++x)
-            if (!tile(x+3, y+11, (studio_DIGITS[layer][y] & (4u >> x)) ? 3 : 0)) return false;
+            if (!tile(x+3, y+11, (studio_DIGITS[layer][y] & (4u >> x)) ? inks[3] : inks[0])) return false;
     if (qp_surface_draw(lcd_surface, lcd, 0, 0, full) && qp_flush(lcd)) last_digit = layer;
     return false; // The vendor hook skips its default artwork and second flush.
 }
