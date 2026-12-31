@@ -11,10 +11,10 @@ target=splitkb/halcyon/lily58/rev2
 mode=${1:-baseline}
 case "$mode" in
     baseline) ;;
-    sync)
+    sync|profile)
         # Work only in a copy. Both halves must have matching transaction IDs.
         work=$(mktemp -d)
-        echo "Isolated sync build: $work"
+        echo "Isolated $mode build: $work"
         rsync -a --exclude=.git --exclude=.build --exclude='*.uf2' "$root/" "$work/vial/"
         rsync -a --exclude=.git --exclude='*.uf2' "$QMK_USERSPACE/" "$work/userspace/"
         export QMK_USERSPACE="$work/userspace" QMK_HOME="$work/vial"
@@ -22,9 +22,20 @@ case "$mode" in
         keymap="$QMK_USERSPACE/keyboards/splitkb/halcyon/lily58/keymaps/vial_hlc"
         cp "$here/studio_sync.c" "$keymap/"
         vial="$root/quantum/vial.c"
-        sed -i '/case vial_get_keyboard_id: {/a\            bool studio_probe = length >= 19 \&\& msg[2] == 0xa7;
+        sed -i '/case vial_get_keyboard_id: {/a\            bool studio_probe = length >= 23 \&\& msg[2] == 0xa7;
             /msg\[12\] = 1;/a\            extern void studio_capabilities(uint8_t *); if (studio_probe) studio_capabilities(msg + 13);
         ' "$vial"
+        if [[ $mode == profile ]]; then
+            cp "$here/studio_profile.h" "$keymap/"
+            printf '\n#define STUDIO_PROFILE\n' >> "$keymap/config.h"
+            gcc -std=c11 -Wall -Wextra -Werror "$here/test_profile.c" -o "$work/test_profile"
+            "$work/test_profile"
+            sed -i '/case vial_get_keyboard_id: {/i\        case 0x53: { extern void studio_profile_command(uint8_t *, uint8_t); studio_profile_command(msg, length); break; }
+            ' "$vial"
+            sed -i '/static uint16_t get_mode(void) {/a\    extern bool studio_profile_active(void); if (studio_profile_active()) return 0x7ffe;
+                /static void set_mode(uint16_t mode) {/a\    extern void studio_profile_select(bool); studio_profile_select(mode == 0x7ffe); if (mode == 0x7ffe) return;
+            ' "$root/quantum/vialrgb.c"
+        fi
         # The left render range ends at 34. Waiting for all 68 prevents flushing.
         effect="$root/quantum/rgb_matrix/animations/vialrgb_direct_anim.h"
         grep -Fq 'return led_max < RGB_MATRIX_LED_COUNT;' "$effect"
@@ -35,7 +46,7 @@ case "$mode" in
         printf '\n#define SPLIT_TRANSACTION_IDS_USER STUDIO_RGB_SYNC\n' >> "$keymap/config.h"
         printf '\nSRC += studio_sync.c\n' >> "$keymap/rules.mk"
         ;;
-    *) echo "Use baseline or sync" >&2; exit 2 ;;
+    *) echo "Use baseline, sync or profile" >&2; exit 2 ;;
 esac
 cd "$root"
 for module in TFT_DISPLAY ENCODER ENCODER_REV2; do
@@ -52,7 +63,7 @@ for module in TFT_DISPLAY ENCODER ENCODER_REV2; do
     require_symbol g_direct_mode_colors
     require_symbol module_sync_slave_handler
     require_symbol vialrgb_get_value
-    if [[ $mode == sync ]]; then
+    if [[ $mode != baseline ]]; then
         require_symbol studio_capabilities
         require_symbol keyboard_post_init_user
         require_symbol housekeeping_task_user
@@ -61,6 +72,13 @@ for module in TFT_DISPLAY ENCODER ENCODER_REV2; do
         require_symbol qp_st7789_make_spi_device
     else
         require_symbol encoder_map
+    fi
+    if [[ $mode == profile ]]; then
+        require_symbol studio_profile_command
+        require_symbol studio_profile_active
+        # Reject any image reaching the first profile sector.
+        end=$(arm-none-eabi-objdump -h "$elf" | awk '$5 ~ /^10/ && /[0-9]/ {print $5, $3}' | while read -r addr size; do echo $((16#$addr + 16#$size)); done | sort -n | tail -1)
+        [[ -n $end && $end -le $((0x101fc000)) ]]
     fi
     arm-none-eabi-size "$elf"
     sha256sum "$name.uf2"

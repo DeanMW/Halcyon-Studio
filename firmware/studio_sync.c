@@ -60,13 +60,29 @@ void studio_capabilities(uint8_t *out) {
     memcpy(&answer, response + 2, sizeof answer);
     if (response[0] == 1 && response[1] == !is_keyboard_left() && answer == ~challenge)
         out[5] = 1;
+#ifdef STUDIO_PROFILE
+    memcpy(out + 6, "HSP1", 4);
+#endif
 }
 
+#ifdef STUDIO_PROFILE
+#    include "studio_profile.h"
+#endif
+
 void keyboard_post_init_user(void) {
+#ifdef STUDIO_PROFILE
+    load_profile();
+#endif
     transaction_register_rpc(STUDIO_RGB_SYNC, receive_slice);
 }
 
 void housekeeping_task_user(void) {
+#ifdef STUDIO_PROFILE
+    if (active && is_keyboard_master()) {
+        if (rgb_matrix_get_mode() != RGB_MATRIX_VIALRGB_DIRECT) active = false;
+        else if (overlay != ((layer_state & 2) != 0)) render_profile();
+    }
+#endif
     static HSV sent[HALF];
     static uint8_t valid, next;
     static uint32_t last, refreshed;
