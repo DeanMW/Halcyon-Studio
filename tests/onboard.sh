@@ -43,6 +43,7 @@ EOF
 sed -n '/^int studio_onboard(/,/^}/p' "$root/studio/discovery.c" >> "$work/test.c"
 cat >> "$work/test.c" <<'EOF'
 int main(void) {
+    memset(flash, 255, sizeof flash);
     BYTE p[717] = {0};
     memcpy(p,map_data,648);
     p[648] = 0x41;

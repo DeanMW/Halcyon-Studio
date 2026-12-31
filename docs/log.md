@@ -176,3 +176,7 @@ No keyboard storage changes. In the pinned QMK fork, nvm_eeprom_eeconfig_interna
 Profile builds passed both host suites and ELF checks. The configured flash size is 2 MiB. Display UF2 ends at 0x1001aa00 and encoder UF2 at 0x10014a00, below the first reserved sector at 0x101fc000. The local pair is in .tools/experimental/profile-v1. The physical flash capacity and sector contents remain unverified. Keep these experimental files separate from the installed sync v1 trial.
 
 Studio check, 32 Blood tests and build passed. Run bash tests/onboard.sh for the offline Windows packet builder to firmware simulation. It verifies unsupported, locked and changed-map rejection, deduplication, simulated reboot and mismatch detection. The existing preview harness also passed. The installed sync v1 pair correctly declined read-only lighting comparison. No profile firmware was flashed or persistent write attempted on hardware.
+
+## Guarded profile preflight
+
+The owner keyboard was still on sync v1 at preflight. All six cached firmware hashes passed and the live main key comparison matched all 464 positions. Added a sector content guard and tests for unrelated data in the record and at the end of the erase sector. Compiled all three variants and checked UF2 boundaries. The onboard transfer, storage, split and preview simulations passed. Blood check, 32 tests and build passed. The new profile requirement rejected the sync-only pair as expected.

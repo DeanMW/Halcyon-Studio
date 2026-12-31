@@ -78,6 +78,18 @@ static void load_profile(void) {
     if (current >= 0) memcpy(saved, slot(current)+8, PROFILE_SIZE);
     studio_profile_select(true);
 }
+// A sector belongs to Studio only if it is blank or contains just our
+// record. A failed first write may leave only a prefix of its signature.
+static bool available_slot(const uint8_t *p) {
+    for (unsigned i = CHECK + 4; i < FLASH_SECTOR_SIZE; ++i)
+        if (p[i] != 0xff) return false;
+    if (!memcmp(p, "HSP1", 4)) return true;
+    unsigned i = 0;
+    while (i < 4 && p[i] == "HSP1"[i]) ++i;
+    for (; i < CHECK + 4; ++i)
+        if (p[i] != 0xff) return false;
+    return true;
+}
 static bool commit_profile(void) {
     if (current >= 0 && !memcmp(saved, staged, PROFILE_SIZE)) return true;
     uint8_t page[256];
@@ -89,6 +101,7 @@ static bool commit_profile(void) {
     uint32_t crc = checksum(page, CHECK);
     memcpy(page+CHECK, &crc, 4);
     int target = current == 0 ? 1 : 0;
+    if (!available_slot(slot(target))) return false;
     write_slot(target, page);
     if (memcmp(slot(target), page, sizeof page)) return false;
     current = target;

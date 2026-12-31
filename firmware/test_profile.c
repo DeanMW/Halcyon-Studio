@@ -11,7 +11,8 @@ typedef struct { uint8_t h,s,v; } HSV;
 static HSV g_direct_mode_colors[68];
 static bool vial_unlocked, master = true;
 static unsigned layer_state, writes, limit = 256;
-static uint8_t flash[2][256];
+#define FLASH_SECTOR_SIZE 4096
+static uint8_t flash[2][FLASH_SECTOR_SIZE];
 static bool is_transport_connected(void) { return true; }
 static bool is_keyboard_master(void) { return master; }
 static void rgb_matrix_enable_noeeprom(void) {}
@@ -19,7 +20,7 @@ static void rgb_matrix_mode_noeeprom(int m) { assert(m == 1); }
 static const uint8_t *slot(unsigned n) { return flash[n]; }
 static void write_slot(unsigned n, const uint8_t *page) {
     ++writes;
-    memset(flash[n], 255, 256);
+    memset(flash[n], 255, FLASH_SECTOR_SIZE);
     memcpy(flash[n], page, limit);
 }
 #include "studio_profile.h"
@@ -53,6 +54,14 @@ int main(void) {
     data[0] = 0x41;
     data[67] = 4;
     assert(!save(true) && !writes);
+    assert(!save(false) && !writes);
+    memset(flash, 255, sizeof flash);
+    flash[0][4095] = 0;
+    assert(!save(false) && !writes);
+    flash[0][4095] = 255;
+    flash[0][20] = 0;
+    assert(!save(false) && !writes);
+    flash[0][20] = 255;
     assert(save(false) && save(false) && writes == 1);
     assert(g_direct_mode_colors[0].v == 54 && !g_direct_mode_colors[67].v);
     layer_state = 2;
