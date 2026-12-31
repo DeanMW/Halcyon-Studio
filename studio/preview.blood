@@ -47,7 +47,7 @@ fn preview_frame(colors: Palette, overlay: bool, preview: Preview, mut data: [u8
 fn live_edit(mut s: State, msg: Msg) -> bool {
     match msg {
         .Layer => edit(mut s, .Layer)
-        .Key(_) | .Clear | .Paint(_) | .Undo | .Inherit | .Brightness | .Glow => {
+        .Key(_) | .SelectAll | .Clear | .Paint(_) | .Undo | .Inherit | .Brightness | .Glow => {
             let before = s.colors
             edit(mut s, msg)
             return before != s.colors
@@ -150,6 +150,7 @@ test "live edits distinguish selection, layer inheritance and undo" {
     assert effective(s, 0) == 2
     assert live_edit(mut s, .Undo)
     assert effective(s, 0) == 1
+    assert !live_edit(mut s, .SelectAll)
     assert !live_edit(mut s, .Clear)
 }
 

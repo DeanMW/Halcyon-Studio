@@ -270,3 +270,9 @@ Blood check, 49 tests and build passed. The unlock simulation now covers matrix 
 ### Key test hardware trial
 
 The owner ran the test on the keyboard and reported every key working with no issues. A read-only query afterwards reported the keyboard locked. All bindings and onboard lighting still matched the private copies.
+
+## Select all keys
+
+Lighting and the live per-key preview now have Select all beside Clear selection, plus Ctrl+A. It selects the 58 keys and leaves underglow and brightness alone. Undo reverses a bulk colour change in one step. Blood reports the Windows Ctrl key as cmd in shortcuts.
+
+Blood check, 50 tests and build passed, along with all five host simulations. Windows UI Automation covered the button, Ctrl+A, a bulk colour, Undo and Clear selection. The buttons were not exercised during a live hardware preview.

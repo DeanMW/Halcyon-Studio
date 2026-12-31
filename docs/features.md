@@ -85,7 +85,7 @@ Optional features below are excluded.
 
 ## 06 · Ship the first usable customization tools
 
-- [ ] **Select all keys** in Lighting and live per-key preview. Put it beside Clear selection, support Ctrl+A in the lighting editor, select all 58 keys without changing underglow and let Undo reverse a bulk colour change in one step.
+- [x] **Select all keys** in Lighting and live per-key preview. Put it beside Clear selection, support Ctrl+A in the lighting editor, select all 58 keys without changing underglow and let Undo reverse a bulk colour change in one step.
 - [x] Lighting editor with multi-select, colour swatches, brightness, layer overrides and separate underglow.
 - [ ] Display editor with a device-sized preview and supported text or layer widgets. Enable image transfer only after validating storage and upload support. Expose supported formats and size limits.
 - [ ] Provide named profiles, duplicate, export, validated import and restore. Mark what lives on the PC.

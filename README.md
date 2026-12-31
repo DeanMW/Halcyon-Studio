@@ -4,7 +4,7 @@ A Windows configurator for the splitkb Halcyon Lily58 rev2. The goal is to retir
 
 [Project progress and remaining milestones](docs/features.md#progress-toward-replacing-vial). [Lighting and display prototype](studio/main.blood) for Windows x64. Portable [Studio profiles](studio/profile.blood) and Windows HID detection. Studio checks for a Lily58 rev2 at launch. Choose **Refresh devices** after connecting or disconnecting. Detection reflects the last scan. Per-key edits stay local until you explicitly preview them on compatible firmware. **Preview solid colour** temporarily changes the whole keyboard. [Build and test instructions](docs/engineering.md).
 
-Run the local build with `.\studio\studio.exe`. Select keys, choose a swatch, then click **Base layer** to switch to **Layer 1**. Try a different colour, **Use base colour** and **Undo**. Build first on a fresh checkout.
+Run the local build with `.\studio\studio.exe`. Select keys, or use **Select all** or Ctrl+A, choose a swatch, then click **Base layer** to switch to **Layer 1**. Try a different colour, **Use base colour** and **Undo**. Build first on a fresh checkout.
 
 ## Read keyboard
 

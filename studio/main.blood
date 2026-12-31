@@ -41,7 +41,7 @@ test "layout uses each profile ID once and keeps the inner and thumb keys in ord
 
 const TONES: [str; 4] = ["Slate", "Ocean", "Iris", "Rose"]
 
-@derive(Copy, Eq) pub enum Msg { Key(u64), Paint(u8), Layer, Clear, Undo, Inherit, SaveLighting, ConfirmLighting, CancelLighting, UnlockKeyboard, LightingPoll, Save, Load, Display, Rotate, Ink(u8), Dot(u64, u64), Lily, Blank, UndoArt, SendArt, ArtPoll, Refresh, Preview, PerKey, Brightness, Glow, Poll, Export, Page, Keys, CopyKey, PasteKey, UndoKey, Assign(u64), Group(u64), Mod(u64), SaveKeys, ConfirmKeys, CancelKeys, KeysPoll, ReadKeys, ReadPoll, TestKeys, StartTest, StopTest, TestPoll, CloseSnapshot, EditSnapshot, Difference }
+@derive(Copy, Eq) pub enum Msg { Key(u64), Paint(u8), Layer, SelectAll, Clear, Undo, Inherit, SaveLighting, ConfirmLighting, CancelLighting, UnlockKeyboard, LightingPoll, Save, Load, Display, Rotate, Ink(u8), Dot(u64, u64), Lily, Blank, UndoArt, SendArt, ArtPoll, Refresh, Preview, PerKey, Brightness, Glow, Poll, Export, Page, Keys, CopyKey, PasteKey, UndoKey, Assign(u64), Group(u64), Mod(u64), SaveKeys, ConfirmKeys, CancelKeys, KeysPoll, ReadKeys, ReadPoll, TestKeys, StartTest, StopTest, TestPoll, CloseSnapshot, EditSnapshot, Difference }
 @derive(Copy, Eq) struct Palette {
     level: u8 = 4
     glow: u8 = 0
@@ -144,6 +144,9 @@ fn edit(mut s: State, move msg: Msg) {
             if s.display { s.display_layer = (s.display_layer + 1) % 8 }
             else { s.overlay = !s.overlay }
         }
+        .SelectAll => {
+            if !s.display && !s.editor.active && !s.snapshot.visible { for i in 0..58 { s.selected[i] = true } }
+        }
         .Clear => { for i in 0..58 { s.selected[i] = false } }
         .Undo => {
             if s.previous is .Some(old) { s.colors = old; s.notice = "Undo applied" }
@@ -213,6 +216,14 @@ fn board(s: State, mut v: ui.View<Msg>, styles: [ui.StyleId; 8]) {
     }
 }
 
+// The shortcut exists only while these buttons are on screen.
+fn select_buttons(mut v: ui.View<Msg>) {
+    v.button("selectAll", "Select all", .SelectAll)
+    v.button("clear", "Clear selection", .Clear)
+    // Blood reports the Windows Ctrl key as cmd.
+    v.key(.Char('a'), ui.Mods { cmd: true }, .SelectAll)
+}
+
 fn layout_buttons(s: State, mut v: ui.View<Msg>) {
     v.button("next", "Key layer ${s.page} / ${s.layout.layers} layers", .Page)
     if !s.layout.keys_only { v.button("export", "Export Vial copy...", .Export) }
@@ -256,7 +267,7 @@ fn draw(s: State, mut v: ui.View<Msg>) {
                 v.text("live", label, plain)
                 v.row("liveTools", ui.Box { gap: 10.0 }) { mut v =>
                     v.button("layer", if s.overlay { "Layer 1" } else { "Base layer" }, .Layer)
-                    v.button("clear", "Clear selection", .Clear)
+                    select_buttons(mut v)
                     v.button("undo", "Undo", .Undo)
                     if s.overlay { v.button("inherit", "Use base colour", .Inherit) }
                 }
@@ -288,7 +299,7 @@ fn draw(s: State, mut v: ui.View<Msg>) {
                     v.button("section", if s.display { "Back to lighting" } else { "Display preview" }, .Display)
                     if !s.display {
                         if s.matches == 1 { v.button("perkey", "Preview per key", .PerKey) }
-                        v.button("clear", "Clear selection", .Clear)
+                        select_buttons(mut v)
                         v.button("undo", "Undo", .Undo)
                         if s.overlay { v.button("inherit", "Use base colour", .Inherit) }
                     }
@@ -417,6 +428,24 @@ test "layer inherits until overridden and reset follows base" {
     assert effective(s, 48) == 1
     edit(mut s, .Undo)
     assert effective(s, 48) == 0
+}
+
+test "select all colours every key, spares underglow and undoes in one step" {
+    let s = State {}
+    edit(mut s, .Key(3))
+    edit(mut s, .Paint(3))
+    edit(mut s, .Glow)
+    let before = s.colors
+    edit(mut s, .SelectAll)
+    edit(mut s, .Paint(2))
+    for i in 0..58 { assert s.selected[i] && s.colors.base[i] == 2 }
+    assert s.colors.glow == before.glow && s.colors.level == before.level
+    edit(mut s, .Undo)
+    assert s.colors == before
+    edit(mut s, .Clear)
+    edit(mut s, .Keys)
+    edit(mut s, .SelectAll)
+    for picked in s.selected { assert !picked }
 }
 
 test "selection toggles and palette covers all keys" {
