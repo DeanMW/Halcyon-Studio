@@ -103,13 +103,13 @@ The art-v3 build advertises HSA3 and uses that tag in its reports. Operations 0-
 
 A record is HSPA, a 32-bit sequence number, the 312 artwork bytes and CRC32. Two 4 KiB sectors at 0x1fa000 and 0x1fb000 alternate, directly below the lighting sectors, which have not moved. The previous drawing survives an interrupted save. Sectors with unexpected contents are never erased. Identical saves are skipped. Without a valid record the lily is shown. The build now rejects images reaching 0x1fa000.
 
-The candidate is cached privately under .tools/experimental/art-v3. SHA-256 f9db5da82258841918f6507a76acbee3c383681fdda4e1102f742f7fbd1bdac7. The image ends at 0x1001b000. It has not been flashed. Going back to art-v2 is safe: it ignores the drawing sectors.
+The candidate is cached privately under .tools/experimental/art-v3. SHA-256 f9db5da82258841918f6507a76acbee3c383681fdda4e1102f742f7fbd1bdac7. The image ends at 0x1001b000. It is installed on the owner’s left half. Going back to art-v2 is safe: it ignores the drawing sectors.
 
 ### Keeping key bindings across updates
 
 Vial gives each build a random ID and resets the stored keymap, encoder and macros when that ID changes. This caused every binding reset seen after flashing. Display builds now pin the ID to 0x008259AD, the value in rgb-v1 on the owner's left half, and the build fails if it is missing. Pick a new ID whenever the EEPROM layout changes, because old data would then be misread. A backup is still required before flashing.
 
-The candidate is cached privately under .tools/experimental/art-v2. SHA-256 d4ad1bd0ba16bb4a9640c1feb8157075c126b0fb294369091bd07ab29ea94739. The image ends at 0x1001ae00. It is installed on the owner’s left half. All bindings survived the flash.
+The candidate is cached privately under .tools/experimental/art-v2. SHA-256 d4ad1bd0ba16bb4a9640c1feb8157075c126b0fb294369091bd07ab29ea94739. The image ends at 0x1001ae00. art-v3 has replaced it on the owner’s left half. All bindings survived both flashes.
 
 The full-colour candidate is cached privately under .tools/experimental/rgb-v1. SHA-256 36b71574271024d0b6110d7fdeaf5db8bd98b96a47938e8e23c40105eb98f825. The image ends at 0x1001ae00. It keeps the artwork transfer. art-v2 has replaced it on the owner’s left half.
 

@@ -332,3 +332,9 @@ Installed the checksum-verified art-v2 image on the left half only. With the bui
 The owner asked why drawings disappear at power off. They were held only in RAM. Studio profiles (version 5) now include the drawing, and Display has a Save to keyboard action that keeps it for startup. Send to keyboard stays as the quick temporary option. Failed sends and saves show a panel until dismissed.
 
 The firmware host tests cover locking, interruption at every byte of a record, unexpected sector contents, corruption and that the lighting record is untouched. The artwork simulation covers older firmware, both readbacks and relocking. Blood check, 60 tests, build, all five simulations and tests/ui.ps1 with -Keyboard passed. The art-v3 image was built and its UF2 structure checked. It has not been flashed, so saving a drawing on hardware is unverified.
+
+## Startup drawing hardware trial
+
+Installed the checksum-verified art-v3 image on the left half only. All bindings survived, and both halves paired straight after the flash without reconnecting USB. The owner saved a drawing to the keyboard and reported that it works as expected.
+
+Next: warn about unsaved changes before closing, check keyboard-only use and 200% scaling, then packaging, recovery and a week of Studio-only use.

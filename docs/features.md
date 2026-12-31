@@ -72,7 +72,7 @@ Optional features below are excluded.
 - [x] Draw the built-in lily and live layer digit on the left TFT. The owner confirmed the digit changes from the right half.
 - [x] Send custom artwork from Studio to the left TFT. The owner confirmed it on the keyboard with Studio closed.
 - [x] Draw by dragging, with a 60-colour palette and sliders for any colour.
-- [ ] Keep a drawing on the keyboard after power loss. Built and simulated as art-v3. Needs a flash of the left half and a hardware trial.
+- [x] Keep a drawing on the keyboard after power loss with the art-v3 firmware. The owner confirmed it on the keyboard.
 - [x] Show any drawing colour on the left TFT with the art-v2 firmware. The owner confirmed it on the keyboard.
 - [ ] Verify physical rotation, sleep and wake, and that the lily returns after power loss.
 
