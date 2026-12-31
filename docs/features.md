@@ -6,7 +6,7 @@ Use the [engineering and test plan](engineering.md) at each step.
 
 ## Progress toward replacing Vial
 
-Estimate as of 2026-12-31 is **about 40% complete**. Four working capabilities and six remaining milestones give a rough scope estimate. The milestones vary in effort. The numbered sections below track overlapping engineering and verification work.
+Estimate as of 2026-12-31 is **about 50% complete**. Five working capabilities and five remaining milestones give a rough scope estimate. The milestones vary in effort. The numbered sections below track overlapping engineering and verification work.
 
 The following capabilities work with the owner's keyboard.
 
@@ -14,15 +14,15 @@ The following capabilities work with the owner's keyboard.
 - Firmware on both controllers with split RGB synchronization and recovery images
 - Private profile files, offline binding edits and verified migration between Vial layout shapes
 - Live per-key colour, layer selection, brightness and underglow previews
+- Onboard lighting with USB on the left, verified after a power cycle with automatic Layer 1 colours
 
 | Remaining milestone | Completion check |
 | --- | --- |
-| 1. Persistent lighting | Save brightness, underglow and palettes, verify readback after power cycling and follow physical layer keys |
-| 2. Display | Send artwork and layer labels to the left TFT and verify rotation, refresh and offline behaviour |
-| 3. Key and encoder programming | Write changes safely from Studio, read back and restore a backup without Vial |
-| 4. Advanced controls | Cover relied-on macros, combos, tap dance, overrides, settings, unlock and diagnostics |
-| 5. Interface and performance | Finish the visual keyboard and Apple-inspired workflows, accessibility, scaling and resource checks |
-| 6. Release and recovery | Validate installation, rollback, disconnects and one week of Studio-only use |
+| 1. Display | Send artwork and layer labels to the left TFT and verify rotation, refresh and offline behaviour |
+| 2. Key and encoder programming | Write changes safely from Studio, read back and restore a backup without Vial |
+| 3. Advanced controls | Cover relied-on macros, combos, tap dance, overrides, settings, unlock and diagnostics |
+| 4. Interface and performance | Finish the visual keyboard and Apple-inspired workflows, accessibility, scaling and resource checks |
+| 5. Release and recovery | Validate installation, rollback, disconnects and one week of Studio-only use |
 
 Optional features below are excluded.
 
