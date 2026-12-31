@@ -111,6 +111,12 @@ fn unlock_status(status: i32) -> str {
     }
 }
 
+fn unlock_progress(left: u64, mut v: ui.View<Msg>, plain: ui.StyleId) {
+    v.text("hold", "Hold the 5 and 6 keys together until this closes.", plain)
+    v.text("left", if left == 0 || left >= 50 { "Waiting for both keys..." } else { "Keep holding    /    ${100 - left * 2}%" }, plain)
+    v.text("pause", "Typing is paused. To stop, unplug the keyboard.", plain)
+}
+
 fn lighting_dialog(s: State, mut v: ui.View<Msg>, plain: ui.StyleId) {
     if s.saving == .Confirm {
         let level = s.colors.level.to_u64() * 25
@@ -132,9 +138,7 @@ fn lighting_dialog(s: State, mut v: ui.View<Msg>, plain: ui.StyleId) {
             v.button("unlock", "Unlock and save", .UnlockKeyboard)
         }
     } else if s.saving == .Unlocking {
-        v.text("hold", "Hold the 5 and 6 keys together until this closes.", plain)
-        v.text("left", if s.unlock_left == 0 || s.unlock_left >= 50 { "Waiting for both keys..." } else { "Keep holding    /    ${100 - s.unlock_left * 2}%" }, plain)
-        v.text("pause", "Typing is paused. To stop, unplug the keyboard.", plain)
+        unlock_progress(s.unlock_left, mut v, plain)
     } else {
         let line = if s.saving == .Writing { "Saving and verifying lighting. Keep USB connected." } else { "Checking onboard lighting..." }
         v.text("progress", line, plain)

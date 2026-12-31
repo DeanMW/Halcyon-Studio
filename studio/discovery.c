@@ -265,12 +265,15 @@ static struct {
     HANDLE thread;
     volatile LONG stop, left;
     int result;
+    // Key test only. One bit per column, held in memory until the test ends.
+    BOOL test;
+    volatile LONG ready;
+    volatile DWORD changed;
+    volatile BYTE now[10], seen[10];
 } gate;
 
 // 0 unlocked, -1 disconnected or unavailable, -2 unexpected unlock keys, -5 stopped.
-static int unlock_board(void) {
-    HANDLE dev = open_board(TRUE);
-    if (dev == INVALID_HANDLE_VALUE) return -1;
+static int unlock_board(HANDLE dev) {
     BYTE r[32];
     int status = -1;
     if (!query(dev, 0xfe, 0, 0, r) || memcmp(r, "\6\0\0\0", 4) || !query(dev, 0xfe, 5, 0, r)) goto done;
@@ -292,26 +295,62 @@ static int unlock_board(void) {
     }
     if (query(dev, 0xfe, 5, 0, r) && r[0] == 1 && !r[1]) status = 0;
 done:
+    return status;
+}
+
+// Read switch positions until stopped, then lock the keyboard. 2 means still unlocked.
+static int watch_keys(HANDLE dev) {
+    BYTE r[32];
+    int status = 0;
+    while (!gate.stop) {
+        if (!query(dev, 2, 3, 0, r) || r[0] != 2 || r[1] != 3) { status = -1; break; }
+        // Two bytes per row, high columns first. Column 6 is the first module button.
+        for (int row = 0; row < 10; ++row) {
+            BYTE bits = r[3 + 2 * row] & 0x7f;
+            if (bits != gate.now[row]) gate.changed = GetTickCount();
+            gate.now[row] = bits;
+            gate.seen[row] |= bits;
+        }
+        gate.ready = 1;
+        Sleep(10);
+    }
+    if ((!query(dev, 0xfe, 8, 0, r) || !query(dev, 0xfe, 5, 0, r) || r[0]) && !status) status = 2;
+    return status;
+}
+
+static int gate_job(void) {
+    HANDLE dev = open_board(TRUE);
+    if (dev == INVALID_HANDLE_VALUE) return -1;
+    BYTE r[32];
+    int status = -3;
+    // The matrix shape is known only for the sync builds.
+    if (!gate.test || (query(dev, 0xfe, 0, 0xa7, r) && !memcmp(r + 13, "HSRG\1", 5))) {
+        status = unlock_board(dev);
+        if (!status && gate.test) status = watch_keys(dev);
+    }
     CloseHandle(dev);
     return status;
 }
 
 static DWORD WINAPI run_unlock(void *unused) {
     (void)unused;
-    gate.result = unlock_board();
+    gate.result = gate_job();
     return 0;
 }
 
-// 0 poll, 1 start, 2 stop on exit. Polling reports the remaining countdown.
+static int start_gate(BOOL test) {
+    if (gate.thread || live.thread || live.dev) return -1;
+    gate.stop = gate.left = gate.ready = 0;
+    gate.test = test;
+    for (int i = 0; i < 10; ++i) gate.now[i] = gate.seen[i] = 0;
+    gate.thread = CreateThread(NULL, 0, run_unlock, NULL, 0, NULL);
+    return gate.thread ? 1 : -1;
+}
+
+// 0 poll, 1 start, 2 stop either job on exit. Polling reports the remaining countdown.
 int studio_unlock(int action, BYTE *left, size_t length) {
     if (length != 1 || action < 0 || action > 2) return -1;
-    if (action == 1) {
-        if (gate.thread || live.thread || live.dev) return -1;
-        gate.stop = 0;
-        gate.left = 0;
-        gate.thread = CreateThread(NULL, 0, run_unlock, NULL, 0, NULL);
-        return gate.thread ? 1 : -1;
-    }
+    if (action == 1) return start_gate(FALSE);
     if (!gate.thread) return action == 2 ? 0 : -1;
     if (action == 2) gate.stop = 1;
     DWORD wait = WaitForSingleObject(gate.thread, action ? INFINITE : 0);
@@ -320,6 +359,23 @@ int studio_unlock(int action, BYTE *left, size_t length) {
     CloseHandle(gate.thread);
     gate.thread = NULL;
     return wait == WAIT_OBJECT_0 ? gate.result : -1;
+}
+
+// 0 poll, 1 start, 2 request stop. Byte 0 is the countdown or 255 once testing,
+// followed by ten rows held now and ten rows seen.
+int studio_test_keys(int action, BYTE *out, size_t length) {
+    if (length != 21 || action < 0 || action > 2) return -1;
+    if (action == 1) return start_gate(TRUE);
+    if (!gate.thread || !gate.test) return -1;
+    // Keys under test still type. Ignore a stop that Enter or Space could have pressed.
+    if (action == 2 && gate.ready && GetTickCount() - gate.changed >= 500) gate.stop = 1;
+    out[0] = gate.ready ? 255 : (BYTE)gate.left;
+    for (int i = 0; i < 10; ++i) {
+        out[1 + i] = gate.now[i];
+        out[11 + i] = gate.seen[i];
+    }
+    BYTE left;
+    return studio_unlock(0, &left, 1);
 }
 
 // The first 648 bytes are Studio's validated LED map, followed by 69 lighting bytes.

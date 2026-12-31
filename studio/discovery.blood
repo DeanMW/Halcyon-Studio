@@ -4,6 +4,7 @@ extern service Discovery {
     fn lighting(action: i32, mut packet: [u8]) -> i32 = "studio_lighting"
     fn onboard(save: i32, mut packet: [u8]) -> i32 = "studio_onboard"
     fn unlock(action: i32, mut left: [u8]) -> i32 = "studio_unlock"
+    fn test_keys(action: i32, mut keys: [u8]) -> i32 = "studio_test_keys"
     fn write_keys(action: i32, mut packet: [u8]) -> i32 = "studio_write_keys"
     fn snapshot(action: i32, mut bytes: [u8]) -> i32 = "studio_snapshot"
     fn preview(job: i32, mut buffer: [u8]) -> i32 = "studio_preview"

@@ -41,7 +41,7 @@ test "layout uses each profile ID once and keeps the inner and thumb keys in ord
 
 const TONES: [str; 4] = ["Slate", "Ocean", "Iris", "Rose"]
 
-@derive(Copy, Eq) pub enum Msg { Key(u64), Paint(u8), Layer, Clear, Undo, Inherit, SaveLighting, ConfirmLighting, CancelLighting, UnlockKeyboard, LightingPoll, Save, Load, Display, Rotate, Ink(u8), Dot(u64, u64), Lily, Blank, UndoArt, SendArt, ArtPoll, Refresh, Preview, PerKey, Brightness, Glow, Poll, Export, Page, Keys, CopyKey, PasteKey, UndoKey, Assign(u64), Group(u64), Mod(u64), SaveKeys, ConfirmKeys, CancelKeys, KeysPoll, ReadKeys, ReadPoll, CloseSnapshot, EditSnapshot, Difference }
+@derive(Copy, Eq) pub enum Msg { Key(u64), Paint(u8), Layer, Clear, Undo, Inherit, SaveLighting, ConfirmLighting, CancelLighting, UnlockKeyboard, LightingPoll, Save, Load, Display, Rotate, Ink(u8), Dot(u64, u64), Lily, Blank, UndoArt, SendArt, ArtPoll, Refresh, Preview, PerKey, Brightness, Glow, Poll, Export, Page, Keys, CopyKey, PasteKey, UndoKey, Assign(u64), Group(u64), Mod(u64), SaveKeys, ConfirmKeys, CancelKeys, KeysPoll, ReadKeys, ReadPoll, TestKeys, StartTest, StopTest, TestPoll, CloseSnapshot, EditSnapshot, Difference }
 @derive(Copy, Eq) struct Palette {
     level: u8 = 4
     glow: u8 = 0
@@ -53,6 +53,7 @@ struct State {
     unlock_left: u64 = 0
     unlocked: bool = false
     key_save: KeySave = KeySave {}
+    check: KeyTest = KeyTest {}
     snapshot: Snapshot = Snapshot {}
     editor: Editor = Editor {}
     layout: Layout = Layout {}
@@ -114,7 +115,7 @@ fn edit(mut s: State, move msg: Msg) {
         .Assign(code) => assign_code(mut s, code)
         .Group(i) => s.editor.group = i
         .Mod(bit) => s.editor.mods = s.editor.mods ^ bit
-        .SaveKeys | .ConfirmKeys | .CancelKeys | .KeysPoll | .ReadKeys | .ReadPoll => {}
+        .SaveKeys | .ConfirmKeys | .CancelKeys | .KeysPoll | .ReadKeys | .ReadPoll | .TestKeys | .StartTest | .StopTest | .TestPoll => {}
         .CloseSnapshot => s.snapshot = Snapshot {}
         .EditSnapshot => edit_snapshot(mut s)
         .Difference => next_difference(mut s)
@@ -164,6 +165,11 @@ fn tile(tone: u8, selected: bool) -> ui.Style {
 }
 
 fn key(s: State, mut v: ui.View<Msg>, i: u64, styles: [ui.StyleId; 8]) {
+    if s.check.phase != .Idle {
+        let tone = if s.check.now[i] { 3u64 } else if s.check.seen[i] { 1u64 } else { 0u64 }
+        v.button_box("k$i", KEYS[i], .Fixed(52.0), .Fixed(if i == 53 || i == 54 { 70.0 } else { 46.0 }), styles[tone], .Key(i))
+        return
+    }
     let selected = if s.preview.phase != .Local && !s.preview.direct { false } else if s.snapshot.visible { s.snapshot.target == i } else if s.editor.active { s.editor.target == i } else { s.selected[i] }
     let index = s.snapshot.page * 58 + i
     let tone = if s.preview.phase != .Local && !s.preview.direct { s.preview.tone.to_u64() } else if s.snapshot.visible {
@@ -180,6 +186,33 @@ fn key(s: State, mut v: ui.View<Msg>, i: u64, styles: [ui.StyleId; 8]) {
     v.button_box("k$i", label, .Fixed(52.0), .Fixed(height), style, .Key(i))
 }
 
+// Style IDs are frame-local. Share four swatches and their selected variants.
+fn key_styles(mut v: ui.View<Msg>, plain: ui.StyleId) -> [ui.StyleId; 8] {
+    let styles = [plain; 8]
+    for i in 0..4 {
+        styles[i] = v.style(tile(i.to_u8(), false))
+        styles[i + 4] = v.style(tile(i.to_u8(), true))
+    }
+    styles
+}
+
+fn board(s: State, mut v: ui.View<Msg>, styles: [ui.StyleId; 8]) {
+    v.row("keyboard", ui.Box { gap: 6.0 }) { mut v =>
+        for col in 0..14 {
+            if col == 7 { v.rect("split", ui.Box { w: .Fixed(64.0) }) }
+            v.col("col$col", ui.Box { w: .Fixed(52.0), gap: 6.0 }) { mut v =>
+                let side = if col < 7 { col } else { 13 - col }
+                v.rect("top", ui.Box { h: .Fixed(STAGGER[side]) })
+                for id in COLUMNS[col] {
+                    if id == 58 { continue }
+                    if id == 53 || id == 54 { v.rect("spacer", ui.Box { h: .Fixed(16.0) }) }
+                    key(s, mut v, id, styles)
+                }
+            }
+        }
+    }
+}
+
 fn layout_buttons(s: State, mut v: ui.View<Msg>) {
     v.button("next", "Key layer ${s.page} / ${s.layout.layers} layers", .Page)
     if !s.layout.keys_only { v.button("export", "Export Vial copy...", .Export) }
@@ -192,6 +225,11 @@ fn draw(s: State, mut v: ui.View<Msg>) {
         if s.saving != .Idle {
             v.text("title", "Halcyon Studio", title)
             lighting_dialog(s, mut v, plain)
+            return
+        }
+        if s.check.phase != .Idle {
+            v.text("title", "Halcyon Studio", title)
+            test_view(s, mut v, plain)
             return
         }
         if s.key_save.phase != .Idle {
@@ -207,7 +245,7 @@ fn draw(s: State, mut v: ui.View<Msg>) {
             else {
                 if s.preview.phase == .Local {
                     v.button("refresh", "Refresh devices", .Refresh)
-                    if s.matches == 1 && !s.display { v.button("read", "Read keyboard", .ReadKeys) }
+                    if s.matches == 1 && !s.display { v.button("read", "Read keyboard", .ReadKeys); v.button("test", "Test keys", .TestKeys) }
                 }
                 if s.matches == 1 && !s.display && !s.editor.active { v.button("preview", preview_label(s.preview), .Preview) }
             }
@@ -274,26 +312,8 @@ fn draw(s: State, mut v: ui.View<Msg>) {
                 }
             }
         }
-        // Style IDs are frame-local. Share four swatches and their selected variants.
-        let styles = [plain; 8]
-        for i in 0..4 {
-            styles[i] = v.style(tile(i.to_u8(), false))
-            styles[i + 4] = v.style(tile(i.to_u8(), true))
-        }
-        v.row("keyboard", ui.Box { gap: 6.0 }) { mut v =>
-            for col in 0..14 {
-                if col == 7 { v.rect("split", ui.Box { w: .Fixed(64.0) }) }
-                v.col("col$col", ui.Box { w: .Fixed(52.0), gap: 6.0 }) { mut v =>
-                    let side = if col < 7 { col } else { 13 - col }
-                    v.rect("top", ui.Box { h: .Fixed(STAGGER[side]) })
-                    for id in COLUMNS[col] {
-                        if id == 58 { continue }
-                        if id == 53 || id == 54 { v.rect("spacer", ui.Box { h: .Fixed(16.0) }) }
-                        key(s, mut v, id, styles)
-                    }
-                }
-            }
-        }
+        let styles = key_styles(mut v, plain)
+        board(s, mut v, styles)
         if s.snapshot.visible { snapshot_details(s, mut v, plain); return }
         if s.editor.active { key_actions(s, mut v, plain); return }
         let count = 0u64
@@ -343,6 +363,8 @@ pub fn main() -> u8 {
             |mut s, move msg, mut cmds| {
                 if s.sending_art || msg == .SendArt || msg == .ArtPoll {
                     send_artwork(mut s, msg, mut cmds)
+                } else if s.check.phase != .Idle || msg == .TestKeys || msg == .TestPoll {
+                    test_keys(mut s, msg, mut cmds)
                 } else if s.key_save.phase != .Idle || msg == .SaveKeys || msg == .KeysPoll {
                     save_keys(mut s, msg, mut cmds)
                 } else if s.saving != .Idle || msg == .SaveLighting {

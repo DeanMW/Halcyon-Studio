@@ -49,6 +49,10 @@ The inspector reports **Studio sync v1 on both halves** only when experimental f
 
 Run `.\studio\studio.exe --led-map` to enumerate the firmware LED metadata and show the editor position ID, sample label and zero-based LED index. Labels come from the sample layout, not the current keymap. Studio rejects partial or ambiguous mappings. Neither inspection command sets colours or writes profiles.
 
+## Test keys
+
+Use USB on the left display half and close Vial. Choose **Test keys**, then **Unlock and test**, and hold the 5 and 6 keys for about eight seconds. Typing is paused until the unlock finishes. Press each key and the right encoder. Pink keys are held and blue keys have been detected. Keys still type and open menus during the test. Click **Finish and lock** with the mouse to end it. Results are not saved.
+
 ## Save lighting to the keyboard
 
 Use USB on the left display half. Open your intended profile or set the lighting in Studio. Stop any preview, then select **Save to keyboard** in Lighting. Studio compares the current draft with the onboard record. Matching settings skip the write. When they differ, review the brightness and underglow. Both the base palette and Layer 1 overrides will be saved.

@@ -1,0 +1,115 @@
+namespace studio
+
+@derive(Copy, Eq) enum TestPhase { Idle, Ask, Unlocking, Testing }
+
+// Positions only. Nothing is written to disk or kept after the test closes.
+struct KeyTest {
+    phase: TestPhase = .Idle
+    left: u64 = 0
+    now: [bool; 58] = [false; 58]
+    seen: [bool; 58] = [false; 58]
+    knob: bool = false
+    knob_seen: bool = false
+}
+
+fn row_bit(row: u8, col: u64) -> bool {
+    let bits = row
+    for i in 0..col { bits = bits / 2 }
+    bits % 2 == 1
+}
+
+fn read_test(mut t: KeyTest, data: [u8; 21]) {
+    if data[0] != 255 { t.left = data[0].to_u64(); return }
+    t.phase = .Testing
+    for r in 0..10 {
+        for c in 0..6 {
+            if profile_id(r.to_u8(), c.to_u8()) is .Some(id) {
+                t.now[id] = row_bit(data[1 + r], c)
+                t.seen[id] = row_bit(data[11 + r], c)
+            }
+        }
+    }
+    t.knob = row_bit(data[6], 6)
+    t.knob_seen = row_bit(data[16], 6)
+}
+
+fn test_status(status: i32) -> str {
+    match status {
+        0 => "Key test finished. Keyboard locked."
+        2 => "Key test finished, but the keyboard is still unlocked. Unplug it to lock."
+        -3 => "Key test needs Studio sync firmware on both halves."
+        _ => unlock_status(status)
+    }
+}
+
+fn test_keys(mut s: State, msg: Msg, mut cmds: ui.Cmds<Msg>) needs { Discovery } {
+    let data: [u8; 21] = [0; 21]
+    match s.check.phase {
+        .Idle => {
+            if msg != .TestKeys || s.matches != 1 || s.preview.phase != .Local || s.snapshot.reading || s.snapshot.visible || s.display { return }
+            s.check = KeyTest { phase: .Ask }
+            return
+        }
+        .Ask => {
+            if msg == .StopTest { s.check = KeyTest {}; s.notice = "Key test cancelled"; return }
+            if msg != .StartTest { return }
+            if Discovery.test_keys(1, mut data) != 1 { s.check = KeyTest {}; s.notice = unlock_status(-1); return }
+            s.check.phase = .Unlocking
+        }
+        _ => {
+            if msg == .StopTest && s.check.phase == .Testing { let _ = Discovery.test_keys(2, mut data); return }
+            if msg != .TestPoll { return }
+            let status = Discovery.test_keys(0, mut data)
+            if status != 1 { s.check = KeyTest {}; s.notice = test_status(status); return }
+            read_test(mut s.check, data)
+        }
+    }
+    cmds.after(std.time.millis(30), .TestPoll)
+}
+
+fn test_view(s: State, mut v: ui.View<Msg>, plain: ui.StyleId) {
+    if s.check.phase == .Ask {
+        v.text("question", "Test every key and the encoder press?", plain)
+        v.text("hold", "After you click Unlock and test, hold the 5 and 6 keys for about 8 seconds.", plain)
+        v.text("pause", "The keyboard cannot type until this finishes. To stop partway, unplug it.", plain)
+        v.row("choices", ui.Box { gap: 12.0 }) { mut v =>
+            v.button("cancelTest", "Cancel", .StopTest)
+            v.button("startTest", "Unlock and test", .StartTest)
+        }
+        return
+    }
+    if s.check.phase == .Unlocking { unlock_progress(s.check.left, mut v, plain); return }
+    let count = 0u64
+    for found in s.check.seen { if found { count += 1 } }
+    v.text("count", if count == 58 { "All 58 keys detected" } else { "$count of 58 keys detected" }, plain)
+    v.text("legend", "Pink is held now. Blue has been detected. Keys still type and open menus while testing.", plain)
+    let styles = key_styles(mut v, plain)
+    board(s, mut v, styles)
+    let knob = if s.check.knob { "held now" } else if s.check.knob_seen { "detected" } else { "not detected yet" }
+    v.text("knob", "Right encoder press    /    $knob", plain)
+    v.button("stopTest", "Finish and lock", .StopTest)
+    v.text("stop", "Click with the mouse once no keys are being pressed. Encoder turning is not tested here.", plain)
+}
+
+test "key test maps both halves, thumbs and the encoder press" {
+    let t = KeyTest { phase: .Unlocking }
+    let data: [u8; 21] = [0; 21]
+    data[0] = 30
+    data[1] = 1
+    read_test(mut t, data)
+    assert t.phase == .Unlocking && t.left == 30 && !t.now[0]
+    data[0] = 255
+    data[6] = 0x60 // Right top row, column 5 and the encoder press.
+    data[10] = 0x20 // Right thumb row, column 5.
+    data[11] = 0x21
+    read_test(mut t, data)
+    assert t.phase == .Testing && t.now[0] && t.now[6] && t.now[54] && t.knob
+    assert t.seen[0] && t.seen[5] && !t.seen[6] && !t.knob_seen
+    let held = 0u64
+    for down in t.now { if down { held += 1 } }
+    assert held == 3
+    for i in 1..11 { data[i] = 0; data[10 + i] = 0x7f }
+    read_test(mut t, data)
+    for i in 0..58 { assert t.seen[i] && !t.now[i] }
+    assert t.knob_seen && !t.knob
+}

@@ -260,3 +260,9 @@ Blood check, 48 tests and build passed. Run bash tests/unlock.sh in WSL for the 
 ### Unlock hardware trial
 
 The owner unlocked the keyboard from Studio and saved changed lighting. Afterwards the onboard profile matched the original trial file again, all bindings matched the private backup and a read-only query reported the keyboard locked. Vial was not needed.
+
+## Key tester
+
+Test keys unlocks the keyboard with the same 5 and 6 hold, then shows which of the 58 switches and the right encoder press are held or have been detected. It reads switch positions from the firmware matrix, not characters. Results stay in memory and disappear when the test closes. Finishing locks the keyboard and checks the result. The firmware must report Studio sync before an unlock starts, because the matrix shape is confirmed only for those builds. Keys still type during the test, so a stop request within 500 ms of a key change is ignored. Encoder turning is not covered.
+
+Blood check, 49 tests and build passed. The unlock simulation now covers matrix decoding, ignored module bits, stopping, relocking, unplugging and unsupported firmware. The other host simulations passed. Windows UI Automation opened the prompt on the real keyboard and cancelled. The test screen layout was checked with sample data in a throwaway build. No physical key test has been run yet.
