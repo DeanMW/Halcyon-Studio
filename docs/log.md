@@ -210,3 +210,9 @@ Initial peer checks failed even after reconnect. Subsequent paired verification 
 The Display page now edits the 9 by 11 artwork with the four TFT palette colours, one-step undo, Restore lily and Clear artwork. Drawing works in both preview orientations. Send to keyboard checks for HSA1 support, transfers on a background worker and compares all 25 bytes read back. Artwork is temporary on the keyboard and is not yet stored in Studio profiles.
 
 Blood check, 37 tests and build passed. Run bash tests/art.sh in WSL to connect the Windows sender to the TFT handler in RAM. It covers a missing keyboard, unsupported firmware, corrupted and lost replies, reserved bits and a busy transfer. The onboard, preview and TFT simulations also passed. Windows UI Automation covered drawing, undo, clearing, rotated cell mapping and layer changes. Send to keyboard was not pressed and the art-v1 image has not been flashed. Physical transfer remains unverified.
+
+## Artwork hardware trial
+
+Installed the checksum-verified art-v1 image on the left half only. The flash reset three main bindings, as display-v1 did. Peer checks failed until USB was reconnected, then passed 10 out of 10. Restored the backup through Vial. The new private export matched it byte for byte.
+
+The owner drew a pink top row above the lily and sent it from Studio, which reported a verified transfer. The owner confirmed the screen worked as expected and kept working with Studio closed. Follow-up checks passed pairing 5 out of 5, matched all 464 main labels and matched the onboard lighting profile. The lily returning after power loss, sleep and wake, and physical rotation remain unverified.

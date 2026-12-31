@@ -70,7 +70,8 @@ Optional features below are excluded.
 - [ ] Illuminate one LED at a time at low brightness. Record physical key to LED mappings separately from underglow.
 - [ ] Render a static palette and highlight navigation keys while holding a layer key.
 - [x] Draw the built-in lily and live layer digit on the left TFT. The owner confirmed the digit changes from the right half.
-- [ ] Verify physical rotation, refresh, sleep and wake, and test custom artwork transfer from Studio.
+- [x] Send custom artwork from Studio to the left TFT. The owner confirmed it on the keyboard with Studio closed.
+- [ ] Verify physical rotation, sleep and wake, and that the lily returns after power loss.
 
 **Pass when** all 58 positions match, releasing the layer restores the palette, and typing stays responsive while the screen updates.
 
@@ -117,5 +118,7 @@ Optional features below are excluded.
 **Pass when** the [completion criteria](../README.md) hold and the stock rollback path remains available.
 
 ## Later options
+
+- [ ] **Save TFT artwork in Studio profiles** (low priority). Drawings are currently lost when Studio closes. Deferred on 2026-12-31 because they are quick to redraw and key programming matters more for replacing Vial. Revisit once milestone 2 is complete.
 
 Application profiles, system metrics, media metadata and animations depend on measured hardware limits and user interest. Keep them outside the replacement milestone.
