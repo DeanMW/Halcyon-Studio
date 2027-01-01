@@ -24,13 +24,13 @@ Macros, combos, tap dance, key overrides and Vial's other settings are not edita
 
 ### Install
 
-1. Build the package with `powershell -ExecutionPolicy Bypass -File installer\build.ps1`. It needs the [build tools](docs/engineering.md).
-2. Extract `dist\Halcyon-Studio-0.1.0.zip` and double-click **Install**. No administrator rights are needed.
+1. Download the zip from the [latest release](https://github.com/DeanMW/Halcyon-Studio/releases).
+2. Extract the whole zip and double-click **Install**. No administrator rights are needed.
 3. Open **Halcyon Studio** from the Start menu. Uninstall it from Windows Settings. Saved files and the keyboard stay as they are.
 
 Installing again updates the app. The app is not code signed, so Windows may warn about an unknown publisher. Where Smart App Control is on, Windows blocks it and the installer stops with an explanation.
 
-For development, run `.\studio\studio.exe` from the repository root instead.
+To build the package yourself, install the [build tools](docs/engineering.md) and run `powershell -ExecutionPolicy Bypass -File installer\build.ps1`. It writes the zip to `dist`. For development, run `.\studio\studio.exe` from the repository root.
 
 ### First use
 

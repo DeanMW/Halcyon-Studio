@@ -70,7 +70,7 @@ Stop on a failed command. Use the same check, native test and build steps for fu
 | `icon.py`, `studio.ico` | The icon, drawn from the built-in lily |
 | `Read me.txt` | Instructions inside the package |
 
-The package version comes from `studio/package.blood`. Raise it for each release.
+The package version comes from `studio/package.blood`. Raise it for each release, then tag the commit `v` plus the version and attach the zip from `dist` to a GitHub release. Scan the zip for personal paths first.
 
 ## First working slice
 
