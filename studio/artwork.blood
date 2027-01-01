@@ -214,6 +214,7 @@ fn send_artwork(mut s: State, msg: Msg, mut cmds: ui.Cmds<Msg>) needs { Discover
     if status == 1 { cmds.after(std.time.millis(20), .ArtPoll); return }
     let saving = s.art_phase == .Saving
     s.art_phase = art_result(saving, status)
+    if saving && (status == 0 || status == 2) { s.kept.cells = s.art.cells }
     s.notice = if saving && status == 0 { "Drawing saved and verified. Keyboard locked." } else { art_status(status) }
 }
 

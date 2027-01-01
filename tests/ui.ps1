@@ -1,5 +1,6 @@
 # Drive the Studio window through Windows UI Automation. Never confirms a keyboard write.
 # With -Keyboard it also reads the attached board, compares a draft and cancels.
+# The last step saves one project in the temporary folder, checks it and removes it.
 param(
     [string]$Executable = "$PSScriptRoot\..\studio\studio.exe",
     [string]$Screenshots,
@@ -14,6 +15,10 @@ public class StudioWindow {
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out Box r);
     [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
     [DllImport("user32.dll")] static extern bool ScreenToClient(IntPtr h, ref Spot p);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, string l);
+    // Standard dialogs are driven by handle because UI Automation may not expose their patterns.
+    public static void Click(int h) { PostMessage((IntPtr)h, 0xF5, IntPtr.Zero, IntPtr.Zero); }
+    public static void Type(int h, string text) { SendMessage((IntPtr)h, 0xC, IntPtr.Zero, text); }
     struct Spot { public int X, Y; }
     // Post to the window directly so the real cursor stays where it is.
     public static void Mouse(IntPtr h, uint message, bool down, double x, double y) {
@@ -69,6 +74,30 @@ function Draw-Line($from, $to, $steps) {
     $b = (Wait-Name $to).Current.BoundingRectangle
     Drag-Mouse ($a.Left + $a.Width / 2) ($a.Top + $a.Height / 2) ($b.Left + $b.Width / 2) ($b.Top + $b.Height / 2) $steps
 }
+# Find a Windows dialog opened by this Studio process.
+function Wait-Dialog($title) {
+    $match = [Windows.Automation.AndCondition]::new($condition::new($element::NameProperty, $title), $condition::new($element::ProcessIdProperty, $app.Id), $condition::new($element::ControlTypeProperty, [Windows.Automation.ControlType]::Window))
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    while ($timer.ElapsedMilliseconds -lt 8000) {
+        $found = $element::RootElement.FindFirst('Children', $match)
+        if (!$found) { $found = $script:root.FindFirst('Children', $match) }
+        if ($found) { return $found }
+        Start-Sleep -Milliseconds 50
+    }
+    throw "No dialog: $title"
+}
+function Press-Button($dialog, $name) {
+    $match = [Windows.Automation.AndCondition]::new($condition::new($element::NameProperty, $name), $condition::new($element::ClassNameProperty, 'Button'))
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    while (!($button = $dialog.FindFirst('Descendants', $match))) {
+        if ($timer.ElapsedMilliseconds -gt 5000) {
+            $seen = $dialog.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name }
+            throw "No button: $name. Found: $($seen -join ' | ')"
+        }
+        Start-Sleep -Milliseconds 50
+    }
+    [StudioWindow]::Click($button.Current.NativeWindowHandle)
+}
 # Every button must fit inside the window.
 function Test-Page($label) {
     Start-Sleep -Milliseconds 250
@@ -103,8 +132,9 @@ try {
     Invoke-Name 'Undo'; Assert-Name 'Undo applied'
     if (Find-Name '50%') { throw 'A slider drag took more than one undo' }
     Invoke-Name 'Esc'; Assert-Name '1 key selected'
-    Invoke-Name 'Keys Green'; Assert-Name 'Unsaved changes'
+    Invoke-Name 'Keys Green'; Assert-Name 'Lighting changed'; Assert-Name 'Unsaved changes'
     Invoke-Name 'Undo'; Assert-Name 'Undo applied'
+    if (Find-Name 'Unsaved changes') { throw 'Undo left the lighting marked as unsaved' }
     Invoke-Name 'Select all'; Assert-Name 'All keys'
     Invoke-Name 'Keys Red'; Invoke-Name 'Keys colour'; Invoke-Name 'Backlight Ocean'
     Invoke-Name 'Layer 1'; Assert-Name 'Use base colour'
@@ -152,7 +182,29 @@ try {
         if (Find-Name 'Save lighting') { Invoke-Name 'Cancel'; Assert-Name 'Lighting save cancelled'; $answer = 'offered' } else { Invoke-Name 'OK'; Assert-Name 'Live preview'; $answer = 'refused by this firmware' }
         Write-Output "Custom colour save $answer. Nothing was written."
     }
+    # Closing must ask first, keep the draft on Cancel, and save a complete project.
+    Invoke-Name 'Keys Red'; Assert-Name 'Lighting, Drawing'
+    [void]$app.CloseMainWindow()
+    Press-Button (Wait-Dialog 'Unsaved changes') 'Cancel'
+    Assert-Name 'Lighting, Drawing'; Test-Page 'unsaved'
+    $saved = Join-Path ([IO.Path]::GetTempPath()) "studio-close-$([guid]::NewGuid()).halcyon"
+    [void]$app.CloseMainWindow()
+    Press-Button (Wait-Dialog 'Unsaved changes') 'Save...'
+    $files = Wait-Dialog 'Save Studio profile as'
+    $match = [Windows.Automation.AndCondition]::new($condition::new($element::AutomationIdProperty, '1001'), $condition::new($element::ClassNameProperty, 'Edit'))
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    while (!($box = $files.FindFirst('Descendants', $match))) {
+        if ($timer.ElapsedMilliseconds -gt 5000) { throw 'No file name box' }
+        Start-Sleep -Milliseconds 50
+    }
+    [StudioWindow]::Type($box.Current.NativeWindowHandle, $saved)
+    Press-Button $files 'Save'
+    if (!$app.WaitForExit(8000)) { throw 'Studio stayed open after saving' }
+    $project = Get-Content -LiteralPath $saved -Raw | ConvertFrom-Json
+    Remove-Item -LiteralPath $saved
+    if ($project.version -ne 5 -or $project.artwork.Count -ne 99 -or $project.project.base.Count -ne 58) { throw 'The project saved on closing is incomplete' }
     Write-Output "PASS window pages$(if ($Keyboard) { ' and read-only keyboard flows' })"
 } finally {
-    if (!$app.HasExited) { [void]$app.CloseMainWindow(); [void]$app.WaitForExit(3000) }
+    # After a failure the unsaved draft would hold the window open, so end this test's own process.
+    if (!$app.HasExited) { $app.Kill(); [void]$app.WaitForExit(3000) }
 }

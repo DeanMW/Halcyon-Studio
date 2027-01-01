@@ -134,6 +134,7 @@ fn edit_snapshot(mut s: State) {
     let editor = Editor { target: s.snapshot.target, undo: s.layout.source.clone(), undo_page: s.page }
     s.page = s.snapshot.page
     s.layout = move layout
+    s.kept.source = s.layout.source.clone()
     s.editor = move editor
     s.snapshot = Snapshot {}
     s.section = .Keys

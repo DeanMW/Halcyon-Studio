@@ -88,7 +88,7 @@ fn plan_keys(mut s: State, bytes: [u8]) -> str {
         s.key_save = KeySave {}
         return "$unsupported changed bindings are not supported yet. Nothing written."
     }
-    if s.key_save.lines.len() == 0 { return "Keyboard already matches these keys." }
+    if s.key_save.lines.len() == 0 { s.kept.source = s.layout.source.clone(); return "Keyboard already matches these keys." }
     s.key_save.phase = .Confirm
     ""
 }
@@ -134,6 +134,7 @@ fn save_keys(mut s: State, msg: Msg, mut cmds: ui.Cmds<Msg>) needs { Discovery }
         .Writing => {
             if msg != .KeysPoll { return }
             let status = Discovery.write_keys(0, mut s.key_save.packet)
+            if status == 0 { s.kept.source = s.layout.source.clone() }
             if status != 1 { s.key_save = KeySave {}; s.notice = key_status(status); return }
         }
     }

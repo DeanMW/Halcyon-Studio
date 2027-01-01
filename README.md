@@ -17,7 +17,7 @@ Macros, combos, tap dance, key overrides and Vial's other settings are not edita
 
 **Before you rely on it**
 
-- Studio does not warn about unsaved changes when it closes. Use **Save as...** first.
+- Closing Studio asks about unsaved changes, but opening another file does not. Use **Save as...** first.
 - Keep a full Vial export somewhere safe. Studio's own key backup leaves out macros and settings.
 - Full-colour saving and drawings need [custom firmware](firmware/README.md#installed-builds) on the left half.
 
@@ -30,6 +30,12 @@ Build Studio with the [build and test instructions](docs/engineering.md), then r
 3. Choose **Read keyboard** to edit your current keys, or **Open...** for a saved file.
 
 Edits stay on your PC until you save them to the keyboard or turn on **Live preview**.
+
+### Unsaved changes
+
+The sidebar lists what is not saved yet: keys, lighting or the drawing. A part counts as saved once it is in a file, or Studio has confirmed it on the keyboard. **Live preview** and **Send to keyboard** do not count because they are temporary.
+
+If you close Studio with unsaved changes it offers **Save...**, **Don't save** and **Cancel**. Shutting down Windows or ending the app from Task Manager can still lose them.
 
 ### What each save does
 

@@ -24,7 +24,7 @@ blood build
 
 For a live integration test, attach exactly one matching Lily58 rev2. In a separate PowerShell session with the same PATH inside studio, set `$env:STUDIO_TEST_LILY58="1"` and `$env:BLOOD_NO_VERDICT_CACHE="1"`, then run `blood test --tag hardware`. Without the opt-in the hardware test does no work. Use `blood test --skip-tag hardware` for offline CI.
 
-After building, run `.\tests\ui.ps1` from the repository root to drive every page. Add `-Keyboard` to include read-only checks with one attached Lily58, and `-Screenshots <folder>` to save images. The keyboard checks expect the right encoder to use its default volume action. The window test never confirms a keyboard write.
+After building, run `.\tests\ui.ps1` from the repository root to drive every page. Add `-Keyboard` to include read-only checks with one attached Lily58, and `-Screenshots <folder>` to save images. The keyboard checks expect the right encoder to use its default volume action. The window test never confirms a keyboard write. It saves one project in the temporary folder to check closing, then deletes it.
 
 ### Simulations
 
@@ -42,7 +42,7 @@ Run these in WSL. They connect Studio's Windows device code to the firmware hand
 
 ### Performance
 
-Run `.\studio\measure.ps1` after building. Use `-IdleSeconds` and `-Runs` to change its length. The last recorded run, on the full-colour drawing build, measured 15.55 ms selection p95, 113 MiB working set and no idle CPU over five seconds. The target is p95 under 50 ms. This was one short run, not the 60-second check below.
+Run `.\studio\measure.ps1` after building. Use `-IdleSeconds` and `-Runs` to change its length. The last recorded run, on the unsaved-changes build, measured 15.84 ms selection p95, 112 MiB working set and no idle CPU over five seconds. The target is p95 under 50 ms. This was one short run, not the 60-second check below.
 
 
 Stop on a failed command. Use the same check, native test and build steps for future Windows CI. Keep device access out of unattended runs. The compiler-generated package instructions apply inside studio. The executable and local tools are ignored by Git.

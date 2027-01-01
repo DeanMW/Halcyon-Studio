@@ -2,7 +2,7 @@
 
 [Home](../README.md) · [Feature guide](features.md) · [Design brief](design.md) · [Engineering](engineering.md) · [Firmware](../firmware/README.md) · [Log](log.md)
 
-Start here to pick up the project. Updated 2026-12-31. The log keeps the history. This page describes the present.
+Start here to pick up the project. Updated 2027-01-01. The log keeps the history. This page describes the present.
 
 ## Owner priorities
 
@@ -22,7 +22,7 @@ The owner does not use macros, combos, tap dance or key overrides, so editors fo
 | Lighting | Any colour per key, separate backlight, Layer 1 colours, live preview and onboard saving. Confirmed after a power cycle |
 | Display | Drag drawing in any colour, temporary send and startup drawing. Confirmed on the keyboard |
 | Unlock and key test | Both work from Studio. All 58 keys detected |
-| Interface | Four sidebar pages with one dark theme |
+| Interface | Four sidebar pages with one dark theme. Unsaved changes are listed in the sidebar and closing asks about them |
 | Packaging | Not started. Studio runs as a local build |
 
 ### Installed on the owner's keyboard
@@ -38,7 +38,7 @@ Checksums, features and rollback notes are in [installed builds](../firmware/REA
 
 | Data | Location |
 | --- | --- |
-| Drafts | Studio's memory. Lost on closing unless saved |
+| Drafts | Studio's memory. Closing asks before they are lost |
 | Studio projects | `.halcyon` files on the PC, currently version 5 |
 | Keys and encoder | The keyboard's Vial storage |
 | Startup lighting and drawing | Separate flash sectors on the left controller |
@@ -49,10 +49,11 @@ The full key backup is `.tools/pre-art.vil`. It exists only on the owner's PC, s
 
 ## Known gaps and next steps
 
-1. Warn about unsaved changes before closing and show unsaved status consistently.
-2. Check keyboard-only use, 200% scaling and contrast.
-3. Package the Windows app and rehearse recovery to stock firmware.
-4. Use only Studio for a normal work week.
+1. Check keyboard-only use, 200% scaling and contrast.
+2. Package the Windows app and rehearse recovery to stock firmware.
+3. Use only Studio for a normal work week.
+
+Opening another file replaces the current draft without asking. Lighting and the drawing can be undone, but key edits cannot.
 
 Not yet verified on hardware:
 
@@ -73,6 +74,7 @@ Not yet verified on hardware:
 | Send finished lighting frames to the keyboard | The firmware does not need to know about Studio's switches or inheritance |
 | Keep Send and Save separate for drawings | A quick look needs no unlock or flash write |
 | Ask before every keyboard save and read it back | A failed save must never look like success |
+| Wrap the window procedure in C to catch closing | Blood 0.0.28 has no close hook. The guard holds a copy of the project, so saving never waits on the app loop |
 | Refuse colours that older firmware cannot store | Studio does not silently approximate a design |
 
 ## Hardware facts

@@ -136,6 +136,8 @@ fn save_lighting(mut s: State, msg: Msg, mut cmds: ui.Cmds<Msg>) needs { Discove
         }
         let phase = s.saving
         s.saving = save_result(phase, status)
+        // 0 and 2 both mean the lighting on the keyboard was read back and matches.
+        if status == 0 || status == 2 { s.kept.colors = s.colors }
         if s.saving == .Confirm && s.unlocked { s.saving = .Writing; action = 3; continue }
         s.notice = if status == 0 && phase == .Comparing { "Keyboard already matches this lighting." }
             else if status == 0 { "Lighting saved and verified. Keyboard locked." }

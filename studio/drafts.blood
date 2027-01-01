@@ -1,0 +1,75 @@
+namespace studio
+
+// The last version of each part known to be in a file or on the keyboard.
+struct Draft {
+    colors: Palette = Palette {}
+    cells: [[u32; 9]; 11] = lily()
+    source: str = ""
+}
+
+// Names the parts that closing Studio would lose, or "" when everything is kept.
+fn unsaved(s: State) -> str {
+    let names = ""
+    if s.layout.source != s.kept.source { names = "Keys" }
+    if s.colors != s.kept.colors { names = if names.len == 0 { "Lighting" } else { "$names, Lighting" } }
+    if s.art.cells != s.kept.cells { names = if names.len == 0 { "Drawing" } else { "$names, Drawing" } }
+    move names
+}
+
+fn keep_all(mut s: State) {
+    s.kept = Draft { colors: s.colors, cells: s.art.cells, source: s.layout.source.clone() }
+}
+
+// Give the window the project to save if it is closed now. Skips the work unless a draft changed.
+fn guard_close(mut s: State) needs { Files } {
+    let names = unsaved(s)
+    if names == s.guarded && (names.len == 0 || (s.sent.colors == s.colors && s.sent.cells == s.art.cells && s.sent.source == s.layout.source)) { return }
+    let text = if names.len == 0 { "" } else { save_project(s) }
+    if Files.guard(std.bytes.of_str(text), std.bytes.of_str(names)) != 0 { s.notice = "Studio cannot warn about unsaved changes. Use Save as before closing."; return }
+    s.guarded = move names
+    s.sent = Draft { colors: s.colors, cells: s.art.cells, source: s.layout.source.clone() }
+}
+
+test "unsaved changes name each part and clear when undone, saved or opened" {
+    let s = State {}
+    assert unsaved(s) == ""
+    edit(mut s, .Key(0))
+    assert unsaved(s) == ""
+    edit(mut s, .GlowOn)
+    assert unsaved(s) == "Lighting"
+    edit(mut s, .Undo)
+    assert unsaved(s) == ""
+    edit(mut s, .GlowOn)
+    edit(mut s, .Blank)
+    assert unsaved(s) == "Lighting, Drawing"
+    let text = save_project(s)
+    keep_all(mut s)
+    assert unsaved(s) == ""
+    let other = State {}
+    edit(mut other, .KeysOn)
+    edit(mut other, .Dot(0, 0, true))
+    assert open_document(mut other, text) == "Opened Studio profile" && unsaved(other) == ""
+    assert open_document(mut other, "{}") != "Opened Studio profile" && unsaved(other) == ""
+}
+
+test "a file without a drawing leaves the current drawing unsaved" {
+    let s = State {}
+    edit(mut s, .Blank)
+    let old = std.json.encode(make_project(s))
+    edit(mut s, .GlowOn)
+    assert open_document(mut s, old) == "Opened Studio profile"
+    assert unsaved(s) == "Drawing"
+}
+
+test "opening a layout keeps its keys clean and editing them does not" {
+    let s = State {}
+    edit(mut s, .GlowOn)
+    assert open_document(mut s, sample_encoder()) == "Imported Vial layout"
+    assert unsaved(s) == "Lighting"
+    s.section = .Keys
+    s.editor.target = 0
+    assign(mut s, "KC_F12")
+    assert unsaved(s) == "Keys, Lighting"
+    undo_binding(mut s)
+    assert unsaved(s) == "Lighting"
+}

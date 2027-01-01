@@ -342,3 +342,9 @@ Next: warn about unsaved changes before closing, check keyboard-only use and 200
 ## Documentation refresh
 
 Rewrote the README and context library to describe the current app: the four pages, what each save does, file versions, installed firmware, decisions, known gaps and next steps. Updated the feature guide, engineering, design and firmware documents to match. Button names, commands, messages and cached image checksums were checked against the code and files. No code changed, so the test suites were not rerun.
+
+## Unsaved changes
+
+Studio now tracks keys, lighting and the drawing separately against the last version in a file or confirmed on the keyboard. The sidebar names the unsaved parts on every page. Closing with unsaved changes offers Save, Don't save and Cancel. Blood 0.0.28 has no close hook, so dialog.c wraps the window procedure and holds a copy of the project. Saving there writes a temporary file and swaps it in. Keyboard write code did not change.
+
+Blood check, 63 tests, build and all five host simulations passed. tests/ui.ps1 with -Keyboard passed and now covers Cancel, then Save with a check of the written project. A separate run confirmed that Don't save closes, and that an untouched window closes without asking. One measure.ps1 run recorded 15.84 ms selection p95, 112 MiB working set and no idle CPU over five seconds. Clearing the status after a real keyboard save has not been tried on hardware. Opening another file over unsaved changes still does not ask.

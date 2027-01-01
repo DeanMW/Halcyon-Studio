@@ -6,7 +6,7 @@ Use the [engineering and test plan](engineering.md) at each step.
 
 ## Progress toward replacing Vial
 
-As of 2026-12-31 the main editing features work on the owner's keyboard. What remains is mostly interface polish, packaging and proving Studio in daily use. The numbered sections below track overlapping engineering and verification work.
+As of 2027-01-01 the main editing features work on the owner's keyboard. What remains is mostly interface polish, packaging and proving Studio in daily use. The numbered sections below track overlapping engineering and verification work.
 
 The following capabilities work with the owner's keyboard.
 
@@ -25,7 +25,7 @@ The following capabilities work with the owner's keyboard.
 | 1. Display | Working | Verify physical rotation, and sleep and wake |
 | 2. Key and encoder programming | Working | Confirm a restore from a Studio project on the keyboard |
 | 3. Advanced controls | Mostly done | Decide which Vial keyboard settings are needed. The owner's backup uses no macros, combos, tap dance or overrides, so their editors are low priority |
-| 4. Interface and performance | In progress | Warn about unsaved changes, then check keyboard-only use, scaling and contrast |
+| 4. Interface and performance | In progress | Check keyboard-only use, scaling and contrast |
 | 5. Release and recovery | Not started | Validate installation, rollback, disconnects and one week of Studio-only use |
 
 Optional features below are excluded.
@@ -98,7 +98,7 @@ Optional features below are excluded.
 - [x] Save any colour onto the keyboard with the rgb-v1 firmware. The owner confirmed it, including after a power cycle.
 - [x] Display editor with a device-sized preview, drag drawing and a live layer digit.
 - [x] Save and open named projects holding lighting, the drawing and keys, with validated import.
-- [ ] Warn before closing with unsaved changes, and show unsaved status on every page.
+- [x] Warn before closing with unsaved changes, and show unsaved status on every page.
 
 **Pass when** the owner can save and switch two distinct designs without recompiling. Reopen Studio and verify the actual device state.
 

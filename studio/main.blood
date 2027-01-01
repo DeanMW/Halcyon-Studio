@@ -73,6 +73,9 @@ struct State {
     art: Artwork = Artwork {}
     art_phase: ArtPhase = .Idle
     overlay: bool = false
+    kept: Draft = Draft {}
+    sent: Draft = Draft {}
+    guarded: str = ""
 }
 
 fn effective(s: State, i: u64) -> u32 { colour_at(s.colors, s.overlay, i) }
@@ -134,7 +137,7 @@ fn edit_light(mut s: State, msg: Msg) {
             _ => {}
         }
     }
-    if before != s.colors { s.previous = .Some(s.anchor); s.notice = "Unsaved changes" }
+    if before != s.colors { s.previous = .Some(s.anchor); s.notice = "Lighting changed" }
 }
 
 fn edit(mut s: State, move msg: Msg) {
@@ -263,6 +266,12 @@ fn sidebar(s: State, mut v: ui.View<Msg>, l: Look) {
             else { v.text_box("page$i", PAGE_TITLES[i], .Fill, .Fixed(32.0), style) }
         }
         v.spacer("push", .Fill, .Fill)
+        let names = unsaved(s)
+        if names.len > 0 {
+            v.text("unsavedTitle", "Unsaved changes", l.body)
+            v.text("unsaved", names, l.muted)
+            v.describe_live_polite()
+        }
         if idle {
             v.button_box("load", "Open...", .Fill, .Fixed(30.0), l.plain, .Load)
             v.button_box("save", "Save as...", .Fill, .Fixed(30.0), l.plain, .Save)
@@ -403,6 +412,7 @@ pub fn main() -> u8 {
                 else if msg == .Poll || msg == .Preview || s.preview.phase != .Local {
                     preview_step(mut s, msg, mut cmds)
                 } else { handle(mut s, move msg) }
+                guard_close(mut s)
             })
         let transfer: [u8; 1126] = [0; 1126]
         let _ = Discovery.lighting(4, mut transfer)
