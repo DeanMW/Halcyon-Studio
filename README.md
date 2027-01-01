@@ -1,6 +1,22 @@
-# Halcyon Studio
+<h1 align="center"><img src="docs/images/header.svg" alt="Halcyon Studio" width="100%"></h1>
+
+<p align="center">
+  <a href="https://github.com/DeanMW/Halcyon-Studio/releases">Download</a> ·
+  <a href="#get-started">Get started</a> ·
+  <a href="docs/recovery.md">Recovery guide</a> ·
+  <a href="https://github.com/DeanMW/Halcyon-Studio/issues/new/choose">Report a problem</a>
+</p>
 
 A Windows app for customizing the splitkb Halcyon Lily58 rev2. It edits keys, lighting and the left display, and is meant to replace the Vial desktop app. Everything saved to the keyboard keeps working with Studio closed.
+
+![The Lighting page, with every key coloured from violet to orange](docs/images/lighting.png)
+
+<details>
+<summary>See the Display page</summary>
+
+![The Display page, with a pixel lily, the layer digit and the colour palette](docs/images/display.png)
+
+</details>
 
 ## Status
 
@@ -177,8 +193,15 @@ Close other configurators first. Run these from the repository root. Only `--sav
 - [Firmware](firmware/README.md): builds, installation, recovery and formats
 - [Log](docs/log.md): what was done and tested, in order
 
+## Built with Blood
+
+<a href="https://blood-lang.org"><img src="docs/images/blood.svg" alt="Blood" width="160"></a>
+
+The app is written in [Blood](https://blood-lang.org), using its native UI library, with C for keyboard access. Halcyon Studio is an independent project and is not affiliated with Blood or splitkb.
+
 ## Licences
 
 - The Studio app and everything outside `firmware` use the [MIT License](LICENSE).
 - Everything in `firmware` uses the [GNU GPL, version 3 or later](firmware/LICENSE), because it extends QMK, Vial and splitkb code. Built firmware images are covered by the GPL too.
 - The package also contains Blood and its third-party notices, and Microsoft's Visual C++ runtime under its own terms.
+- The Blood logo comes from the [Blood repository](https://github.com/anomalyco/blood), which uses the MIT License, copyright (c) 2026 Anomaly.

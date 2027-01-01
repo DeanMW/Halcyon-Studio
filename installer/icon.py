@@ -9,7 +9,8 @@ here = Path(__file__).resolve().parent
 source = (here.parent / "studio/display.blood").read_text(encoding="utf-8")
 match = re.search(r"^const LILY: [^=]+=", source, re.M)
 lily, _ = json.JSONDecoder().raw_decode(source[match.end():].lstrip())
-inks = [(0x2c, 0x2c, 0x2e), (0xf2, 0x84, 0xed), (0x72, 0xa3, 0xcd), (0xf5, 0xe9, 0xd0)]
+# The lily as the screen shows it, on a neutral tile.
+inks = [(0x2c, 0x2c, 0x2e), (0xed, 0x71, 0x97), (0x49, 0xcd, 0xa3), (0xff, 0xec, 0xcf)]
 
 
 def png(size):

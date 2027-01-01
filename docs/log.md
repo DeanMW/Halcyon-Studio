@@ -394,3 +394,9 @@ Under a separate test name, these passed on the owner's PC: cancel, quiet instal
 ## Public repository
 
 The owner made the repository public after a second scan of the full history found no private details. Added a problem report form and a README warning that saving keys on the original firmware is only simulated.
+
+## README images
+
+Added a header, Lighting and Display screenshots, and a credit for Blood with its logo from the MIT-licensed Blood repository. The screenshots use a made-up design, not the owner's.
+
+The 0.1.1 app icon showed the lily in magenta and blue because its stored hue, saturation and brightness values were read as RGB. The icon now matches the app and ships with the next version.
