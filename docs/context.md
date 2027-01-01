@@ -23,7 +23,7 @@ The owner does not use macros, combos, tap dance or key overrides, so editors fo
 | Display | Drag drawing in any colour, temporary send and startup drawing. Confirmed on the keyboard |
 | Unlock and key test | Both work from Studio. All 58 keys detected |
 | Interface | Four sidebar pages with one dark theme. Unsaved changes are listed in the sidebar and closing or opening a file asks about them |
-| Packaging | Version 0.1.1. `installer/build.ps1` makes one setup file with a Start menu entry and uninstaller. Not code signed |
+| Packaging | Version 0.1.2. `installer/build.ps1` makes one setup file with a Start menu entry and uninstaller. Not code signed |
 
 ### Installed on the owner's keyboard
 

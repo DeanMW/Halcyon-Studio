@@ -400,3 +400,11 @@ The owner made the repository public after a second scan of the full history fou
 Added a header, Lighting and Display screenshots, and a credit for Blood with its logo from the MIT-licensed Blood repository. The screenshots use a made-up design, not the owner's.
 
 The 0.1.1 app icon showed the lily in magenta and blue because its stored hue, saturation and brightness values were read as RGB. The icon now matches the app and ships with the next version.
+
+## Readable layer and lighting keys, version 0.1.2
+
+The owner reported that every name in the Layers group was cut short. 28 buttons shared two rows. The group now names each way of changing layer once, beside plain layer numbers. Screen readers hear the full action.
+
+The window test had only checked the group tabs. It now checks every key name in every group, and it fails on the 0.1.1 build. It also found five names cut short in the Lighting group, which now uses two rows.
+
+Blood check, 64 tests, build, all five simulations and tests/ui.ps1 with -Keyboard passed. Setup updated a separate test copy from 0.1.1 to 0.1.2 and removed it.

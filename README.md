@@ -84,6 +84,15 @@ Saving lighting or a drawing, and testing keys, needs the keyboard unlocked. Stu
 
 Choose **Read keyboard** to load all 58 main keys and the right encoder across eight layers. With no layout open this starts a draft directly. With one open, **Compare with keyboard** shows a read-only comparison instead.
 
+Under **Layers** in the key picker, choose how the key changes layer, then the layer number:
+
+| Choice | What the key does |
+| --- | --- |
+| **While held** | Uses the layer until you let go |
+| **On / off** | Turns the layer on, then off when pressed again |
+| **Next key only** | Uses the layer for the next key you press |
+| **Switch to** | Moves to that layer and stays there |
+
 - Use the **Layer** picker to switch layers. This does not change the lighting layer.
 - Differences are highlighted, and keys and encoder actions are counted separately. **Next difference** moves across layers.
 - **Read again** refreshes the comparison. **Back to editing** returns to your draft unchanged.

@@ -2,6 +2,8 @@ namespace studio
 
 const GROUPS: [str; 10] = ["Common", "Letters", "Numbers", "Function", "Nav",
     "Numpad", "Media", "Layers", "Mouse", "Lighting"]
+const LAYER_GROUP: u64 = 7
+const LAYER_TITLES: [[str; 2]; 2] = [["While held", "On / off"], ["Next key only", "Switch to"]]
 const MOD_TITLES: [str; 4] = ["Ctrl", "Shift", "Alt", "Win"]
 
 // Up to three rows of keycode ranges per group, end exclusive.
@@ -15,7 +17,7 @@ const PICKER: [[[[u64; 2]; 4]; 3]; 10] = [
     [[[168, 177], [0, 0], [0, 0], [0, 0]], [[179, 187], [0, 0], [0, 0], [0, 0]], [[187, 191], [177, 179], [165, 168], [0, 0]]],
     [[[0x5221, 0x5228], [0x5261, 0x5268], [0, 0], [0, 0]], [[0x5281, 0x5288], [0x5200, 0x5208], [0, 0], [0, 0]], [[0, 0], [0, 0], [0, 0], [0, 0]]],
     [[[205, 214], [0, 0], [0, 0], [0, 0]], [[217, 221], [0, 0], [0, 0], [0, 0]], [[0, 0], [0, 0], [0, 0], [0, 0]]],
-    [[[0x7840, 0x784d], [0, 0], [0, 0], [0, 0]], [[0, 0], [0, 0], [0, 0], [0, 0]], [[0, 0], [0, 0], [0, 0], [0, 0]]]
+    [[[0x7840, 0x7845], [0, 0], [0, 0], [0, 0]], [[0x7845, 0x784d], [0, 0], [0, 0], [0, 0]], [[0, 0], [0, 0], [0, 0], [0, 0]]]
 ]
 
 fn assign_code(mut s: State, code: u64) {
@@ -39,12 +41,41 @@ fn key_picker(s: State, mut v: ui.View<Msg>, l: Look) {
             bit *= 2
         }
     }
+    if s.editor.group == LAYER_GROUP { layer_keys(mut v, l); return }
     for r in 0..3 {
         if PICKER[s.editor.group][r][0][1] == 0 { continue }
         v.row("keys$r", ui.Box { gap: 6.0 }) { mut v =>
             for range in PICKER[s.editor.group][r] {
                 for code in range[0]..range[1] { v.button_box("code$code", friendly(key_name(code)), .Hug, .Fixed(27.0), l.plain, .Assign(code)) }
             }
+        }
+    }
+}
+
+// Four ways to change layer, each named once beside its layer numbers.
+fn layer_keys(mut v: ui.View<Msg>, l: Look) {
+    for r in 0..2 {
+        v.row("layerKeys$r", ui.Box { gap: 16.0 }) { mut v =>
+            for side in 0..2 {
+                let title = LAYER_TITLES[r][side]
+                let range = PICKER[LAYER_GROUP][r][side]
+                v.row("way$side", ui.Box { w: .Fixed(424.0), gap: 6.0, align: .Center }) { mut v =>
+                    v.text_box("title", title, .Fixed(104.0), .Hug, l.body)
+                    for code in range[0]..range[1] {
+                        let layer = code % 8
+                        v.button_box("code$code", "$layer", .Fixed(32.0), .Fixed(27.0), l.plain, .Assign(code))
+                        v.describe_label("$title, layer $layer")
+                    }
+                }
+            }
+        }
+    }
+}
+
+test "layer buttons show the layer they use" {
+    for row in PICKER[LAYER_GROUP] {
+        for range in row {
+            for code in range[0]..range[1] { assert std.text.ends_with(key_name(code), "(${code % 8})") }
         }
     }
 }

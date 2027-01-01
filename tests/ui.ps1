@@ -107,6 +107,21 @@ function Test-Label($name, $text, $size, $space) {
     $have = (Wait-Name $name).Current.BoundingRectangle.Width
     if ($have -lt $need) { throw "Label cut short: $text has $have and needs $need" }
 }
+# Every key name in the open picker group must fit its button. Layer buttons show only a number.
+function Test-Picker($group) {
+    Start-Sleep -Milliseconds 250
+    $top = (Wait-Name 'Common').Current.BoundingRectangle.Bottom
+    $font = [Drawing.Font]::new('Segoe UI', 13, [Drawing.FontStyle]::Regular, [Drawing.GraphicsUnit]::Pixel)
+    $keys = @($root.FindAll('Descendants', $condition::new($element::ControlTypeProperty, [Windows.Automation.ControlType]::Button)) |
+        Where-Object { $_.Current.BoundingRectangle.Top -ge $top -and $_.Current.BoundingRectangle.Left -gt ($root.Current.BoundingRectangle.Left + 190) })
+    if (!$keys) { throw "No keys in $group" }
+    $short = foreach ($key in $keys) {
+        $text = $key.Current.Name -replace '^.*, layer ', ''
+        $need = [Windows.Forms.TextRenderer]::MeasureText($text, $font, [Drawing.Size]::Empty, [Windows.Forms.TextFormatFlags]::NoPadding).Width + 8
+        if ($key.Current.BoundingRectangle.Width -lt $need) { "$text ($([int]$key.Current.BoundingRectangle.Width) of $need)" }
+    }
+    if ($short) { "CUT SHORT in ${group}: $($short -join ', ')"; $script:cut = $true }
+}
 # Every button must fit inside the window.
 function Test-Page($label) {
     Start-Sleep -Milliseconds 250
@@ -172,7 +187,18 @@ try {
         # Blood needs about 6 points around tab text and 16 around button text, by this measure.
         foreach ($mod in 'Ctrl', 'Shift', 'Alt', 'Win') { Test-Label "With $mod" $mod 13 15 }
         foreach ($tab in 'Common', 'Letters', 'Numbers', 'Function', 'Nav', 'Numpad', 'Media', 'Layers', 'Mouse', 'Lighting') { Test-Label $tab $tab 12 6 }
-        foreach ($group in 'Letters', 'Numbers', 'Function', 'Numpad', 'Layers', 'Mouse', 'Common', 'Media') { Invoke-Name $group; Test-Page "keys-$($group.ToLower())" }
+        foreach ($group in 'Letters', 'Numbers', 'Function', 'Nav', 'Numpad', 'Layers', 'Mouse', 'Common', 'Media') { Invoke-Name $group; Test-Picker $group; Test-Page "keys-$($group.ToLower())" }
+        # This tab shares its name with the Lighting page, so find it by its row.
+        $row = (Wait-Name 'Common').Current.BoundingRectangle.Top
+        foreach ($tab in $root.FindAll('Descendants', $condition::new($element::NameProperty, 'Lighting'))) {
+            $pattern = $null
+            if ([Math]::Abs($tab.Current.BoundingRectangle.Top - $row) -lt 4 -and $tab.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern, [ref]$pattern)) { $pattern.Invoke(); break }
+        }
+        if (!$pattern) { throw 'No Lighting key group' }
+        Test-Picker 'Lighting'; Test-Page 'keys-lighting'
+        if ($cut) { throw 'Some key names are cut short' }
+        Invoke-Name 'Layers'; foreach ($way in 'While held, layer 1', 'On / off, layer 7', 'Next key only, layer 1', 'Switch to, layer 0') { Assert-Name $way }
+        Invoke-Name 'Media'
         Invoke-Name 'Save to keyboard'; Assert-Name 'Layer 0    /    Encoder Turn right    /    Vol +  to  Ctrl+Home'; Test-Page 'save-keys'
         Invoke-Name 'Cancel'; Assert-Name 'Key save cancelled'
         Invoke-Name 'Compare with keyboard'; Assert-Name 'Keyboard compared with your draft    /    0 key differences    /    1 encoder difference'
