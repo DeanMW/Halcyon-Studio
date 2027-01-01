@@ -23,7 +23,7 @@ The owner does not use macros, combos, tap dance or key overrides, so editors fo
 | Display | Drag drawing in any colour, temporary send and startup drawing. Confirmed on the keyboard |
 | Unlock and key test | Both work from Studio. All 58 keys detected |
 | Interface | Four sidebar pages with one dark theme. Unsaved changes are listed in the sidebar and closing or opening a file asks about them |
-| Packaging | `installer/build.ps1` makes a per-user installer with a Start menu entry and uninstaller. Not code signed |
+| Packaging | Version 0.1.1. `installer/build.ps1` makes one setup file with a Start menu entry and uninstaller. Not code signed |
 
 ### Installed on the owner's keyboard
 
@@ -76,7 +76,7 @@ Blood skips scrolled-out controls when tabbing and has no call to bring them int
 | Ask before every keyboard save and read it back | A failed save must never look like success |
 | Wrap the window procedure in C to catch closing | Blood 0.0.28 has no close hook. The guard holds a copy of the project, so saving never waits on the app loop |
 | Open at 1140 by 640 and keep every page within it | It fits the owner's 1440p screen at 200% scaling, and Tab cannot reach controls that are scrolled away |
-| Package as a zip with a per-user PowerShell installer | No extra tools, administrator rights or services. It carries its own Visual C++ runtime |
+| Ship one setup file written in C | The 0.1.0 zip held two install files and the owner opened the wrong one. Setup needs no extraction, administrator rights or extra runtime |
 | Keep the console in the development build only | The command line checks need it. The package is built without one |
 | MIT for the app, GPL version 3 or later for `firmware` | The app is original work. The firmware extends GPL code |
 | Refuse colours that older firmware cannot store | Studio does not silently approximate a design |

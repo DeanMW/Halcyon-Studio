@@ -13,8 +13,8 @@ if (Get-Process 'Halcyon Studio' -ErrorAction SilentlyContinue | Where-Object Pa
     exit 1
 }
 if ((Show "Uninstall $name?`n`nYour saved files and the keyboard will not change." 'OKCancel') -ne 'OK') { exit 1 }
-# Only installed files go, so anything else saved in this folder survives.
-foreach ($file in 'Halcyon Studio.exe', 'vcruntime140.dll', 'version.txt', 'Read me.txt', 'Blood LICENSE', 'Blood THIRD-PARTY-NOTICES.md', 'Blood UNICODE-LICENSE.txt', 'uninstall.ps1') {
+# Only installed files go, so anything else saved in this folder survives. Version 0.1.0 added Read me.txt.
+foreach ($file in 'Halcyon Studio.exe', 'vcruntime140.dll', 'version.txt', 'Studio LICENSE', 'Blood LICENSE', 'Blood THIRD-PARTY-NOTICES.md', 'Blood UNICODE-LICENSE.txt', 'Read me.txt', 'uninstall.ps1') {
     if (Test-Path -LiteralPath "$PSScriptRoot\$file") { Remove-Item -LiteralPath "$PSScriptRoot\$file" -Force }
 }
 $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) "$name.lnk"

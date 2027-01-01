@@ -18,7 +18,7 @@ Start at the top and stop as soon as the keyboard works. Only the last two secti
 | Keys are wrong | **Open...** your project or Vial backup, go to **Keys** and choose **Save to keyboard** |
 | Lighting or the drawing is wrong | **Open...** your project, then **Save to keyboard** on that page |
 | The keyboard is waiting for 5 and 6 | Hold both keys until the countdown ends, or unplug USB |
-| Studio does not start | Run **Install** from the package again. Saved files and the keyboard are not affected |
+| Studio does not start | Run the setup file again. Saved files and the keyboard are not affected |
 
 ## Reinstall the Studio firmware
 

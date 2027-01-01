@@ -1,4 +1,4 @@
-# Build the installable Windows package in dist. Never touches the keyboard or the development build.
+# Build the single-file Windows setup in dist. Never touches the keyboard or the development build.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $env:PATH = "$root\.tools\bin;$root\.tools\llvm\bin;$env:PATH"
@@ -49,14 +49,26 @@ public static class IconResource {
 $bytes = [IO.File]::ReadAllBytes("$source\studio.exe")
 if ([BitConverter]::ToUInt16($bytes, [BitConverter]::ToInt32($bytes, 60) + 92) -ne 2) { throw 'The build would open a console window' }
 
-$name = "Halcyon-Studio-$version"
-$package = New-Item -ItemType Directory "$work\$name"
-Copy-Item "$source\studio.exe" "$package\Halcyon Studio.exe"
-Copy-Item $runtime.FullName $package
-Copy-Item "$PSScriptRoot\Install.cmd", "$PSScriptRoot\install.ps1", "$PSScriptRoot\uninstall.ps1", "$PSScriptRoot\Read me.txt" $package
-foreach ($file in 'LICENSE', 'THIRD-PARTY-NOTICES.md', 'UNICODE-LICENSE.txt') { Copy-Item "$root\.tools\$file" "$package\Blood $file" }
-[IO.File]::WriteAllText("$package\version.txt", $version)
+# Gather the files setup carries, then build it with the C runtime included so it runs anywhere.
+$parts = New-Item -ItemType Directory "$work\parts"
+Copy-Item "$source\studio.exe" "$parts\Halcyon Studio.exe"
+Copy-Item $runtime.FullName "$parts\vcruntime140.dll"
+Copy-Item "$PSScriptRoot\uninstall.ps1", "$PSScriptRoot\studio.ico", "$PSScriptRoot\setup.manifest", "$PSScriptRoot\setup.rc", "$PSScriptRoot\setup.c" $parts
+Copy-Item "$root\LICENSE" "$parts\Studio LICENSE"
+foreach ($file in 'LICENSE', 'THIRD-PARTY-NOTICES.md', 'UNICODE-LICENSE.txt') { Copy-Item "$root\.tools\$file" "$parts\Blood $file" }
+[IO.File]::WriteAllText("$parts\version.txt", $version)
+$kit = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\rc.exe" | Select-Object -Last 1
+if (-not $kit) { throw 'The Windows SDK resource compiler was not found' }
+$include = Join-Path "${env:ProgramFiles(x86)}\Windows Kits\10\Include" $kit.Directory.Parent.Name
+Push-Location $parts
+try {
+    & $kit.FullName /nologo /I "$include\um" /I "$include\shared" "/dVERSION_TEXT=$version" "/dVERSION_COMMAS=$($version.Replace('.', ',')),0" /fo setup.res setup.rc
+    if ($LASTEXITCODE) { throw 'Setup resources failed' }
+    & clang -O2 -Wall -Wextra -Werror -fms-runtime-lib=static -fuse-ld=lld "-DVERSION=\`"$version\`"" setup.c setup.res -o setup.exe -luser32 -lshell32 -lole32 -luuid -ladvapi32 '-Wl,/SUBSYSTEM:WINDOWS,/MANIFEST:NO'
+    if ($LASTEXITCODE) { throw 'Setup failed to build' }
+} finally { Pop-Location }
 $null = New-Item -ItemType Directory -Force "$root\dist"
-Compress-Archive $package "$root\dist\$name.zip" -Force
+$out = "Halcyon-Studio-Setup-$version.exe"
+Copy-Item "$parts\setup.exe" "$root\dist\$out" -Force
 Remove-Item -Recurse -Force $work
-"dist\$name.zip  $((Get-FileHash "$root\dist\$name.zip").Hash)"
+"dist\$out  $((Get-FileHash "$root\dist\$out").Hash)"

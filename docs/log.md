@@ -384,3 +384,9 @@ Scanned all 73 commits before considering a public repository. Found no private 
 The owner chose MIT for the app and GPL version 3 or later for the firmware. Updated the firmware file headers from GPL-2.0-or-later. Version 0.1.0 was tagged before the licence files were added.
 
 Checked from source that the unlocked firmware accepts a bootloader command, so updating from Studio is feasible. Added the steps to the feature guide. Nothing was flashed.
+
+## Single setup file, version 0.1.1
+
+The owner opened install.ps1 from the 0.1.0 zip, and Windows asked which app to use. Replaced the zip and scripts with one setup program that carries every file, including the MIT licence.
+
+Under a separate test name, these passed on the owner's PC: cancel, quiet install, uninstall, refusal while Studio was open, update from 0.1.0 through the dialogs, opening Studio at the end, and the final uninstall. Blood check, 63 tests, build, all five simulations and tests/ui.ps1 with -Keyboard passed. Setup was not run in Windows Sandbox, where Smart App Control blocks unsigned apps.

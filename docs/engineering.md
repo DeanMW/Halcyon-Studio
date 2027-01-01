@@ -65,12 +65,12 @@ Stop on a failed command. Use the same check, native test and build steps for fu
 
 | Files in `installer` | Purpose |
 | --- | --- |
-| `build.ps1` | Builds a windowed copy of Studio, adds the icon and runtime, and writes the zip to `dist` |
-| `Install.cmd`, `install.ps1`, `uninstall.ps1` | Install, update and remove for the current user. `-Name` installs a separate test copy |
+| `build.ps1` | Builds a windowed copy of Studio, adds the icon, and packs everything into one setup file in `dist` |
+| `setup.c`, `setup.rc`, `setup.manifest` | The setup program and the files it carries. `/quiet` asks nothing and `/name "Other name"` installs a separate test copy |
+| `uninstall.ps1` | Removes the installed files, shortcut and Windows entry |
 | `icon.py`, `studio.ico` | The icon, drawn from the built-in lily |
-| `Read me.txt` | Instructions inside the package |
 
-The package version comes from `studio/package.blood`. Raise it for each release, then tag the commit `v` plus the version and attach the zip from `dist` to a GitHub release. Scan the zip for personal paths first.
+The package version comes from `studio/package.blood`. Raise it for each release, then tag the commit `v` plus the version and attach the setup file from `dist` to a GitHub release. Scan it for personal paths first.
 
 ## First working slice
 
