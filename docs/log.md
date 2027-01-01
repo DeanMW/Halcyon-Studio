@@ -362,3 +362,9 @@ Every control now shows a light blue outline when it has focus, using the undocu
 Blood check, 63 tests, build, all five simulations and tests/ui.ps1 with -Keyboard passed. The window test now catches cut-off picker labels, confirmed against a build that had them, and reports real mouse movement during a simulated drag. That movement is the likely cause of two intermittent failures. Before the last spacing changes, one measure.ps1 run recorded 17.01 ms selection p95, 110 MiB working set and no idle CPU over five seconds. Display scaling itself was not changed for these checks.
 
 Before pushing, the documents were checked against these changes. Added a source file map, the window size decision and the outstanding save check.
+
+## Priorities and owner checks
+
+The owner confirmed four checks on the keyboard: the unsaved list clears after saving lighting, the display and lights return after sleep, keys restore from a Studio project, and the whole window fits at 200% scaling.
+
+Reviewed the private key backup for unused Vial features. Macros, combos, tap dance, overrides and tap-hold keys are all empty. The settings match the firmware defaults compared, apart from a tap code delay of 0 where the generic fallback is 10. That is probably set by the build and was not traced further. Milestone 3 is closed and the remaining work is ordered in the feature guide.

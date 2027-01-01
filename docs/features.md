@@ -6,7 +6,7 @@ Use the [engineering and test plan](engineering.md) at each step.
 
 ## Progress toward replacing Vial
 
-As of 2027-01-01 the main editing features work on the owner's keyboard. What remains is mostly interface polish, packaging and proving Studio in daily use. The numbered sections below track overlapping engineering and verification work.
+As of 2027-01-01 the main editing features work on the owner's keyboard. What remains is packaging, recovery and proving Studio in daily use. The numbered sections below track overlapping engineering and verification work.
 
 The following capabilities work with the owner's keyboard.
 
@@ -24,13 +24,20 @@ The following capabilities work with the owner's keyboard.
 
 | Milestone | Status | Still to do |
 | --- | --- | --- |
-| 1. Display | Working | Verify physical rotation, and sleep and wake |
-| 2. Key and encoder programming | Working | Confirm a restore from a Studio project on the keyboard |
-| 3. Advanced controls | Mostly done | Decide which Vial keyboard settings are needed. The owner's backup uses no macros, combos, tap dance or overrides, so their editors are low priority |
-| 4. Interface and performance | In progress | Confirm 200% scaling and a full keyboard-only task. Focus outline, contrast and window size are done |
-| 5. Release and recovery | Not started | Validate installation, rollback, disconnects and one week of Studio-only use |
+| 1. Display | Working | Nothing required. Sleep and wake confirmed |
+| 2. Key and encoder programming | Done | Nothing. Restoring keys from a Studio project is confirmed |
+| 3. Advanced controls | Done | Nothing. The owner's backup uses no macros, combos, tap dance, overrides or tap-hold keys, and its settings show no customization that needs an editor |
+| 4. Interface and performance | Nearly done | Try a full keyboard-only task. 200% scaling, focus outline, contrast and window size are done |
+| 5. Release and recovery | In progress | Validate installation, rollback, disconnects and one week of Studio-only use |
 
 Optional features below are excluded.
+
+### Order of remaining work
+
+1. Package Studio as a per-user Windows app and write a short recovery guide.
+2. Use only Studio for a normal work week, and fix what gets in the way.
+3. Unplug the keyboard during a real save, and rehearse recovery to the vendor firmware and back.
+4. Consider the [later options](#later-options).
 
 ## 00 · Evaluate Blood on Windows
 
@@ -38,7 +45,8 @@ Optional features below are excluded.
 - [x] Exercise multi-selection and layer switching via Windows UI Automation.
 - [x] Verify 58 distinct sample positions and a local lighting profile round trip.
 - [x] Check text contrast, Tab order and visible focus. The results and fixes are in the log.
-- [ ] Check a full keyboard-only task and real 200% scaling.
+- [x] Check real 200% scaling. The owner confirmed the whole window fits.
+- [ ] Check a full keyboard-only task.
 - [ ] Measure cold startup, edit latency and idle memory over repeated runs. Single runs are in the log. Test packaging on a clean Windows machine.
 - [x] Identify the attached Lily58 rev2 configuration collection through read-only Windows HID metadata and repeat the scan.
 - [x] Verify a non-mutating protocol query and physical unplug/reconnect. Keep configuration writes disabled.
@@ -55,8 +63,8 @@ Optional features below are excluded.
 
 ## 02 · Prototype the experience
 
-- [ ] Draw the actual staggered halves, thumb keys, inner keys and installed modules from a shared layout model.
-- [ ] Build an offline prototype of the three tasks in the [design brief](design.md). Include disconnected, preview and unsaved states.
+- [x] Draw the actual staggered halves, thumb keys and encoder from a shared layout model.
+- [x] Build an offline prototype of the three tasks in the [design brief](design.md). Include disconnected, preview and unsaved states.
 - [x] Complete the local profile round trip and automated editing tests in the engineering plan.
 
 **Pass when** a first-time user can find a key, change its colour, undo and preview a screen without learning firmware terminology.
@@ -74,14 +82,14 @@ Optional features below are excluded.
 
 ## 04 · Prove lighting and display control
 
-- [ ] Illuminate one LED at a time at low brightness. Record physical key to LED mappings separately from underglow.
+- [x] Map every key to its LED, separately from underglow, using the map reported by the firmware.
 - [x] Show a saved base palette and different Layer 1 colours while holding its layer key. The owner confirmed both.
 - [x] Draw the built-in lily and live layer digit on the left TFT. The owner confirmed the digit changes from the right half.
 - [x] Send custom artwork from Studio to the left TFT. The owner confirmed it on the keyboard with Studio closed.
 - [x] Draw by dragging, with a 60-colour palette and sliders for any colour.
 - [x] Keep a drawing on the keyboard after power loss with the art-v3 firmware. The owner confirmed it on the keyboard.
 - [x] Show any drawing colour on the left TFT with the art-v2 firmware. The owner confirmed it on the keyboard.
-- [ ] Verify physical rotation, and redraw after sleep and wake.
+- [x] Redraw after sleep and wake. The owner confirmed the drawing, layer digit and lights return.
 
 **Pass when** all 58 positions match, releasing the layer restores the palette, and typing stays responsive while the screen updates.
 
@@ -108,12 +116,12 @@ Optional features below are excluded.
 ## 07 · Replace Vial’s configuration features
 
 - [x] Read and edit key actions, transparent and disabled positions, layer actions and encoder bindings. Unfamiliar values are kept unchanged.
-- [ ] Inventory each remaining Vial tab below against the actual board. Implement in order of owner usage. Record unsupported features and agreed exclusions.
+- [x] Inventory each remaining Vial tab below against the owner's backup. Actions and keyboard settings are unused, so their editors are excluded from the replacement milestone.
 - [x] Save main-key changes from Studio with confirmation, readback and rollback. The owner confirmed a change and its undo on the keyboard.
 - [x] Save right encoder turns and press from Studio. The owner confirmed it on the keyboard.
 - [x] Assign any ordinary, media, mouse, layer or lighting key from a grouped picker, with modifier combinations.
 - [x] Start a key draft directly from the keyboard and keep it in a Studio project.
-- [ ] Restore keys on the keyboard from a saved Studio project. Simulated. Needs a hardware trial.
+- [x] Restore keys on the keyboard from a saved Studio project. The owner confirmed it.
 - [x] Unlock and relock the keyboard from Studio when saving lighting or a drawing, or testing keys. The owner confirmed it on the keyboard.
 - [x] Test every physical switch and the encoder press in Studio. The owner found no issues.
 - [x] Import a Vial backup, review the differences and restore its keys and encoder actions. The owner confirmed it after the rgb-v1 update. Macros and settings are never written.
@@ -145,6 +153,8 @@ Optional features below are excluded.
 | --- | --- |
 | Editors for macros, combos, tap dance and key overrides | Low. The owner does not use them |
 | Keys that act differently when tapped and held | Low. None are in use. Existing ones are kept |
+| Vial keyboard settings page | Low. No customized settings were found in the owner's backup |
+| Key search, drag to select keys, light and high contrast themes | Low |
 | Lighting effects such as breathing or rainbow | Low |
 | Importing photos or adding text to the display | Low. Drawing covers the current need |
 

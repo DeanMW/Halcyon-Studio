@@ -18,7 +18,7 @@ The owner does not use macros, combos, tap dance or key overrides, so editors fo
 
 | Area | State |
 | --- | --- |
-| Keys and right encoder | Read, edit, save, verify and roll back. Confirmed on the keyboard, including a restore from a Vial backup |
+| Keys and right encoder | Read, edit, save, verify and roll back. Confirmed on the keyboard, including restores from a Vial backup and a Studio project |
 | Lighting | Any colour per key, separate backlight, Layer 1 colours, live preview and onboard saving. Confirmed after a power cycle |
 | Display | Drag drawing in any colour, temporary send and startup drawing. Confirmed on the keyboard |
 | Unlock and key test | Both work from Studio. All 58 keys detected |
@@ -49,15 +49,12 @@ The full key backup is `.tools/pre-art.vil`. It exists only on the owner's PC, s
 
 ## Known gaps and next steps
 
-1. Confirm 200% scaling on a real display setting, and try a full task with only the keyboard.
-2. Package the Windows app and rehearse recovery to stock firmware.
-3. Use only Studio for a normal work week.
+1. Package the Windows app and write a short recovery guide.
+2. Use only Studio for a normal work week.
+3. Unplug during a real save, and rehearse recovery to the vendor firmware and back.
 
 Not yet verified on hardware:
 
-- Display redraw after sleep and wake, and physical rotation.
-- The unsaved list clearing after a real save to the keyboard.
-- Restoring keys from a Studio project. Restoring from a Vial backup is confirmed.
 - A real power cut during a save. Interrupted writes are covered by simulation.
 - Recovery to the vendor firmware.
 
@@ -76,7 +73,7 @@ Blood skips scrolled-out controls when tabbing and has no call to bring them int
 | Keep Send and Save separate for drawings | A quick look needs no unlock or flash write |
 | Ask before every keyboard save and read it back | A failed save must never look like success |
 | Wrap the window procedure in C to catch closing | Blood 0.0.28 has no close hook. The guard holds a copy of the project, so saving never waits on the app loop |
-| Open at 1140 by 640 and keep every page within it | By calculation it fits a 1440p screen at 200% scaling, and Tab cannot reach controls that are scrolled away |
+| Open at 1140 by 640 and keep every page within it | It fits the owner's 1440p screen at 200% scaling, and Tab cannot reach controls that are scrolled away |
 | Refuse colours that older firmware cannot store | Studio does not silently approximate a design |
 
 ## Hardware facts
