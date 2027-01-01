@@ -360,3 +360,5 @@ Measured the interface before changing it. Keyboard focus was shown only by a sl
 Every control now shows a light blue outline when it has focus, using the undocumented pressed_border style. Blue button text is now at least 4.7. Studio opens at 1140 by 640, which should fit a 1440p screen at 200% scaling with a taskbar. The key picker modifiers moved beside the group tabs so that every page fits. Shorter windows scroll, but Blood skips scrolled-out controls when tabbing.
 
 Blood check, 63 tests, build, all five simulations and tests/ui.ps1 with -Keyboard passed. The window test now catches cut-off picker labels, confirmed against a build that had them, and reports real mouse movement during a simulated drag. That movement is the likely cause of two intermittent failures. Before the last spacing changes, one measure.ps1 run recorded 17.01 ms selection p95, 110 MiB working set and no idle CPU over five seconds. Display scaling itself was not changed for these checks.
+
+Before pushing, the documents were checked against these changes. Added a source file map, the window size decision and the outstanding save check.

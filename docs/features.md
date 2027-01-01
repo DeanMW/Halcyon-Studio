@@ -18,6 +18,8 @@ The following capabilities work with the owner's keyboard.
 - Drag drawing in any colour on the left screen, kept as the startup picture
 - A key test covering all 58 keys and the encoder press
 - Studio projects holding lighting, the drawing and keys
+- Unsaved changes listed in the sidebar, with a question before closing or opening a file
+- A visible keyboard focus outline, readable contrast, and pages that fit a 1140 by 640 window
 - Firmware updates that keep key bindings, with checksummed images and saved vendor recovery files
 
 | Milestone | Status | Still to do |
@@ -35,7 +37,8 @@ Optional features below are excluded.
 - [x] Compile a native UI and run native edit tests using the pinned toolchain.
 - [x] Exercise multi-selection and layer switching via Windows UI Automation.
 - [x] Verify 58 distinct sample positions and a local lighting profile round trip.
-- [ ] Check keyboard navigation, scaling, contrast and a small image conversion.
+- [x] Check text contrast, Tab order and visible focus. The results and fixes are in the log.
+- [ ] Check a full keyboard-only task and real 200% scaling.
 - [ ] Measure cold startup, edit latency and idle memory over repeated runs. Single runs are in the log. Test packaging on a clean Windows machine.
 - [x] Identify the attached Lily58 rev2 configuration collection through read-only Windows HID metadata and repeat the scan.
 - [x] Verify a non-mutating protocol query and physical unplug/reconnect. Keep configuration writes disabled.

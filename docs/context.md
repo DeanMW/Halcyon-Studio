@@ -56,6 +56,7 @@ The full key backup is `.tools/pre-art.vil`. It exists only on the owner's PC, s
 Not yet verified on hardware:
 
 - Display redraw after sleep and wake, and physical rotation.
+- The unsaved list clearing after a real save to the keyboard.
 - Restoring keys from a Studio project. Restoring from a Vial backup is confirmed.
 - A real power cut during a save. Interrupted writes are covered by simulation.
 - Recovery to the vendor firmware.
@@ -75,6 +76,7 @@ Blood skips scrolled-out controls when tabbing and has no call to bring them int
 | Keep Send and Save separate for drawings | A quick look needs no unlock or flash write |
 | Ask before every keyboard save and read it back | A failed save must never look like success |
 | Wrap the window procedure in C to catch closing | Blood 0.0.28 has no close hook. The guard holds a copy of the project, so saving never waits on the app loop |
+| Open at 1140 by 640 and keep every page within it | By calculation it fits a 1440p screen at 200% scaling, and Tab cannot reach controls that are scrolled away |
 | Refuse colours that older firmware cannot store | Studio does not silently approximate a design |
 
 ## Hardware facts

@@ -47,6 +47,22 @@ Run `.\studio\measure.ps1` after building. Use `-IdleSeconds` and `-Runs` to cha
 
 Stop on a failed command. Use the same check, native test and build steps for future Windows CI. Keep device access out of unattended runs. The compiler-generated package instructions apply inside studio. The executable and local tools are ignored by Git.
 
+## Where things are
+
+| Files in `studio` | Purpose |
+| --- | --- |
+| `main.blood` | State, messages, sidebar and pages |
+| `theme.blood`, `colour.blood` | Shared controls, colours and conversion |
+| `layout.blood`, `remap.blood`, `names.blood` | Reading layouts, changing bindings and key names |
+| `editor.blood`, `picker.blood`, `keywrite.blood` | Key editing, the key picker and saving keys |
+| `snapshot.blood`, `snapshot_view.blood` | Reading the keyboard and comparing it |
+| `preview.blood`, `onboard.blood`, `leds.blood` | Live preview, saving lighting and the LED map |
+| `artwork.blood`, `display.blood` | Drawing and the display page |
+| `profile.blood`, `drafts.blood` | Project files and unsaved changes |
+| `keytest.blood`, `discovery.blood` | Key test and device detection |
+| `discovery.c` | All keyboard communication |
+| `dialog.c` | File dialogs and the question before closing or opening |
+
 ## First working slice
 
 This was the original plan and is complete. The model has since grown: projects are version 5 and store any colour, separate backlight settings, the drawing and keys.

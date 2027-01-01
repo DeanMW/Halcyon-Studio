@@ -4,7 +4,7 @@ A Windows app for customizing the splitkb Halcyon Lily58 rev2. It edits keys, li
 
 ## Status
 
-As of 2026-12-31 Studio is a working local build, tested on one keyboard. It is not packaged for installation yet. See [progress and remaining milestones](docs/features.md#progress-toward-replacing-vial).
+As of 2027-01-01 Studio is a working local build, tested on one keyboard. It is not packaged for installation yet. See [progress and remaining milestones](docs/features.md#progress-toward-replacing-vial).
 
 | Page | What it does |
 | --- | --- |
