@@ -28,16 +28,15 @@ The following capabilities work with the owner's keyboard.
 | 2. Key and encoder programming | Done | Nothing. Restoring keys from a Studio project is confirmed |
 | 3. Advanced controls | Done | Nothing. The owner's backup uses no macros, combos, tap dance, overrides or tap-hold keys, and its settings show no customization that needs an editor |
 | 4. Interface and performance | Nearly done | Try a full keyboard-only task. 200% scaling, focus outline, contrast and window size are done |
-| 5. Release and recovery | In progress | Validate installation, rollback, disconnects and one week of Studio-only use |
+| 5. Release and recovery | In progress | Validate rollback, disconnects and one week of Studio-only use. Packaging is done |
 
 Optional features below are excluded.
 
 ### Order of remaining work
 
-1. Package Studio as a per-user Windows app and write a short recovery guide.
-2. Use only Studio for a normal work week, and fix what gets in the way.
-3. Unplug the keyboard during a real save, and rehearse recovery to the vendor firmware and back.
-4. Consider the [later options](#later-options).
+1. Use only Studio for a normal work week, and fix what gets in the way.
+2. Unplug the keyboard during a real save, and rehearse recovery to the vendor firmware and back.
+3. Consider the [later options](#later-options).
 
 ## 00 · Evaluate Blood on Windows
 
@@ -139,7 +138,8 @@ Optional features below are excluded.
 
 ## 08 · Retire Vial
 
-- [ ] Package the Windows app, test installation on a system without Vial and document updates and recovery.
+- [x] Package the Windows app with an installer, updates, an uninstaller and a [recovery guide](recovery.md).
+- [ ] Run the packaged app on a second PC. Windows Sandbox installed it, then Smart App Control blocked it because it is not signed.
 - [ ] Use Studio alone for a normal work week. Log gaps, resolve them and repeat failed tests.
 - [ ] Decide whether retaining the Vial protocol helps compatibility. Evaluate a QMK-only build separately if needed.
 
@@ -155,6 +155,7 @@ Optional features below are excluded.
 | Keys that act differently when tapped and held | Low. None are in use. Existing ones are kept |
 | Vial keyboard settings page | Low. No customized settings were found in the owner's backup |
 | Key search, drag to select keys, light and high contrast themes | Low |
+| Code signing | Low. Needs a paid certificate or service. Only matters for PCs with Smart App Control on, or for sharing Studio |
 | Lighting effects such as breathing or rainbow | Low |
 | Importing photos or adding text to the display | Low. Drawing covers the current need |
 

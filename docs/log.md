@@ -368,3 +368,11 @@ Before pushing, the documents were checked against these changes. Added a source
 The owner confirmed four checks on the keyboard: the unsaved list clears after saving lighting, the display and lights return after sleep, keys restore from a Studio project, and the whole window fits at 200% scaling.
 
 Reviewed the private key backup for unused Vial features. Macros, combos, tap dance, overrides and tap-hold keys are all empty. The settings match the firmware defaults compared, apart from a tap code delay of 0 where the generic fallback is 10. That is probably set by the build and was not traced further. Milestone 3 is closed and the remaining work is ordered in the feature guide.
+
+## Windows package
+
+Added a per-user installer, uninstaller, lily icon and recovery guide. The packaged build opens no console and carries vcruntime140.dll, which a clean Windows does not have.
+
+On the owner's PC, under a separate test name, install, reinstall, launch from the Start menu shortcut, icon, bundled runtime, refusal to uninstall while open, and uninstall all passed. A user file in the app folder was kept. Blood check, 63 tests, build, all five simulations and tests/ui.ps1 with -Keyboard passed. One earlier window test run stopped because the mouse moved.
+
+In Windows Sandbox the install succeeded but Smart App Control blocked the unsigned app. The protection was left on. The installer now detects it and stops before installing, confirmed in the sandbox. Smart App Control is off on the owner's PC. Running the app on a clean Windows is therefore still unproven.

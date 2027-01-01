@@ -7,9 +7,26 @@
 
 #define PATH_SIZE 32768
 
+// Packaged builds carry an icon that Blood does not put on its window.
+static HHOOK first_window;
+static LRESULT CALLBACK show_icon(int code, WPARAM w, LPARAM l) {
+    LRESULT result = CallNextHookEx(first_window, code, w, l);
+    if (code == HCBT_ACTIVATE) {
+        HMODULE app = GetModuleHandleW(NULL);
+        for (int large = 0; large < 2; large++) {
+            int size = GetSystemMetrics(large ? SM_CXICON : SM_CXSMICON);
+            HANDLE icon = LoadImageW(app, MAKEINTRESOURCEW(1), IMAGE_ICON, size, size, LR_SHARED);
+            if (icon) SendMessageW((HWND)w, WM_SETICON, large ? ICON_BIG : ICON_SMALL, (LPARAM)icon);
+        }
+        UnhookWindowsHookEx(first_window);
+    }
+    return result;
+}
+
 // Select Blood's software renderer before the first window. Keep this local
 // to Studio and allow --gpu for comparisons on other driver versions.
 int studio_prepare_window(void) {
+    first_window = SetWindowsHookExW(WH_CBT, show_icon, NULL, GetCurrentThreadId());
     return _putenv_s("BLOOD_UI_FORCE_WARP", "1");
 }
 

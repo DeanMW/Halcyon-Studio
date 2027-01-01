@@ -1,0 +1,19 @@
+Halcyon Studio for the splitkb Halcyon Lily58 rev2
+
+Needs 64-bit Windows 10 or 11 and a processor with AVX2 (most since 2013-2015).
+
+The app is not code signed. Windows may warn about an unknown publisher, and
+Smart App Control blocks it completely where that is turned on.
+
+INSTALL OR UPDATE
+1. Extract the whole zip file.
+2. Close Halcyon Studio if it is open.
+3. Double-click Install. No administrator rights are needed.
+4. Open Halcyon Studio from the Start menu.
+
+UNINSTALL
+Windows Settings > Apps > Installed apps > Halcyon Studio > Uninstall.
+Your saved files and everything stored on the keyboard stay as they are.
+
+The app never changes keyboard firmware. Saving custom colours and drawings on
+the keyboard needs the Studio firmware.

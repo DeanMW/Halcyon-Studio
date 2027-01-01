@@ -4,7 +4,7 @@ A Windows app for customizing the splitkb Halcyon Lily58 rev2. It edits keys, li
 
 ## Status
 
-As of 2027-01-01 Studio is a working local build, tested on one keyboard. It is not packaged for installation yet. See [progress and remaining milestones](docs/features.md#progress-toward-replacing-vial).
+As of 2027-01-01 Studio works and can be packaged as a normal Windows app. It has been tested on one keyboard. See [progress and remaining milestones](docs/features.md#progress-toward-replacing-vial).
 
 | Page | What it does |
 | --- | --- |
@@ -22,7 +22,17 @@ Macros, combos, tap dance, key overrides and Vial's other settings are not edita
 
 ## Get started
 
-Build Studio with the [build and test instructions](docs/engineering.md), then run `.\studio\studio.exe` from the repository root.
+### Install
+
+1. Build the package with `powershell -ExecutionPolicy Bypass -File installer\build.ps1`. It needs the [build tools](docs/engineering.md).
+2. Extract `dist\Halcyon-Studio-0.1.0.zip` and double-click **Install**. No administrator rights are needed.
+3. Open **Halcyon Studio** from the Start menu. Uninstall it from Windows Settings. Saved files and the keyboard stay as they are.
+
+Installing again updates the app. The app is not code signed, so Windows may warn about an unknown publisher. Where Smart App Control is on, Windows blocks it and the installer stops with an explanation.
+
+For development, run `.\studio\studio.exe` from the repository root instead.
+
+### First use
 
 1. Connect USB to the **left** half and close Vial and other configurators.
 2. Studio looks for a Lily58 rev2 when it starts. If you connect one later, open **Device** and choose **Refresh devices**.
@@ -158,5 +168,6 @@ Close other configurators first. Run these from the repository root. Only `--sav
 - [Feature guide](docs/features.md): progress and what comes next
 - [Design brief](docs/design.md): how Studio should look and feel
 - [Engineering and verification](docs/engineering.md): building and testing
+- [Recovery guide](docs/recovery.md): what to do when something goes wrong
 - [Firmware](firmware/README.md): builds, installation, recovery and formats
 - [Log](docs/log.md): what was done and tested, in order

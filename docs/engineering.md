@@ -61,7 +61,16 @@ Stop on a failed command. Use the same check, native test and build steps for fu
 | `profile.blood`, `drafts.blood` | Project files and unsaved changes |
 | `keytest.blood`, `discovery.blood` | Key test and device detection |
 | `discovery.c` | All keyboard communication |
-| `dialog.c` | File dialogs and the question before closing or opening |
+| `dialog.c` | File dialogs, the window icon and the question before closing or opening |
+
+| Files in `installer` | Purpose |
+| --- | --- |
+| `build.ps1` | Builds a windowed copy of Studio, adds the icon and runtime, and writes the zip to `dist` |
+| `Install.cmd`, `install.ps1`, `uninstall.ps1` | Install, update and remove for the current user. `-Name` installs a separate test copy |
+| `icon.py`, `studio.ico` | The icon, drawn from the built-in lily |
+| `Read me.txt` | Instructions inside the package |
+
+The package version comes from `studio/package.blood`. Raise it for each release.
 
 ## First working slice
 

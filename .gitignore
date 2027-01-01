@@ -6,3 +6,4 @@
 *.pdb
 *.vil
 *.halcyon
+dist/

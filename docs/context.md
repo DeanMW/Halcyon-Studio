@@ -23,7 +23,7 @@ The owner does not use macros, combos, tap dance or key overrides, so editors fo
 | Display | Drag drawing in any colour, temporary send and startup drawing. Confirmed on the keyboard |
 | Unlock and key test | Both work from Studio. All 58 keys detected |
 | Interface | Four sidebar pages with one dark theme. Unsaved changes are listed in the sidebar and closing or opening a file asks about them |
-| Packaging | Not started. Studio runs as a local build |
+| Packaging | `installer/build.ps1` makes a per-user installer with a Start menu entry and uninstaller. Not code signed |
 
 ### Installed on the owner's keyboard
 
@@ -49,14 +49,14 @@ The full key backup is `.tools/pre-art.vil`. It exists only on the owner's PC, s
 
 ## Known gaps and next steps
 
-1. Package the Windows app and write a short recovery guide.
-2. Use only Studio for a normal work week.
-3. Unplug during a real save, and rehearse recovery to the vendor firmware and back.
+1. Use only Studio for a normal work week.
+2. Unplug during a real save, and rehearse recovery to the vendor firmware and back.
 
 Not yet verified on hardware:
 
 - A real power cut during a save. Interrupted writes are covered by simulation.
-- Recovery to the vendor firmware.
+- Recovery to the vendor firmware. The [recovery guide](recovery.md) lists the steps.
+- The packaged app running on another PC. Smart App Control blocked it in Windows Sandbox.
 
 Blood skips scrolled-out controls when tabbing and has no call to bring them into view. Keep every page within the opening window size.
 
@@ -74,6 +74,8 @@ Blood skips scrolled-out controls when tabbing and has no call to bring them int
 | Ask before every keyboard save and read it back | A failed save must never look like success |
 | Wrap the window procedure in C to catch closing | Blood 0.0.28 has no close hook. The guard holds a copy of the project, so saving never waits on the app loop |
 | Open at 1140 by 640 and keep every page within it | It fits the owner's 1440p screen at 200% scaling, and Tab cannot reach controls that are scrolled away |
+| Package as a zip with a per-user PowerShell installer | No extra tools, administrator rights or services. It carries its own Visual C++ runtime |
+| Keep the console in the development build only | The command line checks need it. The package is built without one |
 | Refuse colours that older firmware cannot store | Studio does not silently approximate a design |
 
 ## Hardware facts
