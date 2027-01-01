@@ -22,7 +22,7 @@ The owner does not use macros, combos, tap dance or key overrides, so editors fo
 | Lighting | Any colour per key, separate backlight, Layer 1 colours, live preview and onboard saving. Confirmed after a power cycle |
 | Display | Drag drawing in any colour, temporary send and startup drawing. Confirmed on the keyboard |
 | Unlock and key test | Both work from Studio. All 58 keys detected |
-| Interface | Four sidebar pages with one dark theme. Unsaved changes are listed in the sidebar and closing asks about them |
+| Interface | Four sidebar pages with one dark theme. Unsaved changes are listed in the sidebar and closing or opening a file asks about them |
 | Packaging | Not started. Studio runs as a local build |
 
 ### Installed on the owner's keyboard
@@ -38,7 +38,7 @@ Checksums, features and rollback notes are in [installed builds](../firmware/REA
 
 | Data | Location |
 | --- | --- |
-| Drafts | Studio's memory. Closing asks before they are lost |
+| Drafts | Studio's memory. Closing or opening a file asks before they are lost |
 | Studio projects | `.halcyon` files on the PC, currently version 5 |
 | Keys and encoder | The keyboard's Vial storage |
 | Startup lighting and drawing | Separate flash sectors on the left controller |
@@ -52,8 +52,6 @@ The full key backup is `.tools/pre-art.vil`. It exists only on the owner's PC, s
 1. Check keyboard-only use, 200% scaling and contrast.
 2. Package the Windows app and rehearse recovery to stock firmware.
 3. Use only Studio for a normal work week.
-
-Opening another file replaces the current draft without asking. Lighting and the drawing can be undone, but key edits cannot.
 
 Not yet verified on hardware:
 

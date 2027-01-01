@@ -10,7 +10,7 @@ This brief describes the goal. As of 2027-01-01 Studio has the following.
 - One dark theme with neutral surfaces, grouped cards and a single blue accent. The owner prefers the dark look.
 - One main action per page, layer pickers, and centred panels for confirmations and failures.
 - Readable key names, with the exact Vial name shown for the selected key.
-- Unsaved parts listed in the sidebar, and a question before closing.
+- Unsaved parts listed in the sidebar, and a question before closing or opening a file.
 - Drawing directly on the canvas, instead of the photo import described below.
 
 Still open are keyboard-only use, 200% scaling, contrast checks, light and high contrast themes, key search, and dragging to select several keys. An Actions page is not planned while macros and similar features are unused.

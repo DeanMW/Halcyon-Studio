@@ -32,6 +32,7 @@ extern service Files {
     fn prepare_window() -> i32 = "studio_prepare_window"
     fn choose(action: i32, mut path: [u8]) -> i32 = "studio_choose_file"
     fn guard(project: [u8], names: [u8]) -> i32 = "studio_guard_close"
+    fn may_open() -> i32 = "studio_may_open"
 }
 
 @derive(std.Json) struct Project {
@@ -286,6 +287,12 @@ fn transfer(mut s: State, path: str, action: i32) -> str needs { std.sys.Fs } fa
 
 fn handle(mut s: State, move msg: Msg) needs { std.sys.Fs, Files } {
     if msg == .Save || msg == .Load || msg == .Export {
+        if msg == .Load {
+            let answer = Files.may_open()
+            if answer == 0 { return }
+            // Saved first, so cancelling the next dialog leaves nothing unsaved.
+            if answer == 2 { keep_all(mut s); s.notice = "Studio profile saved" }
+        }
         let action = if msg == .Save { 1i32 } else if msg == .Export { 2i32 } else { 0i32 }
         let buf: [u8; 32768] = [0; 32768]
         let n = Files.choose(action, mut buf)

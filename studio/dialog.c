@@ -90,14 +90,14 @@ static BOOL write_project(const WCHAR *path, const unsigned char *project, DWORD
     return ok;
 }
 
-// TRUE when the window may close.
-static BOOL may_close(HWND window) {
+// 0 keeps the draft, 1 lets it go and 2 means it was saved first.
+static int may_discard(HWND window, const WCHAR *reason) {
     // A keyboard save can finish and clear the guard while the question is open.
     DWORD size = (DWORD)guard.size;
     unsigned char *project = malloc(size);
     if (project) memcpy(project, guard.project, size);
     WCHAR text[256];
-    swprintf_s(text, 256, L"These changes are not saved to a file or the keyboard:\n\n%ls\n\nSave them in a Studio project before closing?", guard.names);
+    swprintf_s(text, 256, L"These changes are not saved to a file or the keyboard:\n\n%ls\n\nSave them in a Studio project before %ls?", guard.names, reason);
     guard.labels = SetWindowsHookExW(WH_CBT, name_buttons, NULL, GetCurrentThreadId());
     int answer = MessageBoxW(window, text, L"Unsaved changes", MB_YESNOCANCEL | MB_ICONWARNING);
     if (guard.labels) UnhookWindowsHookEx(guard.labels);
@@ -110,7 +110,7 @@ static BOOL may_close(HWND window) {
     free(project);
     if (!saved && chosen) MessageBoxW(window, chosen == -2 ? L"Use the .halcyon extension. Studio is still open." :
         L"The project could not be saved. Studio is still open.", L"Not saved", MB_OK | MB_ICONERROR);
-    return saved;
+    return saved ? 2 : 0;
 }
 
 static LRESULT CALLBACK guarded(HWND window, UINT message, WPARAM w, LPARAM l) {
@@ -118,7 +118,7 @@ static LRESULT CALLBACK guarded(HWND window, UINT message, WPARAM w, LPARAM l) {
     if (message == WM_CLOSE && guard.project) {
         if (guard.asking) return 0;
         guard.asking = TRUE;
-        BOOL close = may_close(window);
+        BOOL close = may_discard(window, L"closing") != 0;
         guard.asking = FALSE;
         if (!close) return 0;
     }
@@ -130,6 +130,16 @@ static BOOL CALLBACK find_window(HWND window, LPARAM unused) {
     if (!IsWindowVisible(window) || GetWindow(window, GW_OWNER)) return TRUE;
     guard.window = window;
     return FALSE;
+}
+
+// Ask before opening another file. Same results as may_discard.
+int studio_may_open(void) {
+    if (!guard.project) return 1;
+    if (guard.asking) return 0;
+    guard.asking = TRUE;
+    int result = may_discard(guard.window, L"opening another file");
+    guard.asking = FALSE;
+    return result;
 }
 
 // Replaces the project offered when the window closes. An empty project means nothing is unsaved.

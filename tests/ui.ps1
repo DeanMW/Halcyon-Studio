@@ -187,6 +187,13 @@ try {
     [void]$app.CloseMainWindow()
     Press-Button (Wait-Dialog 'Unsaved changes') 'Cancel'
     Assert-Name 'Lighting, Drawing'; Test-Page 'unsaved'
+    # Opening asks too. Pressing the button would block until the dialog closes, so click it with the mouse.
+    $r = (Wait-Name 'Open...').Current.BoundingRectangle
+    Drag-Mouse ($r.Left + 20) ($r.Top + 10) ($r.Left + 20) ($r.Top + 10) 1
+    Press-Button (Wait-Dialog 'Unsaved changes') 'Cancel'; Assert-Name 'Lighting, Drawing'
+    Drag-Mouse ($r.Left + 20) ($r.Top + 10) ($r.Left + 20) ($r.Top + 10) 1
+    Press-Button (Wait-Dialog 'Unsaved changes') "Don't save"
+    Press-Button (Wait-Dialog 'Open layout or profile') 'Cancel'; Assert-Name 'Lighting, Drawing'
     $saved = Join-Path ([IO.Path]::GetTempPath()) "studio-close-$([guid]::NewGuid()).halcyon"
     [void]$app.CloseMainWindow()
     Press-Button (Wait-Dialog 'Unsaved changes') 'Save...'

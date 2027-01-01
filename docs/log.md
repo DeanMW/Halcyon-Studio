@@ -348,3 +348,7 @@ Rewrote the README and context library to describe the current app: the four pag
 Studio now tracks keys, lighting and the drawing separately against the last version in a file or confirmed on the keyboard. The sidebar names the unsaved parts on every page. Closing with unsaved changes offers Save, Don't save and Cancel. Blood 0.0.28 has no close hook, so dialog.c wraps the window procedure and holds a copy of the project. Saving there writes a temporary file and swaps it in. Keyboard write code did not change.
 
 Blood check, 63 tests, build and all five host simulations passed. tests/ui.ps1 with -Keyboard passed and now covers Cancel, then Save with a check of the written project. A separate run confirmed that Don't save closes, and that an untouched window closes without asking. One measure.ps1 run recorded 15.84 ms selection p95, 112 MiB working set and no idle CPU over five seconds. Clearing the status after a real keyboard save has not been tried on hardware. Opening another file over unsaved changes still does not ask.
+
+### Opening a file
+
+Open... now asks the same question, because opening a layout clears key undo history. It asks about every unsaved part, even though a Vial layout leaves lighting and the drawing in place. Blood check, 63 tests, build, all five simulations and tests/ui.ps1 with -Keyboard passed. The window test covers Cancel and Don't save. Saving from this question uses the code already tested on closing.

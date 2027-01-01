@@ -98,7 +98,7 @@ Optional features below are excluded.
 - [x] Save any colour onto the keyboard with the rgb-v1 firmware. The owner confirmed it, including after a power cycle.
 - [x] Display editor with a device-sized preview, drag drawing and a live layer digit.
 - [x] Save and open named projects holding lighting, the drawing and keys, with validated import.
-- [x] Warn before closing with unsaved changes, and show unsaved status on every page.
+- [x] Warn before closing or opening a file with unsaved changes, and show unsaved status on every page.
 
 **Pass when** the owner can save and switch two distinct designs without recompiling. Reopen Studio and verify the actual device state.
 
