@@ -66,7 +66,8 @@ fn display_view(s: State, mut v: ui.View<Msg>, l: Look) {
                         let x = if s.landscape { row } else { col }
                         let y = if s.landscape { 15 - col } else { row }
                         let c = pixel(s.art, x, y, s.display_layer)
-                        let fill = v.style(ui.Style { bg: .Some(tft(c)), hover_bg: .Some(tft(c)), pressed_bg: .Some(tft(c)) })
+                        let fill = v.style(ui.Style { bg: .Some(tft(c)), hover_bg: .Some(tft(c)), pressed_bg: .Some(tft(c)),
+                            border_w: 2.0, border: .Some(tft(c)), pressed_border: .Some(rgb(FOCUS)) })
                         if y < 11 {
                             v.button_box("px$col", "", .Fixed(CELL), .Fixed(CELL), fill, .Dot(x, y, true))
                             v.describe_label("Row ${y + 1}, column ${x + 1}, ${colour_name(c)}")
@@ -92,7 +93,7 @@ fn display_view(s: State, mut v: ui.View<Msg>, l: Look) {
                         for col in 0..12 {
                             let c = swatch(row, col)
                             let chosen = c == s.art.ink
-                            let dot = v.style(ui.Style { bg: .Some(tft(c)), radius: 6.0, pad: ui.Insets.zero(), border_w: if chosen { 3.0 } else { 1.0 }, border: .Some(rgb(if chosen { TEXT } else { 0x545458 })) })
+                            let dot = v.style(ui.Style { bg: .Some(tft(c)), radius: 6.0, pad: ui.Insets.zero(), border_w: if chosen { 3.0 } else { 2.0 }, border: .Some(rgb(if chosen { TEXT } else { 0x545458 })), pressed_border: .Some(rgb(FOCUS)) })
                             v.button_box("ink$col", "", .Fixed(27.0), .Fixed(27.0), dot, .Ink(c))
                             v.describe_label(swatch_name(row, col))
                             v.describe(if chosen { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")

@@ -68,7 +68,7 @@ fn key_actions(s: State, mut v: ui.View<Msg>, l: Look) {
     if s.editor.target == 58 { v.text("pick", "Select a key or encoder action to change it.", l.muted); return }
     let current = if s.editor.target > 58 { "Encoder ${KNOB[s.editor.target - 59]}    ${described(binding(s))}" }
         else { described(binding(s)) }
-    v.col("inspector", ui.Box { w: .Fixed(912.0), gap: 6.0, style: l.card }) { mut v =>
+    v.col("inspector", ui.Box { w: .Fixed(912.0), gap: 4.0, style: l.card }) { mut v =>
         v.row("assignment", ui.Box { gap: 8.0, h: .Fixed(28.0), align: .Center }) { mut v =>
             v.text_box("current", current, .Fill, .Hug, l.heading)
             push(mut v, "copy", "Copy binding", l.plain, .CopyKey)

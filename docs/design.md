@@ -11,9 +11,10 @@ This brief describes the goal. As of 2027-01-01 Studio has the following.
 - One main action per page, layer pickers, and centred panels for confirmations and failures.
 - Readable key names, with the exact Vial name shown for the selected key.
 - Unsaved parts listed in the sidebar, and a question before closing or opening a file.
+- A light blue outline on the control with keyboard focus, and text contrast of at least 4.5 to 1 on windows, cards and buttons.
 - Drawing directly on the canvas, instead of the photo import described below.
 
-Still open are keyboard-only use, 200% scaling, contrast checks, light and high contrast themes, key search, and dragging to select several keys. An Actions page is not planned while macros and similar features are unused.
+Still open are a full keyboard-only task, a check at real 200% scaling, light and high contrast themes, key search, and dragging to select several keys. An Actions page is not planned while macros and similar features are unused.
 
 ## A quiet workspace built around the keyboard
 

@@ -7,7 +7,7 @@ param(
     [switch]$Keyboard
 )
 $ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName UIAutomationClient, System.Drawing
+Add-Type -AssemblyName UIAutomationClient, System.Drawing, System.Windows.Forms
 Add-Type @'
 using System; using System.Runtime.InteropServices;
 public class StudioWindow {
@@ -54,6 +54,7 @@ function Invoke-Name($name) {
 function Assert-Name($name) { [void](Wait-Name $name) }
 function Drag-Mouse($x1, $y1, $x2, $y2, $steps) {
     $h = $app.MainWindowHandle
+    $pointer = [Windows.Forms.Cursor]::Position
     [StudioWindow]::Mouse($h, 0x200, $false, $x1, $y1)
     [StudioWindow]::Mouse($h, 0x201, $true, $x1, $y1)
     foreach ($i in 1..$steps) {
@@ -61,6 +62,8 @@ function Drag-Mouse($x1, $y1, $x2, $y2, $steps) {
         Start-Sleep -Milliseconds 15
     }
     [StudioWindow]::Mouse($h, 0x202, $false, $x2, $y2)
+    # Real movement over the window mixes with the posted drag and spoils it.
+    if ([Windows.Forms.Cursor]::Position -ne $pointer) { throw 'The mouse moved during a simulated drag. Leave it still and run this again.' }
 }
 # Drag a slider from one position to another, 0 to 1 across its width.
 function Move-Slider($name, $from, $to) {
@@ -97,6 +100,12 @@ function Press-Button($dialog, $name) {
         Start-Sleep -Milliseconds 50
     }
     [StudioWindow]::Click($button.Current.NativeWindowHandle)
+}
+function Test-Label($name, $text, $size, $space) {
+    $font = [Drawing.Font]::new('Segoe UI', $size, [Drawing.FontStyle]::Regular, [Drawing.GraphicsUnit]::Pixel)
+    $need = $space + [Windows.Forms.TextRenderer]::MeasureText($text, $font, [Drawing.Size]::Empty, [Windows.Forms.TextFormatFlags]::NoPadding).Width
+    $have = (Wait-Name $name).Current.BoundingRectangle.Width
+    if ($have -lt $need) { throw "Label cut short: $text has $have and needs $need" }
 }
 # Every button must fit inside the window.
 function Test-Page($label) {
@@ -156,8 +165,13 @@ try {
     Test-Page 'keys-empty'
     if ($Keyboard) {
         Invoke-Name 'Read keyboard'; Assert-Name 'Keyboard keys loaded. Use Save as to keep a backup.'
-        Invoke-Name 'Turn right    Vol +'; Invoke-Name 'Navigation'; Invoke-Name 'With Ctrl'; Invoke-Name 'Home'
+        Invoke-Name 'Turn right    Vol +'; Invoke-Name 'Nav'; Invoke-Name 'With Ctrl'; Invoke-Name 'Home'
         Assert-Name 'Encoder Turn right    Ctrl+Home    (LCTL(KC_HOME))'
+        Test-Page 'keys-nav'
+        # These share one row, so a label that does not fit would be cut to dots.
+        # Blood needs about 6 points around tab text and 16 around button text, by this measure.
+        foreach ($mod in 'Ctrl', 'Shift', 'Alt', 'Win') { Test-Label "With $mod" $mod 13 15 }
+        foreach ($tab in 'Common', 'Letters', 'Numbers', 'Function', 'Nav', 'Numpad', 'Media', 'Layers', 'Mouse', 'Lighting') { Test-Label $tab $tab 12 6 }
         foreach ($group in 'Letters', 'Numbers', 'Function', 'Numpad', 'Layers', 'Mouse', 'Common', 'Media') { Invoke-Name $group; Test-Page "keys-$($group.ToLower())" }
         Invoke-Name 'Save to keyboard'; Assert-Name 'Layer 0    /    Encoder Turn right    /    Vol +  to  Ctrl+Home'; Test-Page 'save-keys'
         Invoke-Name 'Cancel'; Assert-Name 'Key save cancelled'

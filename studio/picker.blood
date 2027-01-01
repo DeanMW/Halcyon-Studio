@@ -1,6 +1,6 @@
 namespace studio
 
-const GROUPS: [str; 10] = ["Common", "Letters", "Numbers", "Function", "Navigation",
+const GROUPS: [str; 10] = ["Common", "Letters", "Numbers", "Function", "Nav",
     "Numpad", "Media", "Layers", "Mouse", "Lighting"]
 const MOD_TITLES: [str; 4] = ["Ctrl", "Shift", "Alt", "Win"]
 
@@ -27,12 +27,14 @@ fn assign_code(mut s: State, code: u64) {
 }
 
 fn key_picker(s: State, mut v: ui.View<Msg>, l: Look) {
-    segments(mut v, "groups", "", GROUPS, s.editor.group, 780.0, |i| .Group(i))
-    v.row("mods", ui.Box { gap: 6.0 }) { mut v =>
+    v.row("mods", ui.Box { gap: 6.0, align: .Center }) { mut v =>
+        segments(mut v, "groups", "", GROUPS, s.editor.group, 660.0, |i| .Group(i))
+        v.spacer("push", .Fill, .Fixed(1.0))
         let bit = 1u64
         for i in 0..4 {
             let held = s.editor.mods / bit % 2 == 1
-            v.button_box("mod$i", "With ${MOD_TITLES[i]}", .Hug, .Fixed(27.0), if held { l.primary } else { l.plain }, .Mod(bit))
+            v.button_box("mod$i", MOD_TITLES[i], .Hug, .Fixed(27.0), if held { l.primary } else { l.plain }, .Mod(bit))
+            v.describe_label("With ${MOD_TITLES[i]}")
             v.describe(if held { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
             bit *= 2
         }

@@ -1,7 +1,8 @@
 namespace studio
 
 // Shared dark styles and controls: neutral surfaces, one blue accent, colour reserved for lighting.
-const ACCENT: u32 = 0x0a84ff
+// Outline of the control that has keyboard focus. Blood shows pressed colours for focus too.
+const FOCUS: u32 = 0x8fd0ff
 const LINE: u32 = 0x48484a
 const CARD: u32 = 0x2c2c2e
 const FILL: u32 = 0x3a3a3c
@@ -18,7 +19,7 @@ fn rgb(c: u32) -> ui.Color { ui.Color.from_rgb(c, 1.0) }
 
 fn button_style(bg: u32, hover: u32, align: ui.TextAlign, face: u8) -> ui.Style {
     ui.Style { bg: .Some(rgb(bg)), hover_bg: .Some(rgb(hover)), pressed_bg: .Some(rgb(LINE)), color: .Some(rgb(TEXT)),
-        radius: 7.0, pad: ui.Insets.xy(12.0, 5.0), font: ui.Font.aligned(13.0, face, align) }
+        border_w: 2.0, border: .Some(rgb(bg)), hover_border: .Some(rgb(hover)), pressed_border: .Some(rgb(FOCUS)), radius: 7.0, pad: ui.Insets.xy(12.0, 5.0), font: ui.Font.aligned(13.0, face, align) }
 }
 
 fn text_style(size: f32, face: u8, ink: u32) -> ui.Style {
@@ -26,7 +27,7 @@ fn text_style(size: f32, face: u8, ink: u32) -> ui.Style {
 }
 
 fn look(mut v: ui.View<Msg>) -> Look {
-    let primary = button_style(0x0071e3, ACCENT, .Center, ui.FACE_MEDIUM)
+    let primary = button_style(0x0066cc, 0x006bd6, .Center, ui.FACE_MEDIUM)
     primary.pressed_bg = .Some(rgb(0x005bb5))
     let selected = primary
     selected.font = ui.Font.aligned(13.0, ui.FACE_MEDIUM, .Left)
@@ -89,7 +90,7 @@ fn segments(mut v: ui.View<Msg>, key: str, prefix: str, labels: [str], choice: u
         for i in 0..labels.len() {
             let on = i == choice
             let style = v.style(ui.Style { bg: .Some(rgb(if on { 0x636366 } else { CARD })), hover_bg: .Some(rgb(if on { 0x636366 } else { FILL })),
-                color: .Some(rgb(TEXT)), radius: 6.0, font: ui.Font.aligned(12.0, if on { ui.FACE_MEDIUM } else { 0u8 }, .Center) })
+                border_w: 2.0, border: .Some(ui.Color.clear()), pressed_border: .Some(rgb(FOCUS)), color: .Some(rgb(TEXT)), radius: 6.0, font: ui.Font.aligned(12.0, if on { ui.FACE_MEDIUM } else { 0u8 }, .Center) })
             v.button_box("part$i", labels[i], .Fixed(each), .Fill, style, pick(i))
             if prefix.len > 0 { v.describe_label("$prefix${labels[i]}") }
             v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
@@ -105,6 +106,7 @@ fn switch(mut v: ui.View<Msg>, key: str, label: str, on: bool, msg: Msg) {
         v.describe_label(label)
         v.describe_switch(on)
         let track = v.style(ui.Style { bg: .Some(rgb(if on { 0x30d158 } else { 0x636366 })), corners: .Capsule, focus_for: owner,
+            border_w: 2.0, border: .Some(rgb(if on { 0x30d158 } else { 0x636366 })), pressed_border: .Some(rgb(FOCUS)),
             pad: ui.Insets { left: if on { 18.0 } else { 2.0 }, top: 2.0, right: if on { 2.0 } else { 18.0 }, bottom: 2.0 } })
         v.row("track", ui.Box { w: .Fill, h: .Fill, style: track }) { mut v =>
             v.decorative()
@@ -123,7 +125,8 @@ fn slider(mut v: ui.View<Msg>, l: Look, label: str, name: str, dial: Dial, value
         v.text_box("label", label, .Fixed(76.0), .Hug, l.body)
         v.stack("bar", ui.Box { w: .Fixed(TRACK), h: .Fill }) { mut v =>
             let owner = v.scope_id().child("action")
-            let hit = v.style(ui.Style { bg: .Some(ui.Color.clear()), pad: ui.Insets.zero() })
+            let hit = v.style(ui.Style { bg: .Some(ui.Color.clear()), pressed_bg: .Some(ui.Color.clear()), pad: ui.Insets.zero(), radius: 7.0,
+                border_w: 2.0, border: .Some(ui.Color.clear()), pressed_border: .Some(rgb(FOCUS)) })
             let step = if max == 100 { 5u64 } else { 8u64 }
             let up = if value + step > max { max } else { value + step }
             let down = if value < step { 0u64 } else { value - step }
@@ -182,7 +185,7 @@ fn light_card(mut v: ui.View<Msg>, l: Look, keys: bool, detail: str, on: bool, c
             for i in 0..PRESETS.len() {
                 let chosen = PRESETS[i] == colour
                 let fill = if value_of(PRESETS[i]) == 0 { rgb(0x000000) } else { on_screen(PRESETS[i]) }
-                let dot = v.style(ui.Style { bg: .Some(fill), corners: .Circle, border_w: if chosen { 3.0 } else { 1.0 }, border: .Some(rgb(if chosen { TEXT } else { 0x636366 })), pad: ui.Insets.zero() })
+                let dot = v.style(ui.Style { bg: .Some(fill), corners: .Circle, border_w: if chosen { 3.0 } else { 2.0 }, border: .Some(rgb(if chosen { TEXT } else { 0x636366 })), pressed_border: .Some(rgb(FOCUS)), pad: ui.Insets.zero() })
                 v.button_box("p$i", "", .Fixed(26.0), .Fixed(26.0), dot, if keys { .Paint(PRESETS[i]) } else { .GlowPaint(PRESETS[i]) })
                 v.describe_label("$name ${PRESET_NAMES[i]}")
                 v.describe(if chosen { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")

@@ -49,7 +49,7 @@ The full key backup is `.tools/pre-art.vil`. It exists only on the owner's PC, s
 
 ## Known gaps and next steps
 
-1. Check keyboard-only use, 200% scaling and contrast.
+1. Confirm 200% scaling on a real display setting, and try a full task with only the keyboard.
 2. Package the Windows app and rehearse recovery to stock firmware.
 3. Use only Studio for a normal work week.
 
@@ -59,6 +59,8 @@ Not yet verified on hardware:
 - Restoring keys from a Studio project. Restoring from a Vial backup is confirmed.
 - A real power cut during a save. Interrupted writes are covered by simulation.
 - Recovery to the vendor firmware.
+
+Blood skips scrolled-out controls when tabbing and has no call to bring them into view. Keep every page within the opening window size.
 
 ## Decisions
 

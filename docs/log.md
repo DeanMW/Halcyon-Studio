@@ -352,3 +352,11 @@ Blood check, 63 tests, build and all five host simulations passed. tests/ui.ps1 
 ### Opening a file
 
 Open... now asks the same question, because opening a layout clears key undo history. It asks about every unsaved part, even though a Vial layout leaves lighting and the drawing in place. Blood check, 63 tests, build, all five simulations and tests/ui.ps1 with -Keyboard passed. The window test covers Cancel and Don't save. Saving from this question uses the code already tested on closing.
+
+## Keyboard focus, contrast and window size
+
+Measured the interface before changing it. Keyboard focus was shown only by a slight change of button shade. White text on blue buttons had a contrast of 4.31, and 3.35 on hover. Controls fell outside windows shorter than the opening size.
+
+Every control now shows a light blue outline when it has focus, using the undocumented pressed_border style. Blue button text is now at least 4.7. Studio opens at 1140 by 640, which should fit a 1440p screen at 200% scaling with a taskbar. The key picker modifiers moved beside the group tabs so that every page fits. Shorter windows scroll, but Blood skips scrolled-out controls when tabbing.
+
+Blood check, 63 tests, build, all five simulations and tests/ui.ps1 with -Keyboard passed. The window test now catches cut-off picker labels, confirmed against a build that had them, and reports real mouse movement during a simulated drag. That movement is the likely cause of two intermittent failures. Before the last spacing changes, one measure.ps1 run recorded 17.01 ms selection p95, 110 MiB working set and no idle CPU over five seconds. Display scaling itself was not changed for these checks.

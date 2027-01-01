@@ -192,8 +192,8 @@ fn edit(mut s: State, move msg: Msg) {
 
 // A key cap filled with one colour. Selection adds a bright outline.
 fn cap(fill: ui.Color, selected: bool, height: f32) -> ui.Style {
-    ui.Style { bg: .Some(fill), radius: 9.0, corners: .Squircle, border_w: if selected { 3.0 } else { 0.0 },
-        border: .Some(rgb(if selected { 0xffffff } else { FILL })), color: .Some(ink_on(fill)), pad: ui.Insets.xy(2.0, (height - 16.0) / 2.0), font: ui.Font.aligned(12.0, 0, .Center) }
+    ui.Style { bg: .Some(fill), radius: 9.0, corners: .Squircle, border_w: 3.0,
+        border: .Some(if selected { rgb(0xffffff) } else { fill }), pressed_border: .Some(rgb(FOCUS)), color: .Some(ink_on(fill)), pad: ui.Insets.xy(2.0, (height - 16.0) / 2.0), font: ui.Font.aligned(12.0, 0, .Center) }
 }
 
 // Lighting shows the key names of the layer being coloured.
@@ -235,7 +235,7 @@ fn board(s: State, mut v: ui.View<Msg>) {
     if s.section == .Lighting && s.check.phase == .Idle && s.colors.glow_on && value_of(s.colors.glow) > 0 {
         shell = ui.Color.mix_srgb(shell, on_screen(s.colors.glow), 0.12 + 0.22 * s.colors.glow_level.to_f32() / 100.0)
     }
-    let tray = v.style(ui.Style { bg: .Some(shell), radius: 16.0, corners: .Squircle, pad: ui.Insets.xy(18.0, 16.0) })
+    let tray = v.style(ui.Style { bg: .Some(shell), radius: 16.0, corners: .Squircle, pad: ui.Insets.xy(18.0, 10.0) })
     v.row("keyboard", ui.Box { w: .Hug, gap: 6.0, style: tray }) { mut v =>
         for col in 0..14 {
             if col == 7 { v.rect("split", ui.Box { w: .Fixed(64.0) }) }
@@ -291,7 +291,8 @@ fn draw(s: State, mut v: ui.View<Msg>) {
     }
     v.row("studio", ui.Box { h: .Fill, style: l.window }) { mut v =>
         sidebar(s, mut v, l)
-        v.col("content", ui.Box { h: .Fill, gap: 14.0 }.with_pad_all(22.0)) { mut v =>
+        // Every page fits the opening size. Tab skips anything scrolled out of view, so scrolling is only a fallback.
+        v.scroll("content", ui.Box { h: .Fill, gap: 10.0 }.with_pad_xy(20.0, 16.0)) { mut v =>
             match s.section {
                 .Keys => keys_page(s, mut v, l)
                 .Lighting => lighting_page(s, mut v, l)
@@ -397,7 +398,8 @@ pub fn main() -> u8 {
             if arg == "--inspect" { return inspect() }
         }
         if !gpu { let _ = Files.prepare_window() }
-        let exit_code = ui.app.run("Halcyon Studio", 1140.0, 740.0, State { matches: Discovery.scan() }, draw,
+        // 640 points fit a 1440p screen at 200% scaling with a taskbar.
+        let exit_code = ui.app.run("Halcyon Studio", 1140.0, 640.0, State { matches: Discovery.scan() }, draw,
             |mut s, move msg, mut cmds| {
                 if s.art_phase != .Idle || msg == .SendArt || msg == .SaveArt || msg == .ArtPoll {
                     send_artwork(mut s, msg, mut cmds)

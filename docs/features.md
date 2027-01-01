@@ -25,7 +25,7 @@ The following capabilities work with the owner's keyboard.
 | 1. Display | Working | Verify physical rotation, and sleep and wake |
 | 2. Key and encoder programming | Working | Confirm a restore from a Studio project on the keyboard |
 | 3. Advanced controls | Mostly done | Decide which Vial keyboard settings are needed. The owner's backup uses no macros, combos, tap dance or overrides, so their editors are low priority |
-| 4. Interface and performance | In progress | Check keyboard-only use, scaling and contrast |
+| 4. Interface and performance | In progress | Confirm 200% scaling and a full keyboard-only task. Focus outline, contrast and window size are done |
 | 5. Release and recovery | Not started | Validate installation, rollback, disconnects and one week of Studio-only use |
 
 Optional features below are excluded.

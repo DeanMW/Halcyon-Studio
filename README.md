@@ -28,6 +28,8 @@ Build Studio with the [build and test instructions](docs/engineering.md), then r
 2. Studio looks for a Lily58 rev2 when it starts. If you connect one later, open **Device** and choose **Refresh devices**.
 3. Choose **Read keyboard** to edit your current keys, or **Open...** for a saved file.
 
+You can use the mouse, or press Tab to move between controls and Enter or Space to press them. A light blue outline shows where you are. Arrow keys move sliders. Tab skips anything scrolled out of view, so keep the window at its opening size or larger.
+
 Edits stay on your PC until you save them to the keyboard or turn on **Live preview**.
 
 ### Unsaved changes
@@ -65,7 +67,7 @@ Comparison uses labels, so aliases and unsupported codes shown as raw numbers ma
 ### Edit and save
 
 1. Select a key, or **Turn left**, **Turn right** or **Press** in the **Right encoder** row.
-2. Pick an action from the groups: Common, Letters, Numbers, Function, Navigation, Numpad, Media, Layers, Mouse or Lighting. Add Ctrl, Shift, Alt or Win if you want a shortcut.
+2. Pick an action from the groups: Common, Letters, Numbers, Function, Nav, Numpad, Media, Layers, Mouse or Lighting. Add Ctrl, Shift, Alt or Win if you want a shortcut.
 3. Choose **Save to keyboard** and review the list of changes.
 4. Choose **Save keys**. Nothing is written before this. Studio checks the result and restores the previous bindings if the save fails.
 
