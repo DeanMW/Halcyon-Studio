@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Included by studio_sync.c for the isolated profile build only.
 
 // Two finished frames of 68 HSV values in physical LED order: base, then Layer 1.

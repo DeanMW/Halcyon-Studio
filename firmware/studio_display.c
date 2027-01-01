@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later
 #ifndef STUDIO_HOST_TEST
 #    include "halcyon.h"
 #    include "hlc_tft_display.h"

@@ -376,3 +376,11 @@ Added a per-user installer, uninstaller, lily icon and recovery guide. The packa
 On the owner's PC, under a separate test name, install, reinstall, launch from the Start menu shortcut, icon, bundled runtime, refusal to uninstall while open, and uninstall all passed. A user file in the app folder was kept. Blood check, 63 tests, build, all five simulations and tests/ui.ps1 with -Keyboard passed. One earlier window test run stopped because the mouse moved.
 
 In Windows Sandbox the install succeeded but Smart App Control blocked the unsigned app. The protection was left on. The installer now detects it and stops before installing, confirmed in the sandbox. Smart App Control is off on the owner's PC. Running the app on a clean Windows is therefore still unproven.
+
+## Licences and flasher feasibility
+
+Scanned all 73 commits before considering a public repository. Found no private email, credentials, personal paths, backups or firmware images. The keyboard UID in an early script is the shared value from splitkb's public source.
+
+The owner chose MIT for the app and GPL version 3 or later for the firmware. Updated the firmware file headers from GPL-2.0-or-later. Version 0.1.0 was tagged before the licence files were added.
+
+Checked from source that the unlocked firmware accepts a bootloader command, so updating from Studio is feasible. Added the steps to the feature guide. Nothing was flashed.

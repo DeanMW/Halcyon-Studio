@@ -171,3 +171,9 @@ Close other configurators first. Run these from the repository root. Only `--sav
 - [Recovery guide](docs/recovery.md): what to do when something goes wrong
 - [Firmware](firmware/README.md): builds, installation, recovery and formats
 - [Log](docs/log.md): what was done and tested, in order
+
+## Licences
+
+- The Studio app and everything outside `firmware` use the [MIT License](LICENSE).
+- Everything in `firmware` uses the [GNU GPL, version 3 or later](firmware/LICENSE), because it extends QMK, Vial and splitkb code. Built firmware images are covered by the GPL too.
+- The package also contains Blood and its third-party notices, and Microsoft's Visual C++ runtime under its own terms.

@@ -52,6 +52,8 @@ The full key backup is `.tools/pre-art.vil`. It exists only on the owner's PC, s
 1. Use only Studio for a normal work week.
 2. Unplug during a real save, and rehearse recovery to the vendor firmware and back.
 
+After that, the [firmware publishing and update steps](features.md#firmware-publishing-and-updates) are next in line.
+
 Not yet verified on hardware:
 
 - A real power cut during a save. Interrupted writes are covered by simulation.
@@ -76,6 +78,7 @@ Blood skips scrolled-out controls when tabbing and has no call to bring them int
 | Open at 1140 by 640 and keep every page within it | It fits the owner's 1440p screen at 200% scaling, and Tab cannot reach controls that are scrolled away |
 | Package as a zip with a per-user PowerShell installer | No extra tools, administrator rights or services. It carries its own Visual C++ runtime |
 | Keep the console in the development build only | The command line checks need it. The package is built without one |
+| MIT for the app, GPL version 3 or later for `firmware` | The app is original work. The firmware extends GPL code |
 | Refuse colours that older firmware cannot store | Studio does not silently approximate a design |
 
 ## Hardware facts

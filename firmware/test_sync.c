@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Host simulation: QMK services are mocked. The sender, receiver and patched
 // Vial direct renderer are the same sources compiled into the UF2 files.
 #include <assert.h>

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Read-only checks for the saved Lily58 sync-v1 hardware trial.
 param(
     [string]$Layout = "$PSScriptRoot\..\vial-layout.vil",

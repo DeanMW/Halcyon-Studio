@@ -145,6 +145,25 @@ Optional features below are excluded.
 
 **Pass when** all [milestones](#progress-toward-replacing-vial) are complete and the stock rollback path remains available.
 
+## Firmware publishing and updates
+
+A feasibility check found that Studio can do this. These steps mostly help other people, so they come after the week of Studio-only use. None is part of replacing Vial.
+
+| Step | Priority | Work |
+| --- | --- | --- |
+| 1. Publish firmware files | When the repository goes public | Finish the [publishing checks](../firmware/README.md#licence-and-publishing-images) and add manual instructions to the release |
+| 2. **Update firmware** for the left half | Medium, after the Studio-only week | Flash an image included with Studio, then check pairing, keys and lighting |
+| 3. **Check for updates** | Medium, after step 2 | Look at GitHub releases only when asked. Needs a public repository and a version number in the firmware |
+| 4. First-time setup and the right half | Low | Guide people from the vendor firmware, keep their keys, and support other modules. Needs testers with other keyboards |
+
+Rules for the flasher:
+
+- Identify the half and its display before entering the bootloader. Both halves look the same once there.
+- Back up keys first. Refuse an image with the wrong checksum or for another module.
+- Continue only when exactly one `RPI-RP2` drive appears.
+- The unlocked firmware accepts a bootloader command, so the left half should not need its reset button. This is read from the source and not yet tried on the keyboard.
+- The bootloader is in read-only memory, so a failed copy can be repeated. Holding Boot while connecting USB always reaches it.
+
 ## Later options
 
 - [x] **Save TFT artwork in Studio profiles.** Raised from low priority once drawings became full colour.

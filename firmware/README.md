@@ -144,3 +144,13 @@ The art-v1 and rgb-v1 builds advertise HSA1. Their operation (1 to replace, 0 to
 The art-v3 build advertises HSA3 and uses that tag in its reports. Operations 0-2 are unchanged. Operation 3 keeps the shown drawing for startup and is refused while the keyboard is locked. Operation 4 reads the kept copy by piece. Studio sends, shows, keeps, reads both copies back and locks the keyboard again.
 
 A record is HSPA, a 32-bit sequence number, the 312 artwork bytes and CRC32. Two 4 KiB sectors at 0x1fa000 and 0x1fb000 alternate, directly below the lighting sectors, which have not moved. The previous drawing survives an interrupted save. Sectors with unexpected contents are never erased. Identical saves are skipped. Without a valid record the lily is shown. The build now rejects images reaching 0x1fa000. Going back to art-v2 is safe because it ignores the drawing sectors.
+
+## Licence and publishing images
+
+Files here use the [GNU GPL, version 3 or later](LICENSE). Images combine them with QMK, Vial and splitkb code under GPL version 2 or later, and with ChibiOS parts under GPL version 3.
+
+No images are published yet. Before publishing one:
+
+1. Attach the complete matching source with each release: the exact Vial and splitkb revisions, their submodules, and this folder.
+2. Check the licence of the Retron2000 font in splitkb's display module, or leave it out of the build.
+3. Include the GPL text, SHA-256 values and the supported module combination.

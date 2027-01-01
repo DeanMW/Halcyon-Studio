@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Offline by default. Never access a keyboard or replace existing backups.
 set -euo pipefail
 cd "$(dirname "$0")/.."

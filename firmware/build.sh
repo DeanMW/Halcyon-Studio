@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Build only. This script never flashes or accesses a keyboard.
 set -euo pipefail
 : "${QMK_HOME:?Set QMK_HOME to a Vial-QMK checkout}"

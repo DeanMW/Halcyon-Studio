@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Generate the TFT's small indexed artwork directly from Studio's tables."""
 import json
 import re
