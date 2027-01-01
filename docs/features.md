@@ -151,7 +151,7 @@ A feasibility check found that Studio can do this. These steps mostly help other
 
 | Step | Priority | Work |
 | --- | --- | --- |
-| 1. Publish firmware files | When the repository goes public | Finish the [publishing checks](../firmware/README.md#licence-and-publishing-images) and add manual instructions to the release |
+| 1. Publish firmware files | Next of these. The repository is public | Finish the [publishing checks](../firmware/README.md#licence-and-publishing-images) and add manual instructions to the release |
 | 2. **Update firmware** for the left half | Medium, after the Studio-only week | Flash an image included with Studio, then check pairing, keys and lighting |
 | 3. **Check for updates** | Medium, after step 2 | Look at GitHub releases only when asked. Needs a public repository and a version number in the firmware |
 | 4. First-time setup and the right half | Low | Guide people from the vendor firmware, keep their keys, and support other modules. Needs testers with other keyboards |

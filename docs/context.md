@@ -57,6 +57,7 @@ After that, the [firmware publishing and update steps](features.md#firmware-publ
 Not yet verified on hardware:
 
 - A real power cut during a save. Interrupted writes are covered by simulation.
+- Saving keys on the original vendor firmware. Simulated only.
 - Recovery to the vendor firmware. The [recovery guide](recovery.md) lists the steps.
 - The packaged app running on another PC. Smart App Control blocked it in Windows Sandbox.
 

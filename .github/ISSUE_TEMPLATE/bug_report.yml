@@ -1,0 +1,58 @@
+name: Report a problem
+description: Something in Halcyon Studio did not work as expected
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Issues are public.** Please do not attach Vial backups (`.vil`) or Studio projects (`.halcyon`). They can contain macros with private text. Check screenshots for personal details too.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: Include what you did, what you expected, and the exact message Studio showed.
+    validations:
+      required: true
+  - type: dropdown
+    id: page
+    attributes:
+      label: Where did it happen?
+      options: [Installing or starting, Keys, Lighting, Display, Device, Opening or saving a file, Somewhere else]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Studio version
+      description: Shown in Windows Settings > Apps > Installed apps.
+      placeholder: 0.1.1
+    validations:
+      required: true
+  - type: dropdown
+    id: windows
+    attributes:
+      label: Windows version
+      options: [Windows 11, Windows 10]
+    validations:
+      required: true
+  - type: input
+    id: modules
+    attributes:
+      label: Keyboard and modules
+      description: Which module is on each half, and which half is connected by USB?
+      placeholder: Lily58 rev2, display left, encoder right, USB left
+    validations:
+      required: true
+  - type: dropdown
+    id: firmware
+    attributes:
+      label: Keyboard firmware
+      options: [Original splitkb firmware, Halcyon Studio firmware, Something else, Not sure]
+    validations:
+      required: true
+  - type: dropdown
+    id: works
+    attributes:
+      label: Does the keyboard still type normally?
+      options: ["Yes", "Partly", "No"]
+    validations:
+      required: true

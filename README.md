@@ -4,7 +4,7 @@ A Windows app for customizing the splitkb Halcyon Lily58 rev2. It edits keys, li
 
 ## Status
 
-As of 2027-01-01 Studio works and can be packaged as a normal Windows app. It has been tested on one keyboard. See [progress and remaining milestones](docs/features.md#progress-toward-replacing-vial).
+As of 2027-01-01 Studio is an early test version. It has been tested on one PC and one keyboard. See [progress and remaining milestones](docs/features.md#progress-toward-replacing-vial).
 
 | Page | What it does |
 | --- | --- |
@@ -17,8 +17,9 @@ Macros, combos, tap dance, key overrides and Vial's other settings are not edita
 
 **Before you rely on it**
 
+- Saving keys on the original splitkb firmware has only been tested in simulation. Export a Vial backup first.
 - Keep a full Vial export somewhere safe. Studio's own key backup leaves out macros and settings.
-- Full-colour saving and drawings need [custom firmware](firmware/README.md#installed-builds) on the left half.
+- Full-colour saving and drawings need [custom firmware](firmware/README.md#installed-builds) on the left half. It is not published yet.
 
 ## Get started
 
@@ -161,6 +162,10 @@ Close other configurators first. Run these from the repository root. Only `--sav
 | Studio sync v1 on both halves | Live preview is available |
 | Onboard profiles v1 | Four-colour lighting can be saved |
 | Onboard profiles v2 | Any colour can be saved |
+
+## Report a problem
+
+[Open an issue](https://github.com/DeanMW/Halcyon-Studio/issues/new/choose) and fill in the form. Issues are public, so do not attach Vial backups or Studio projects. They can contain macros with private text. If the keyboard is not working properly, try the [recovery guide](docs/recovery.md) first.
 
 ## Project documents
 

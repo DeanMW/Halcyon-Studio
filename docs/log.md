@@ -390,3 +390,7 @@ Checked from source that the unlocked firmware accepts a bootloader command, so 
 The owner opened install.ps1 from the 0.1.0 zip, and Windows asked which app to use. Replaced the zip and scripts with one setup program that carries every file, including the MIT licence.
 
 Under a separate test name, these passed on the owner's PC: cancel, quiet install, uninstall, refusal while Studio was open, update from 0.1.0 through the dialogs, opening Studio at the end, and the final uninstall. Blood check, 63 tests, build, all five simulations and tests/ui.ps1 with -Keyboard passed. Setup was not run in Windows Sandbox, where Smart App Control blocks unsigned apps.
+
+## Public repository
+
+The owner made the repository public after a second scan of the full history found no private details. Added a problem report form and a README warning that saving keys on the original firmware is only simulated.
